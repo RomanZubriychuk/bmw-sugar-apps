@@ -1,0 +1,245 @@
+{
+  "id": "hud_turn",
+  "title": "HUD Turn",
+  "description": "The navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on far away, then bending 15, 25, 35, 45 degrees as the junction comes closer, and to the turn's own angle at the junction. From BMW's navigation and from CarPlay / Android Auto (Google Maps, Waze, Apple Maps) through the car's route box. Five styles: neon band, chevrons, raised 3D arrow, 3D street, thin line. Test mode on the page.\n\nWhat's new in 0.1.0:\n• first version",
+  "texts": {
+    "uk": {
+      "description": "Наступний поворот навігації на HUD стрілкою в перспективі, ніби на дорозі попереду: здалеку прямо, ближче до перехрестя вигинається на 15, 25, 35, 45° і на самому перехресті на кут повороту. З навігації BMW і з CarPlay / Android Auto (Google Maps, Waze, Apple Maps) через route box машини. П'ять стилів: неонова стрічка, шеврони, об'ємна 3D-стрілка, вулиця в 3D, тонка лінія. Тестовий режим на сторінці.\n\nНове у 0.1.0:\n• перша версія"
+    }
+  },
+  "version": "0.1.0",
+  "vendor": "custom",
+  "loggingId": "OAHT",
+  "iconGlyph": "AR",
+  "autostart": true,
+  "mguHmi": [
+    "ID7"
+  ],
+  "requires": {
+    "cluster-render": "0.5.1"
+  },
+  "config": {
+    "socketPath": "/dev/shm/cluster-render/render.sock"
+  },
+  "signals": {
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "statusCarSpeed2": "rs"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "HUD Turn",
+      "buttons": [
+        [
+          "BTN_TEST",
+          "Тест: наступний маневр"
+        ],
+        [
+          "BTN_DEMO",
+          "Демо: усі маневри"
+        ],
+        [
+          "BTN_STYLE",
+          "Наступний стиль"
+        ],
+        [
+          "BTN_SAMPLE",
+          "Зберегти дані навігації"
+        ],
+        [
+          "BTN_SETTINGS",
+          "Налаштування"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "enabled",
+      "label": "Стрілки з навігації",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "showHud",
+      "label": "Показувати на HUD",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "style",
+      "label": "Стиль",
+      "type": "choice",
+      "default": "ribbon",
+      "options": [
+        [
+          "ribbon",
+          "Неонова стрічка"
+        ],
+        [
+          "chevrons",
+          "Шеврони"
+        ],
+        [
+          "solid",
+          "Обʼємна 3D-стрілка"
+        ],
+        [
+          "street",
+          "Вулиця в 3D"
+        ],
+        [
+          "minimal",
+          "Тонка лінія"
+        ]
+      ]
+    },
+    {
+      "key": "color",
+      "label": "Колір",
+      "type": "choice",
+      "default": "cyan",
+      "options": [
+        [
+          "cyan",
+          "Бірюзовий"
+        ],
+        [
+          "white",
+          "Білий"
+        ],
+        [
+          "green",
+          "Зелений"
+        ],
+        [
+          "amber",
+          "Бурштиновий"
+        ],
+        [
+          "blue",
+          "Синій BMW"
+        ]
+      ]
+    },
+    {
+      "key": "bendMode",
+      "label": "Як вигинається стрілка",
+      "type": "choice",
+      "default": "steps",
+      "options": [
+        [
+          "steps",
+          "Кроками: 15 / 25 / 35 / 45° і кут повороту"
+        ],
+        [
+          "smooth",
+          "Плавно"
+        ]
+      ]
+    },
+    {
+      "key": "showFrom",
+      "label": "Показувати з відстані",
+      "type": "number",
+      "unit": "м",
+      "default": 800,
+      "markDefault": true,
+      "steps": [
+        300,
+        500,
+        800,
+        1200,
+        2000
+      ]
+    },
+    {
+      "key": "text",
+      "label": "Відстань і вулиця під стрілкою",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "flow",
+      "label": "Шеврони рухаються",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "size",
+      "label": "Розмір на HUD",
+      "type": "number",
+      "unit": "%",
+      "default": 100,
+      "markDefault": true,
+      "steps": [
+        60,
+        70,
+        80,
+        90,
+        100,
+        110,
+        120
+      ]
+    },
+    {
+      "key": "hudY",
+      "label": "Висота на HUD (+ вище, - нижче)",
+      "type": "number",
+      "unit": "px",
+      "default": 0,
+      "markDefault": true,
+      "steps": [
+        -150,
+        -100,
+        -50,
+        0,
+        50,
+        100,
+        150
+      ]
+    },
+    {
+      "key": "hudX",
+      "label": "Зсув на HUD (+ праворуч)",
+      "type": "number",
+      "unit": "px",
+      "default": 0,
+      "markDefault": true,
+      "steps": [
+        -150,
+        -100,
+        -50,
+        0,
+        50,
+        100,
+        150
+      ]
+    },
+    {
+      "key": "hudBright",
+      "label": "Яскравість на HUD",
+      "type": "number",
+      "unit": "%",
+      "default": 100,
+      "markDefault": true,
+      "steps": [
+        40,
+        50,
+        60,
+        70,
+        80,
+        90,
+        100
+      ]
+    },
+    {
+      "key": "ukraine",
+      "label": "Зроблено в Україні",
+      "type": "text",
+      "default": "Росія — держава-агресор. Підтримайте Україну: u24.gov.ua"
+    }
+  ]
+}

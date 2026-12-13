@@ -1,0 +1,160 @@
+'use strict';
+/**
+ * HUD Turn - the navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on
+ * far away, bending 15, 25, 35, 45 degrees as the junction comes closer and to the turn's own angle (90 for a
+ * plain turn) at the junction. Styles: a glowing band, chevrons, a raised 3D arrow, the streets as a small 3D map,
+ * a thin line.
+ *
+ * Runs in the background from start-up (app.json "autostart"): the manoeuvre from the car's navigation route box
+ * (guidance.js: BMW's own route and a phone's through CarPlay / Android Auto), the car's speed to run the distance
+ * down between two values, the picture (picture.js, scene.js) on the HUD through cluster-render (hud.js).
+ * The page on the center screen: a live preview, a chart of the bend over the distance, the sources, the test mode.
+ * Plain Node 8 (the car's 8.16.2).
+ */
+const mgu = require('./kit/mgu');
+const scene = require('./scene');
+const { picture, drawPicture, placed, fmtDist } = require('./picture');
+const { Guidance, mono } = require('./guidance');
+const { Demo, CASES } = require('./demo');
+const { Hud } = require('./hud');
+
+let CANDS;
+try { CANDS = require('./guidance_candidates'); } catch (e) { CANDS = { list: [], note: 'guidance_candidates.js missing' }; }
+
+const W = 1600, H = 520;
+const SPEED = { iface: 'de.bmw.infotainment.vehicle.Vehicle2', field: 'statusCarSpeed2', factor: 0.015625, invalid: 65535 };
+const BUTTONS = { BTN_TEST: 'Тест: наступний маневр', BTN_DEMO: 'Демо: усі маневри', BTN_STYLE: 'Наступний стиль', BTN_SAMPLE: 'Зберегти дані навігації' };
+const STYLE_NAMES = { ribbon: 'Неонова стрічка', chevrons: 'Шеврони', solid: 'Обʼємна 3D-стрілка', street: 'Вулиця в 3D', minimal: 'Тонка лінія' };
+const FRAME_MS = 150;
+
+function background(bg) {
+    const { settings, signals, log } = bg;
+    const st = { speed: null, speedT: 0, view: null, test: new Demo(), testIndex: -1, frames: 0, drawMs: 0, saved: null };
+    const handlers = {};
+    handlers[SPEED.field] = (v) => {
+        const raw = v && v.speedVehicleCentreOfGravity;
+        if (typeof raw === 'number' && raw !== SPEED.invalid) { st.speed = raw * SPEED.factor; st.speedT = mono(); }
+    };
+    if (signals && signals.watch) Promise.resolve(signals.watch(SPEED.iface, '1', handlers, log)).catch((e) => log.warn('speed: ' + e));
+
+    const guide = new Guidance(signals, log, CANDS.list, bg.dataDir).start();
+    const hud = new Hud(bg.spec.id, log, () => ({
+        size: settings.get('size') || 100, hudX: settings.get('hudX') || 0, hudY: settings.get('hudY') || 0,
+        socketPath: bg.spec.config && bg.spec.config.socketPath,
+    })).start();
+    const bender = new scene.Bender(settings.get('bendRate') || 90);
+    log.info('guidance candidates: ' + CANDS.list.length + (CANDS.note ? ' (' + CANDS.note + ')' : ''));
+
+    let lastKey = '', lastPaint = 0, lastM = null;
+    const tick = () => {
+        try {
+            const now = Date.now();
+            const speed = st.speed !== null && mono() - st.speedT < 5000 ? st.speed : 0;
+            let m = null, testName = null;
+            const t = st.test.at(now);
+            if (t) { m = t.m; testName = t.name; } else if (settings.get('enabled') !== false) m = guide.now(speed);
+            // only near the junction: far away the arrow would only say "straight on"
+            if (m && !t && m.dist !== null && m.dist !== undefined && m.dist > (settings.get('showFrom') || 800)) m = null;
+            if (m && m.type === 'other' && !t) m = null;
+            const sameTurn = m && lastM && m.type === lastM.type && m.angle === lastM.angle && m.exit === lastM.exit;
+            if (!sameTurn) bender.reset(m ? scene.targetBend(m.dist, m, settings.get('bendMode') || 'steps') : 0);
+            lastM = m;
+            const target = m ? scene.targetBend(m.dist, m, settings.get('bendMode') || 'steps') : 0;
+            const bend = bender.step(target, now);
+            const style = settings.get('style') || 'ribbon';
+            const flow = style === 'chevrons' && settings.get('flow') !== false;
+            const phase = flow ? (now % 1000) / 1000 : 0;
+            st.view = m ? { m, dist: m.dist, bend, phase, test: testName, target } : null;
+            const key = m ? [m.type, m.angle, m.exit, m.road, fmtDist(m.dist), Math.round(bend * 2), flow ? Math.round(phase * 8) : 0, style,
+                settings.get('color'), settings.get('text'), settings.get('hudBright')].join('|') : 'off';
+            if (key === lastKey || now - lastPaint < FRAME_MS) return;
+            lastKey = key;
+            lastPaint = now;
+            if (!m || settings.get('showHud') === false) { hud.show(null); return; }
+            const t0 = Date.now();
+            const cv = picture(st.view, { style, color: settings.get('color') || 'cyan', text: settings.get('text') !== false, bright: (settings.get('hudBright') || 100) / 100 });
+            st.drawMs = Date.now() - t0;
+            st.frames++;
+            hud.show(cv);
+        } catch (e) { log.warn('tick: ' + (e && e.stack || e)); }
+    };
+    setInterval(tick, 50);
+    process.on('exit', () => hud.stop());
+    return { st, guide, hud };
+}
+
+/** The chart: the bend in degrees over the distance to the junction, this manoeuvre's curve and where the car is. */
+function chart(cv, x, y, w, h, view, mode, L) {
+    const dim = '#8a93a0', grid = [48, 54, 64, 255], col = [39, 211, 255, 255];
+    cv.roundRect(x, y, w, h, 14, [16, 19, 24, 255]);
+    L('ВИГИН СТРІЛКИ ЗА ВІДСТАННЮ', x + 20, y + 32, 20, dim);
+    const px = x + 70, py = y + 50, pw = w - 100, ph = h - 100, maxD = 500, maxA = 180;
+    const X = (d) => px + pw * (1 - Math.min(d, maxD) / maxD), Y = (a) => py + ph * (1 - Math.min(Math.abs(a), maxA) / maxA);
+    [0, 45, 90, 135, 180].forEach((a) => { cv.fillRect(px, Y(a), pw, 1, grid); L(a + '°', x + 16, Y(a) + 7, 16, dim); });
+    [500, 400, 300, 200, 100, 0].forEach((d) => { cv.fillRect(X(d), py, 1, ph, grid); L(d + ' м', X(d) - 20, py + ph + 26, 16, dim); });
+    const m = view && view.m ? view.m : { type: 'turn', angle: 90 };
+    const pts = [];
+    for (let d = maxD; d >= 0; d -= 4) pts.push([X(d), Y(scene.targetBend(d, m, mode))]);
+    cv.stroke(pts, 3, col);
+    if (view && view.m && view.dist !== null && view.dist !== undefined) {
+        const cx = X(view.dist), cy = Y(view.bend);
+        cv.circle(cx, cy, 9, [255, 255, 255, 255]);
+        cv.circle(cx, cy, 5, col);
+    }
+}
+
+mgu.run({
+    background,
+    async start(ctx) {
+        const { ui, settings } = ctx;
+        const core = ctx.background || background(ctx);
+        const st = core.st;
+        Object.keys(BUTTONS).forEach((b) => ui.text(b, BUTTONS[b]));
+        ui.onClick('BTN_TEST', () => { st.testIndex = (st.testIndex + 1) % CASES.length; st.test.start(st.testIndex); ctx.log.info('test: ' + CASES[st.testIndex].name); });
+        ui.onClick('BTN_DEMO', () => { st.test.start('all'); ctx.log.info('test: all'); });
+        ui.onClick('BTN_STYLE', () => {
+            const list = scene.STYLES, cur = settings.get('style') || 'ribbon';
+            settings.set('style', list[(list.indexOf(cur) + 1) % list.length]);
+            if (!st.test.active) st.test.start(Math.max(0, st.testIndex));
+        });
+        ui.onClick('BTN_SAMPLE', () => { st.saved = core.guide.saveSample() || 'немає даних'; });
+
+        const render = async () => {
+            const t = ctx.theme(), cv = ctx.canvas(W, H).clear(t.bg);
+            const L = (s, x, y, size, c) => cv.text(String(s), x, y, size, c || '#ffffff', { literal: true });
+            const dim = '#8a93a0', ok = '#2fd27a', warn = '#ffb31a', bad = '#ff4040';
+            const style = settings.get('style') || 'ribbon', mode = settings.get('bendMode') || 'steps';
+            L('HUD Turn', 40, 56, 44);
+            L('Стиль: ' + STYLE_NAMES[style] + ' · вигин: ' + (mode === 'smooth' ? 'плавно' : 'кроками 15/25/35/45°'), 300, 54, 22, dim);
+            // the preview: what the HUD shows now (or an example), on black like the glass
+            const view = st.view || { m: { type: 'turn', angle: 90, road: 'приклад' }, dist: 120, bend: scene.targetBend(120, { type: 'turn', angle: 90 }, mode) };
+            const pw = 720, k = pw / scene.SIZE[0], ph = Math.round(scene.SIZE[1] * k);
+            cv.roundRect(36, 80, pw + 8, ph + 8, 12, [0, 0, 0, 255]);
+            if (cv.clip) cv.clip(40, 84, pw, ph);
+            drawPicture(placed(cv, 40, 84, k), view, { style, color: settings.get('color') || 'cyan', text: settings.get('text') !== false });
+            if (cv.noclip) cv.noclip();
+            if (!st.view) L('приклад (немає маршруту)', 56, 84 + ph - 12, 18, dim);
+            chart(cv, 790, 80, 770, 330, st.view, mode, L);
+            let y = 84 + ph + 46;
+            const v = st.view;
+            L('ЗАРАЗ', 40, y, 20, dim);
+            L(v ? (v.test ? 'Тест: ' + v.test : v.m.type + ' ' + (v.m.angle || 0) + '°') + ' · ' + fmtDist(v.dist) + ' · вигин ' + Math.round(v.bend) + '°' + (v.m.road ? ' · ' + v.m.road : '')
+                : 'маневру немає' + (st.speed !== null ? ' · ' + Math.round(st.speed) + ' км/год' : ''), 180, y, 26, v ? (v.test ? warn : ok) : '#ffffff');
+            y += 36;
+            const hs = core.hud.status();
+            L('HUD', 40, y, 20, dim);
+            L((hs.connected ? 'cluster-render є · ' + hs.layer : 'немає cluster-render') + ' · кадрів ' + st.frames + ' · ' + st.drawMs + ' мс/кадр', 180, y, 22, hs.connected ? ok : bad);
+            y += 32;
+            L('ДЖЕРЕЛА', 40, y, 20, dim);
+            const gs = core.guide.status();
+            if (!gs.length) L('немає (' + (CANDS.note || '') + ')', 180, y, 22, bad);
+            gs.slice(0, 3).forEach((c, i) => {
+                L((c.name + ' · ' + c.role + ' · ' + (c.error ? 'помилка: ' + c.error.slice(0, 40) : c.count ? c.hits + '/' + c.count + ' розібрано' : 'ще нічого')).slice(0, 80),
+                    180 + (i % 2) * 700, y + Math.floor(i / 2) * 28, 20, c.error ? bad : c.hits ? ok : c.count ? warn : '#ffffff');
+            });
+            if (st.saved) L('Збережено: ' + st.saved, 790, 446, 20, warn);
+            await ui.image('MAIN_GFX', cv);
+        };
+        ctx.loop('MAIN', 4, render);
+    },
+});

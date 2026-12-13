@@ -1,0 +1,44 @@
+# HUD Turn — perspective turn arrows on the HUD
+
+The navigation's next turn on the head-up display as an arrow lying on the road ahead. Far away it points straight on. As the junction comes closer it bends in steps of **15° → 25° → 35° → 45°**, and at the junction it turns to the manoeuvre's own angle: 90° for a plain turn, ~40° slight, ~135° sharp. The junction in the picture comes closer with the real distance.
+
+![Approaching a turn, "neon band" style](img/hud_turn_ribbon.gif)
+
+**Limits.** The HUD is a virtual image at a fixed distance and is not registered to the road. This is pseudo-AR: it shows where to go, not the exact spot on the tarmac.
+
+## Where the data comes from
+
+BMW's navigation fills the **route box** (the next turns on the cluster) with its own route and with a phone's through CarPlay / Android Auto (Google Maps, Waze, Apple Maps), when the app passes its guidance to the car. HUD Turn reads that box over SOME/IP (GuidanceEventList, 0xFB1B), read-only.
+
+- On install the Store runs `tools/store_build.py`, which finds the interface in the unit's catalog (`/etc/oap/someip/someip-interfaces.json`).
+- Between two route box values (300 → 250 m) the distance runs down with the car's speed, so the arrow bends smoothly.
+- The cluster must show the route box (CAR → Settings → Displays → Instrument cluster → centre area with navigation).
+
+## Styles
+
+![Styles](img/styles.png)
+
+Neon band (default) · Chevrons (running towards the turn) · Raised 3D arrow · 3D street (the street ahead and the one to take at the turn's angle, a roundabout as a ring) · Thin line. Black is see-through on the HUD, so the street is drawn dark grey with lighter kerbs.
+
+## The app's page
+
+![Page](img/page.png)
+
+Live preview, a chart of the bend over the distance (with the car's point), sources, and buttons: **Test: next manoeuvre** (right, left, slight, sharp, keep right, roundabouts, U-turn, arrival; 500 m in 14 s, works parked), **Demo: all**, **Next style**, **Save navigation data** (writes the route box's last value to `guidance_sample.json` in the app's data folder, to fix the decoder if a firmware sends another layout; it holds road names, no positions).
+
+## Install
+
+1. Needs **cluster-render** (comes with HUD Widgets / Maps on cluster).
+2. Store → source `Zakh294/bmw-sugar-apps` → **Check now** → **HUD Turn** → Install.
+3. Open the app → **Test: next manoeuvre**: the arrow shows on the HUD.
+4. Set a route (BMW navigation, or Google Maps / Waze over CarPlay): the "sources" row counts decoded values.
+
+## If no arrow shows on a drive
+
+"Sources: none" — send `python3 tools/store_build.py --scan-guidance` over SSH. "0/N decoded" — press **Save navigation data** during a route and send `guidance_sample.json`. An access error — the unit's SOME/IP policy keeps the app away from 0xFB1B.
+
+## Next
+
+A GPU layer (cluster-render meshes), real street geometry from OpenStreetMap offline for the 3D street, CarPlay's exact exit angle.
+
+Tested on a PC: `node test/hud_turn/unit.js`, `node test/hud_turn/e2e.js`, Node 8. **Not yet tested in the car.**

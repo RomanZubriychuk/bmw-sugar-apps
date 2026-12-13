@@ -9,12 +9,15 @@
     3. the same for the speed limit the car shows itself (sign recognition, the map's limit): fields and events whose
        name or members say "speed limit", "traffic sign", "SLI", "KAFAS"..., listed in apps/<id>/limit_candidates.js
        (car_limit.js), for an app that has that file;
-    4. runs the App Kit's build (kit/tools/build.py) as usual.
+    4. for an app with guidance_candidates.js (HUD Turn): the navigation's route box (GuidanceEventList, SOME/IP
+       0xFB1B, the next manoeuvres) and its guidance state, listed in apps/<id>/guidance_candidates.js;
+    5. runs the App Kit's build (kit/tools/build.py) as usual.
 
 Off the car (no catalog) step 1 finds nothing and the app is built without position sources.
     python3 tools/store_build.py speedcam_ua            # as the Store calls it
     python3 tools/store_build.py --scan [catalog.json]  # only print what step 1 finds
     python3 tools/store_build.py --scan-limits [catalog.json]  # only print what step 3 finds
+    python3 tools/store_build.py --scan-guidance [catalog.json]  # only print what step 4 finds
 """
 import json, os, re, subprocess, sys, time
 
@@ -22,6 +25,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 CATALOG = os.environ.get('MGU_SOMEIP_CATALOG', '/etc/oap/someip/someip-interfaces.json')
 MAX_CANDIDATES = 6
 MAX_LIMITS = 8
+MAX_GUIDANCE = 6
 
 LAT = re.compile(r'(^|[^a-z])lat(itude)?([^a-z]|$)|latitude|wgs84lat', re.I)
 LON = re.compile(r'(^|[^a-z])(lon|lng)(gitude)?([^a-z]|$)|longitude|wgs84lon', re.I)
@@ -156,6 +160,86 @@ def scan(db):
     return found
 
 
+GUIDE_IFACE = re.compile(r'guidance ?event ?list|route ?box|(^|\s)guidance$|guidance ?info|maneuver|manoeuvre|next ?turn|turn ?by ?turn', re.I)
+GUIDE_LIST = re.compile(r'event ?list|guidance ?events?|route ?box|maneuver|manoeuvre|next ?turn|turn ?list|events$', re.I)
+GUIDE_STATE = re.compile(r'guidance ?state|guiding ?provider', re.I)
+GUIDE_BAD = re.compile(r'voice|speech|announce|tts|setting|config|request|simulat|demo|tile|poi|search|history|lane ?guid|charg', re.I)
+GUIDE_IDS = (0xFB1B, 0xFB1A)
+
+
+def service_id(d):
+    for k in ('serviceID', 'serviceId', 'service_id', 'id', 'someipServiceID'):
+        v = d.get(k) if isinstance(d, dict) else None
+        if isinstance(v, int):
+            return v
+        if isinstance(v, str):
+            try:
+                return int(v, 0)
+            except ValueError:
+                pass
+    return None
+
+
+def guide_instance(insts):
+    """The route box's instance (0x0080 on the cars seen), else the usual names, else the first."""
+    names = [k for k, v in insts.items() if v is not None]
+    for k in names:
+        v = insts[k]
+        try:
+            n = v if isinstance(v, int) else int(str(v), 0)
+        except ValueError:
+            n = None
+        if n == 0x80:
+            return k
+    return next((n for n in ('Main_Instance', '1', 'Inst1') if n in names), names[0] if names else None)
+
+
+def scan_guidance(db):
+    """The route box (role "list") and whether the navigation guides (role "state"): best first."""
+    found = []
+    inst_ids = db.get('instanceIDs') or {}
+    for iface, d in (db.get('interfaces') or {}).items():
+        if not isinstance(d, dict):
+            continue
+        insts = inst_ids.get(iface)
+        inst = guide_instance(insts) if isinstance(insts, dict) else None
+        if not inst:
+            continue
+        iw = words(iface.split('.')[-1])
+        sid = service_id(d)
+        by_id = sid in GUIDE_IDS
+        if not by_id and not GUIDE_IFACE.search(iw):
+            continue
+        for kind, part in (('field', 'fields'), ('event', 'events'), ('event', 'broadcasts')):
+            for name, e in entries(d.get(part)):
+                nw = words(name)
+                if GUIDE_BAD.search(nw):
+                    continue
+                if GUIDE_STATE.search(nw):
+                    role, score = 'state', 40
+                elif GUIDE_LIST.search(nw) or (sid == 0xFB1B):
+                    role, score = 'list', 60
+                else:
+                    continue
+                if by_id:
+                    score += 60
+                if re.search(r'event ?list', iw):
+                    score += 30
+                if kind == 'field':
+                    notif, getter = has_id(e.get('notifier')), has_id(e.get('getter'))
+                    if not notif and not getter:
+                        continue
+                    score += 15 if notif else 0
+                    mode = ('r' if getter else '') + ('s' if notif else '')
+                else:
+                    mode = ''
+                    score += 10
+                found.append({'iface': iface, 'inst': inst, 'name': name, 'kind': kind, 'path': '.', 'role': role,
+                              'poll': kind == 'field' and not notif, 'mode': mode, 'score': score})
+    found.sort(key=lambda c: -c['score'])
+    return found
+
+
 LIMIT = re.compile(r'speed ?limit(?!er)|speedlim(?!iter)|tempo ?limit|v ?max\b|max(imum)? ?speed|legal ?speed|allowed ?speed|permitted ?speed|'
                    r'traffic ?sign|road ?sign|sign ?recogn|verkehrszeichen|\bsli|kafas|\btsr\b', re.I)
 LIMIT_BAD = re.compile(r'limiter|set ?limit|user ?limit|offset|toler|threshold|config|setting|request|route|search|poi|history|tile|'
@@ -231,8 +315,8 @@ def apply(app_id, cands, note, fname='position_candidates.js',
     with open(spec_path, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(spec, f, ensure_ascii=False, indent=2)
         f.write('\n')
-    keep = ('iface', 'inst', 'name', 'kind', 'path', 'poll', 'score')
-    body = {'list': [dict((k, c[k]) for k in keep) for c in cands], 'note': note,
+    keep = ('iface', 'inst', 'name', 'kind', 'path', 'poll', 'score', 'role')
+    body = {'list': [dict((k, c[k]) for k in keep if k in c) for c in cands], 'note': note,
             'built': time.strftime('%Y-%m-%d', time.gmtime())}
     with open(os.path.join(adir, fname), 'w', encoding='utf-8', newline='\n') as f:
         f.write("'use strict';\n// Written by tools/store_build.py on the car from its interface catalog: the fields and events with %s.\n" % what)
@@ -257,6 +341,13 @@ def main():
         for c in scan_limits(db)[:30]:
             print('%4d  %s.%s  [%s %s%s] inst %s at %s' % (c['score'], c['iface'], c['name'], c['kind'], c['mode'] or 'event',
                                                           ' poll' if c['poll'] else '', c['inst'], c['path']))
+        return
+    if args and args[0] == '--scan-guidance':
+        db = load_catalog(args[1] if len(args) > 1 else CATALOG)
+        if db is None:
+            sys.exit('no catalog at ' + (args[1] if len(args) > 1 else CATALOG))
+        for c in scan_guidance(db)[:30]:
+            print('%4d  %-5s %s.%s  [%s %s] inst %s' % (c['score'], c['role'], c['iface'], c['name'], c['kind'], c['mode'] or 'event', c['inst']))
         return
     if args and args[0] == '--scan':
         db = load_catalog(args[1] if len(args) > 1 else CATALOG)
@@ -305,6 +396,23 @@ def main():
                 print('  %4d %s.%s (%s, %s) %s' % (c['score'], c['iface'], c['name'], c['kind'], c['inst'], c['path']))
         except Exception as e:      # never block the build: the app still installs, showing its own limit
             print('store_build: speed-limit scan failed: %s' % e)
+    for app_id in app_ids:
+        if db is None or not os.path.exists(os.path.join(ROOT, 'apps', app_id, 'guidance_candidates.js')):
+            continue
+        try:
+            found = scan_guidance(db)
+            lists = [c for c in found if c['role'] == 'list'][:MAX_GUIDANCE]
+            states = [c for c in found if c['role'] == 'state'][:2]
+            cands = lists + states
+            note = '%d of %d candidates on this unit' % (len(cands), len(found)) if found else 'no route box in this unit\'s catalog'
+            apply(app_id, cands, note, 'guidance_candidates.js',
+                  'the navigation\'s next manoeuvre for the HUD arrow (found on this unit by tools/store_build.py)',
+                  'the navigation\'s route box (next manoeuvres) and guidance state')
+            print('store_build: %s: guidance: %s' % (app_id, note))
+            for c in cands:
+                print('  %4d %s %s.%s (%s, %s)' % (c['score'], c['role'], c['iface'], c['name'], c['kind'], c['inst']))
+        except Exception as e:      # never block the build: the app still installs, with its test mode
+            print('store_build: guidance scan failed: %s' % e)
     build = os.path.join(ROOT, 'kit', 'tools', 'build.py')
     sys.exit(subprocess.call([sys.executable, build] + args))
 

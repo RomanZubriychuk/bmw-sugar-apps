@@ -1,0 +1,71 @@
+'use strict';
+/**
+ * picture.js - the whole HUD picture: the arrow in perspective (scene.js) and, under it, the distance and the road.
+ *
+ *   picture(view, opts) -> kit Canvas of scene.SIZE, straight RGBA, black = see-through on the HUD
+ *   view = { m, dist, bend, phase }, opts = { style, color, text, bright }
+ * Plain Node 8.
+ */
+let Canvas;
+try { Canvas = require('./kit/canvas').Canvas; } catch (e) { Canvas = require('../../kit/runtime/canvas').Canvas; }
+const scene = require('./scene');
+
+/** A distance as shown: 80 м, 350 м, 1,2 км. */
+function fmtDist(m) {
+    if (m === null || m === undefined || !isFinite(m)) return '';
+    if (m >= 1000) return (Math.round(m / 100) / 10).toFixed(1).replace('.', ',') + ' км';
+    if (m < 100) return Math.max(0, Math.round(m / 5) * 5) + ' м';
+    return Math.round(m / 10) * 10 + ' м';
+}
+
+function fit(cv, s, size, w, font) {
+    s = String(s || '');
+    while (s.length > 3 && cv.textWidth(s, size, { font, literal: true }) > w) s = s.slice(0, -2) + '…';
+    return s;
+}
+
+/** Draws the picture into cv (a Canvas, or anything with its drawing calls) at its own 0, 0. */
+function drawPicture(cv, view, opts) {
+    opts = opts || {};
+    const H = scene.SIZE[1];
+    scene.draw(cv, view, { style: opts.style, color: opts.color });
+    if (opts.text !== false && view.m) {
+        // the distance big at the bottom left, the road under it; a dark plate so the arrow does not run through them
+        const d = fmtDist(view.dist), col = scene.COLORS[opts.color] || scene.COLORS.cyan;
+        const road = view.m.type === 'roundabout' && view.m.exitNumber ? view.m.exitNumber + '-й виїзд · ' + (view.m.road || '') : view.m.road;
+        if (d) {
+            cv.roundRect(6, H - 86, 200, 80, 10, [0, 0, 0, 255]);
+            cv.text(d, 14, H - 44, 40, [255, 255, 255, 255], { font: 'bold', literal: true });
+        }
+        if (road) cv.text(fit(cv, road, 20, 240, 'label'), 14, H - 14, 20, [col[0], col[1], col[2], 255], { font: 'label', literal: true });
+    }
+    return cv;
+}
+
+function picture(view, opts) {
+    opts = opts || {};
+    const cv = new Canvas(scene.SIZE[0], scene.SIZE[1]).clear([0, 0, 0, 255]);
+    drawPicture(cv, view, opts);
+    if (opts.bright !== undefined && opts.bright < 0.995) scene.dim(cv, opts.bright);
+    return cv;
+}
+
+/**
+ * cv's drawing calls moved by (ox, oy) and scaled by k: the page draws the preview straight into its own picture
+ * (the kit's page canvas records drawing calls, it has no pixels to copy into).
+ */
+function placed(cv, ox, oy, k) {
+    const P = (pts) => pts.map((p) => [ox + p[0] * k, oy + p[1] * k]);
+    return {
+        fill: (pts, c) => cv.fill(P(pts), c),
+        stroke: (pts, w, c) => cv.stroke(P(pts), w * k, c),
+        line: (xa, ya, xb, yb, w, c) => cv.line(ox + xa * k, oy + ya * k, ox + xb * k, oy + yb * k, w * k, c),
+        circle: (x, y, r, c) => cv.circle(ox + x * k, oy + y * k, r * k, c),
+        roundRect: (x, y, w, h, r, c) => cv.roundRect(ox + x * k, oy + y * k, w * k, h * k, r * k, c),
+        fillRect: (x, y, w, h, c) => cv.fillRect(ox + x * k, oy + y * k, w * k, h * k, c),
+        text: (s, x, y, size, c, o) => cv.text(s, ox + x * k, oy + y * k, size * k, c, o) / k,
+        textWidth: (s, size, o) => cv.textWidth(s, size * k, o) / k,
+    };
+}
+
+module.exports = { picture, drawPicture, placed, fmtDist };
