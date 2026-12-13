@@ -1,0 +1,133 @@
+'use strict';
+/**
+ * End-to-end test on the PC: the Store's build step with a made-up interface catalog, the built app in the kit's
+ * stubbed head unit, a fake cluster-render, and a drive up to a right turn as the navigation's route box sends it.
+ *
+ *   node test/hud_turn/e2e.js [outDir]     (exit code 1 on a failed check; pictures in outDir, default preview/hud_turn)
+ */
+const fs = require('fs');
+const path = require('path');
+const cp = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'preview', 'hud_turn'));
+const TMP = fs.mkdtempSync('/tmp/hud-turn-e2e-');
+const LIST_IFACE = 'de.bmw.infotainment.navigation.guidance.GuidanceEventList';
+const GUIDE_IFACE = 'de.bmw.infotainment.navigation.guidance.Guidance';
+const fails = [];
+const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) fails.push(what); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const catalog = {
+    interfaces: {
+        [LIST_IFACE]: { serviceId: 0xFB1B, version: 5, events: { guidanceEventList: { arguments: [{ dataRef: 'Screens' }] } } },
+        [GUIDE_IFACE]: { serviceId: 0xFB1A, version: 7, fields: {
+            guidanceState: { dataRef: 'UInt32', getter: { id: 1 }, notifier: { id: 2 } },
+            guidingProvider: { dataRef: 'UInt32', getter: { id: 3 }, notifier: { id: 4 } },
+            voiceGuidanceSetting: { dataRef: 'UInt32', getter: { id: 5 }, notifier: { id: 6 } },
+        } },
+        'de.bmw.infotainment.navigation.poi.PoiSearch': { serviceId: 2, version: 1, fields: { results: { dataRef: 'UInt32', getter: { id: 6 } } } },
+        'de.bmw.infotainment.vehicle.Vehicle2': { serviceId: 4, version: 1, fields: { statusCarSpeed2: { dataRef: 'Spd', getter: { id: 7 }, notifier: { id: 8 } } } },
+    },
+    instanceIDs: {
+        [LIST_IFACE]: { IC: 128, CID: 129 }, [GUIDE_IFACE]: { Main_Instance: 128 },
+        'de.bmw.infotainment.navigation.poi.PoiSearch': { Main_Instance: 1 }, 'de.bmw.infotainment.vehicle.Vehicle2': { 1: 1 },
+    },
+    datatypes: {
+        Screens: { type: 'array', elementDataRef: 'UInt8' },
+        Spd: { type: 'struct', members: [{ name: 'speedVehicleCentreOfGravity', dataRef: 'UInt16' }] },
+    },
+};
+
+// a route box payload, as unit.js makes it
+const u32 = (v) => { const b = Buffer.alloc(4); b.writeUInt32BE(v >>> 0, 0); return b; };
+const str = (s) => { const t = Buffer.from(s, 'utf8'); return Buffer.concat([u32(t.length + 4), Buffer.from([0xef, 0xbb, 0xbf]), t, Buffer.from([0])]); };
+function box(dist, dir, text) {
+    const tail = Buffer.alloc(40); tail.writeUInt32BE(4, 20); tail.writeUInt32BE(1, 24);
+    const f64 = Buffer.alloc(8); f64.writeDoubleBE(1.0, 0);
+    const body = Buffer.concat([Buffer.alloc(33), str(dist), u32(4), f64, u32(0), u32(0), u32(1), str(text), tail, u32(dir), u32(4), u32(1), Buffer.alloc(4)]);
+    const ev = Buffer.concat([u32(body.length), u32(2), body]);
+    return Buffer.concat([u32(0), str('IC.RB.Main'), u32(1), u32(0), u32(0), Buffer.from([1]), u32(ev.length), ev]);
+}
+
+async function main() {
+    fs.mkdirSync(OUT, { recursive: true });
+    cp.execSync('tar -C "' + ROOT + '" --exclude=.git --exclude=dist --exclude=preview --exclude="apps/*/kit" --exclude="apps/speedcam_ua/packs" -cf - . | tar -C "' + TMP + '" -xf -');
+    fs.writeFileSync(path.join(TMP, 'catalog.json'), JSON.stringify(catalog));
+    const build = cp.execSync('python3 tools/store_build.py --preview-only hud_turn', {
+        cwd: TMP, env: Object.assign({}, process.env, { MGU_SOMEIP_CATALOG: path.join(TMP, 'catalog.json') }) }).toString();
+    console.log(build.trim().split('\n').map((l) => '  | ' + l).join('\n'));
+    const cands = require(path.join(TMP, 'apps', 'hud_turn', 'guidance_candidates.js')).list;
+    check(cands[0] && cands[0].iface === LIST_IFACE && cands[0].name === 'guidanceEventList' && cands[0].inst === 'IC' && cands[0].role === 'list', 'store_build finds the route box, instance 0x80');
+    check(cands.some((c) => c.name === 'guidanceState' && c.role === 'state') && !cands.some((c) => /voice|results/.test(c.name)), 'and the guidance state, not the decoys');
+    const spec = JSON.parse(fs.readFileSync(path.join(TMP, 'apps', 'hud_turn', 'app.json'), 'utf8'));
+    check(spec.signals[LIST_IFACE] && spec.signals[LIST_IFACE]._broadcasts.indexOf('guidanceEventList') >= 0 && spec.signals[LIST_IFACE]._instances === 'IC', 'app.json gets the event, optional');
+
+    const stage = path.join(TMP, 'dist', 'hud_turn');
+    const specPath = path.join(stage, 'source', 'javascript', 'kit', 'app-spec.json');
+    const rt = JSON.parse(fs.readFileSync(specPath, 'utf8'));
+    const sockPath = path.join(TMP, 'render.sock');
+    rt.config.socketPath = sockPath;
+    fs.writeFileSync(specPath, JSON.stringify(rt));
+    const srv = await require('../lib/fake_cluster_render').start(sockPath);
+    const js = path.join(stage, 'source', 'javascript');
+    const { Canvas } = require(path.join(js, 'kit', 'canvas'));
+    const { headUnit } = require(path.join(TMP, 'kit', 'tools', 'hu-stub'));
+    let page = null;
+    const logLines = [];
+    const log = { info: (m) => logLines.push(m), warn: (m) => console.log('  warn: ' + m), error: (m, e) => console.log('  error: ' + m + ' ' + (e && e.stack || e || '')), debug: () => {} };
+    fs.mkdirSync(path.join(TMP, 'data'), { recursive: true });
+    const hu = headUnit(stage, { dataDir: path.join(TMP, 'data'), fresh: true, image: (name, cv) => { page = cv; }, log });
+    const subs = {};
+    hu.ctx.signals = { watch: async (iface, inst, handlers) => { (subs[iface] = subs[iface] || []).push(handlers); return { iface, available: true, error: null }; } };
+    hu.ctx.log = log;
+    hu.ui.text = async () => {};
+    const feed = (iface, field, v) => (subs[iface] || []).forEach((h) => { if (h[field]) h[field](v); });
+    hu.start();
+    await sleep(600);
+    const hudLayer = () => Array.from(srv.layers.values()).find((l) => l.target === 'hud');
+    const snap = (name) => {
+        const l = hudLayer();
+        if (!l || !l.px) return;
+        const cv = new Canvas(l.iw, l.ih).clear('#000000');
+        for (let i = 0; i < l.px.length; i += 4) { const a = l.px[i + 3] / 255; for (let c = 0; c < 3; c++) cv.d[i + c] = Math.round(l.px[i + c] * a); cv.d[i + 3] = 255; }
+        fs.writeFileSync(path.join(OUT, name + '.png'), cv.png());
+    };
+    check(srv.log.some((m) => m.op === 'hello'), 'the app connected to cluster-render');
+    check(!hudLayer() || !hudLayer().visible, 'nothing on the HUD without a route');
+
+    // 50 km/h up to a right turn: the box sends 600, 500 ... 0 m, every 50 m
+    const bends = [];
+    for (let d = 600; d >= 0; d -= 50) {
+        feed(LIST_IFACE, 'guidanceEventList', box(String(d), 5, 'Horodotska St'));
+        feed('de.bmw.infotainment.vehicle.Vehicle2', 'statusCarSpeed2', { speedVehicleCentreOfGravity: Math.round(50 / 0.015625) });
+        await sleep(700);
+        const l = hudLayer();
+        bends.push([d, !!(l && l.visible)]);
+        if ([400, 250, 150, 100, 50, 0].indexOf(d) >= 0) snap('drive_' + d + 'm');
+        if (d === 150) { page = null; await hu.loopFn(); if (page) fs.writeFileSync(path.join(OUT, 'page_driving.png'), page.png()); }
+    }
+    check(bends.find((b) => b[0] === 600)[1], 'shown from 600 m (the default shows from 800 m)');
+    check(bends.find((b) => b[0] === 300)[1] && bends.find((b) => b[0] === 50)[1], 'shown on the way in');
+    check(logLines.some((l) => /guidance: turn 90° in/.test(l)), 'the log names the manoeuvre');
+
+    // the box empties: gone after a moment
+    feed(LIST_IFACE, 'guidanceEventList', Buffer.concat([u32(0), str('IC.RB.Main'), u32(1), u32(0), u32(0), Buffer.from([0]), u32(0)]));
+    await sleep(3600);
+    feed(LIST_IFACE, 'guidanceEventList', Buffer.concat([u32(0), str('IC.RB.Main'), u32(1), u32(0), u32(0), Buffer.from([0]), u32(0)]));
+    await sleep(400);
+    check(!hudLayer().visible, 'gone when the box empties');
+
+    // the test button and every style
+    hu.handlers.BTN_TEST();
+    await sleep(9000);
+    check(hudLayer().visible, 'the test button shows a turn');
+    snap('test_right_200m');
+    page = null; await hu.loopFn(); if (page) fs.writeFileSync(path.join(OUT, 'page_test.png'), page.png());
+    check(!!page, 'the page draws');
+    for (let i = 0; i < 4; i++) { hu.handlers.BTN_STYLE(); await sleep(400); snap('style_' + (i + 2)); }
+    console.log(fails.length ? fails.length + ' failed' : 'all passed');
+    process.exit(fails.length ? 1 : 0);
+}
+
+main().catch((e) => { console.log(e && e.stack || e); process.exit(1); });
