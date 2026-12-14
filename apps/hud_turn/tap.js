@@ -31,6 +31,7 @@ class Tap extends EventEmitter {
         this.stat = null;
         this.members = {};     // short.member -> { n, len, hex, at, src, dst, decoded }
         this.saved = {};
+        this.linkSt = null;    // { state, msg, via }: HUD Turn Link, the app on the phone
         this.phoneSt = null;   // { state, msg, via }: the line to the phone (ADB)
         this.nav = null;       // the last navigation notifications: [{ pkg, texts, raw }]
         this.navM = null;      // what they say as a manoeuvre
@@ -67,6 +68,7 @@ class Tap extends EventEmitter {
     _ev(m) {
         if (m.ev === 'hello') { this.hello = m; return; }
         if (m.ev === 'stat') { this.stat = m; return; }
+        if (m.ev === 'link') { this.linkSt = m; this.log.info('hud-turn-d: link ' + m.state + ' ' + (m.msg || '') + ' ' + (m.via || '')); return; }
         if (m.ev === 'phone') { this.phoneSt = m; this.log.info('hud-turn-d: phone ' + m.state + ' ' + (m.msg || '') + ' ' + (m.via || '')); return; }
         if (m.ev === 'nav') {
             this.nav = m.list || [];
@@ -100,8 +102,10 @@ class Tap extends EventEmitter {
     lines() {
         if (!this.up) return ['hud-turn-d: ' + (this.lastErr === 'ENOENT' ? 'служба не встановлена (Store → компонент hud-turn-d)' : 'немає звʼязку (' + (this.lastErr || '…') + ')')];
         const out = [];
-        const p = this.phoneSt || {};
-        out.push('ТЕЛЕФОН: ' + (p.state === 'connected' ? 'підключено ' + (p.msg || '') + ' (' + (p.via || '') + ')'
+        const p = this.phoneSt || {}, lk = this.linkSt || {};
+        out.push('HUD TURN LINK: ' + (lk.state === 'connected' ? 'підключено ' + (lk.msg || '') + ' (' + (lk.via || '') + ')'
+            : 'не знайдено: постав HUD Turn Link на телефон і дай доступ до сповіщень'));
+        out.push('ТЕЛЕФОН (ADB): ' + (p.state === 'connected' ? 'підключено ' + (p.msg || '') + ' (' + (p.via || '') + ')'
             : p.state === 'auth' ? 'дозволь налагодження на телефоні («Завжди дозволяти»)'
                 : p.state === 'searching' ? 'шукаю: увімкни налагодження USB або ADB по Wi‑Fi (порт 5555)' : (p.state || '…') + ' ' + (p.msg || ''))
             + (this.nav ? ' · сповіщень навігації: ' + this.nav.length : ''));

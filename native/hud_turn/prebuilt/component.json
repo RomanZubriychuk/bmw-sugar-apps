@@ -1,10 +1,10 @@
 {
   "id": "hud-turn-d",
   "kind": "tool",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "title": "HUD Turn service",
-  "description": "The car side of HUD Turn's live turns from Android Auto: reads the phone's Google Maps / Waze navigation notification over ADB (USB or Wi-Fi port 5555, DeX Drive's key when there), and watches the unit's network read-only (never sends anything to the car) for the cluster's guidance SOME/IP messages; passes both to the HUD Turn app over /run/hud-turn-d/ctl.sock",
+  "description": "The car side of HUD Turn's live turns from Android Auto: reads the phone's Google Maps / Waze navigation notification from HUD Turn Link (the app on the phone, TCP 47123 over Android Auto's Wi-Fi) or over ADB (USB or Wi-Fi port 5555, DeX Drive's key when there), and watches the unit's network read-only (never sends anything to the car) for the cluster's guidance SOME/IP messages; passes both to the HUD Turn app over /run/hud-turn-d/ctl.sock",
   "requires": {
     "mgu-deploy": "0.7.0"
   },

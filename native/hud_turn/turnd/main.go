@@ -17,6 +17,7 @@
 //	               {"ev":"msg","svc":"0x..","short":"RICServiceGuidance","member":"ric_setManeuverData","method":"0x..",
 //	                "type":0,"rc":0,"proto":"tcp","src":"..","dst":"..","len":N,"hex":"..","n":count}
 //	               {"ev":"phone","state":"searching|auth|connecting|connected|error","msg":"..","via":".."}
+//	               {"ev":"link","state":"searching|connected","msg":"..","via":"ip:47123"} (HUD Turn Link on the phone)
 //	               {"ev":"nav","list":[{"pkg":"com.google.android.apps.maps","texts":{"android.title":"..",..},"raw":".."}]}
 //	               {"ev":"stat","frames":N,"someip":N,"matched":N,"top":[["0x..",N],..],"offers":{"0x..":"ip"},"error":".."}
 package main
@@ -39,7 +40,7 @@ import (
 )
 
 // Version is the tool's version (component.json).
-const Version = "0.2.0"
+const Version = "0.3.0"
 
 const maxHex = 8192
 
@@ -65,6 +66,7 @@ type daemon struct {
 	sock     string
 	group    int
 	phoneSt  map[string]interface{}
+	linkSt   map[string]interface{}
 }
 
 type client struct {
@@ -279,10 +281,13 @@ func (d *daemon) serve(c *client) {
 	c.send(d.hello())
 	c.send(d.stat())
 	d.mu.Lock()
-	ps := d.phoneSt
+	ps, ls := d.phoneSt, d.linkSt
 	d.mu.Unlock()
 	if ps != nil {
 		c.send(ps)
+	}
+	if ls != nil {
+		c.send(ls)
 	}
 	for _, m := range lasts {
 		c.send(m)
@@ -363,6 +368,7 @@ func main() {
 	}()
 	if !*noPhone {
 		go d.phoneLoop(*state)
+		go d.linkLoop(*state)
 	}
 	for range time.Tick(5 * time.Second) {
 		d.broadcast(d.stat())

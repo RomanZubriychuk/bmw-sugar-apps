@@ -79,3 +79,9 @@ Tested on a PC: `node test/hud_turn/unit.js`, `node test/hud_turn/e2e.js` (incl.
 ## The hud-turn-d service
 
 An optional root service (`native/hud_turn`, installed by the Store with the app) only reads the unit's network traffic and sends nothing. It looks for the cluster's guidance SOME/IP messages (RICServiceGuidance). Since 0.2.0 it also reads the phone's Google Maps / Waze navigation notification over ADB: that is where Android Auto's turns come from. The phone needs USB debugging (and, for Wi-Fi, `adb tcpip 5555` after each phone restart); tap "Always allow" on the first connection. What it sees is the first block of the diagnostics page. Build: `sh tools/hud_turn/build_native.sh`.
+
+## HUD Turn Link (the phone, Android Auto)
+
+1. On the phone, download `hud-turn-link.apk` from the release [hud-turn-link](https://github.com/Zakh294/bmw-sugar-apps/releases/tag/hud-turn-link) and install it (allow installs from the browser).
+2. Open HUD Turn Link → "Give notification access" → turn HUD Turn Link on. If Android says "Restricted setting", go to Settings → Apps → HUD Turn Link → ⋮ → "Allow restricted settings" and try again.
+3. Start a route in Google Maps or Waze through Android Auto. HUD Turn's diagnostics page shows "HUD TURN LINK: connected", and the arrow appears on the HUD.
