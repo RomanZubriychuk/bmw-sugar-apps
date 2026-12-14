@@ -14,18 +14,22 @@ import (
 	"bufio"
 	"encoding/binary"
 	"fmt"
+	"math"
 	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
 var turnWords = regexp.MustCompile(`(?i)maneuver|manoeuvre|next ?turn|turn ?(event|side|angle|number|detail)|roundabout|navigationstatus|navigation_?state|nav_?status|distance ?to|distance_?meters|time_?to|road ?name|guidance ?(event|info|data)|instruction|ric_?set|setmaneuver`)
+var navWords = regexp.MustCompile(`(?i)navig|maneuver|manoeuvre|turn|step|distance|cue|road|lane|roundabout|destination`)
 var procWords = regexp.MustCompile(`(?i)aap|android|auto|gal|proj|carplay|mirror|nav|guid|hud|ric|kombi|cluster|ipc|instrument`)
 
 // Finding is one log line that names a turn.
@@ -42,7 +46,9 @@ type inside struct {
 	dltState string
 	jrnState string
 	lines    int
+	level    string // what became of asking the DLT daemon for aapd's verbose log
 	probe    map[string]interface{}
+	aapd     []string            // the latest navigation lines of Android Auto's receiver (DLT app AAPD), whatever they say
 	found    map[string]*Finding // by source: the latest line of each
 	order    []string
 }
@@ -55,6 +61,16 @@ func (in *inside) add(src, text string) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	in.lines++
+	if strings.HasPrefix(src, "dlt AAPD/") && navWords.MatchString(text) {
+		l := src[9:] + ": " + text
+		if len(l) > 400 {
+			l = l[:400]
+		}
+		in.aapd = append(in.aapd, l)
+		if len(in.aapd) > 30 {
+			in.aapd = in.aapd[len(in.aapd)-30:]
+		}
+	}
 	if !turnWords.MatchString(text) {
 		return
 	}
@@ -84,7 +100,7 @@ func (in *inside) event() map[string]interface{} {
 		list = append(list, &c)
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].T > list[j].T })
-	return map[string]interface{}{"ev": "inside", "procs": in.procs, "dlt": in.dltState, "journal": in.jrnState, "lines": in.lines, "found": list, "probe": in.probe}
+	return map[string]interface{}{"ev": "inside", "procs": in.procs, "dlt": in.dltState, "journal": in.jrnState, "lines": in.lines, "found": list, "probe": in.probe, "aapd": append([]string(nil), in.aapd...), "level": in.level}
 }
 
 // scanProcs: the names (and pids) of the processes that look like projection, navigation or the cluster.
@@ -111,12 +127,18 @@ func scanProcs() []string {
 var printable = regexp.MustCompile(`[\x20-\x7e]{4,}`)
 
 // dltText: an id and the readable text of one DLT message (standard header, optional extended header, then the
-// payload, whose strings are taken as they are: verbose arguments or not).
+// payload). Verbose messages are decoded argument by argument (strings, integers, floats, booleans: 0.9.1 in the car
+// showed aapd's "stepsSize = , destinationsAddressSize =" with the numbers missing); others give their strings as
+// they are.
 func dltText(m []byte) (src, text string, ok bool) {
 	if len(m) < 4 {
 		return "", "", false
 	}
 	htyp := m[0]
+	var bo binary.ByteOrder = binary.LittleEndian
+	if htyp&0x02 != 0 {
+		bo = binary.BigEndian
+	}
 	p := 4
 	if htyp&0x04 != 0 {
 		p += 4 // ECU id
@@ -128,15 +150,22 @@ func dltText(m []byte) (src, text string, ok bool) {
 		p += 4 // timestamp
 	}
 	src = "dlt"
+	verbose, noar := false, 0
 	if htyp&0x01 != 0 { // extended header: MSIN, NOAR, APID, CTID
 		if len(m) < p+10 {
 			return "", "", false
 		}
+		verbose, noar = m[p]&0x01 != 0, int(m[p+1])
 		src = "dlt " + strings.TrimRight(string(m[p+2:p+6]), "\x00") + "/" + strings.TrimRight(string(m[p+6:p+10]), "\x00")
 		p += 10
 	}
 	if p > len(m) {
 		return "", "", false
+	}
+	if verbose {
+		if t, ok := dltArgs(m[p:], noar, bo); ok {
+			return src, t, t != ""
+		}
 	}
 	parts := printable.FindAll(m[p:], -1)
 	var s []string
@@ -144,6 +173,119 @@ func dltText(m []byte) (src, text string, ok bool) {
 		s = append(s, string(x))
 	}
 	return src, strings.Join(s, " "), len(s) > 0
+}
+
+// dltArgs: the verbose arguments of a DLT payload, joined by spaces (AUTOSAR DLT type info).
+func dltArgs(b []byte, n int, bo binary.ByteOrder) (string, bool) {
+	var out []string
+	for i := 0; i < n; i++ {
+		if len(b) < 4 {
+			return "", false
+		}
+		ti := bo.Uint32(b)
+		b = b[4:]
+		tyle := ti & 0x0f
+		size := map[uint32]int{1: 1, 2: 2, 3: 4, 4: 8, 5: 16}[tyle]
+		if ti&0x800 != 0 && ti&(0x10|0x20|0x40|0x80|0x200|0x400) != 0 { // VARI: a name (and for numbers a unit) first
+			if len(b) < 2 {
+				return "", false
+			}
+			nl := int(bo.Uint16(b))
+			ul := 0
+			if ti&(0x20|0x40|0x80) != 0 {
+				if len(b) < 4 {
+					return "", false
+				}
+				ul = int(bo.Uint16(b[2:]))
+				b = b[2:]
+			}
+			b = b[2:]
+			if len(b) < nl+ul {
+				return "", false
+			}
+			b = b[nl+ul:]
+		}
+		switch {
+		case ti&0x200 != 0 || ti&0x400 != 0: // string / raw
+			if len(b) < 2 {
+				return "", false
+			}
+			l := int(bo.Uint16(b))
+			b = b[2:]
+			if len(b) < l {
+				return "", false
+			}
+			v := b[:l]
+			b = b[l:]
+			if ti&0x400 != 0 {
+				out = append(out, fmt.Sprintf("%x", v))
+			} else {
+				out = append(out, strings.TrimRight(string(v), "\x00"))
+			}
+		case ti&0x10 != 0: // bool
+			if len(b) < 1 {
+				return "", false
+			}
+			out = append(out, fmt.Sprint(b[0] != 0))
+			b = b[1:]
+		case ti&(0x20|0x40) != 0: // signed / unsigned
+			if size == 0 || size > 8 || len(b) < size {
+				return "", false
+			}
+			var u uint64
+			switch size {
+			case 1:
+				u = uint64(b[0])
+			case 2:
+				u = uint64(bo.Uint16(b))
+			case 4:
+				u = uint64(bo.Uint32(b))
+			case 8:
+				u = bo.Uint64(b)
+			}
+			if ti&0x20 != 0 {
+				sh := uint(64 - 8*size)
+				out = append(out, fmt.Sprint(int64(u<<sh)>>sh))
+			} else {
+				out = append(out, fmt.Sprint(u))
+			}
+			b = b[size:]
+		case ti&0x80 != 0: // float
+			if size != 4 && size != 8 || len(b) < size {
+				return "", false
+			}
+			if size == 4 {
+				out = append(out, fmt.Sprint(math.Float32frombits(bo.Uint32(b))))
+			} else {
+				out = append(out, fmt.Sprint(math.Float64frombits(bo.Uint64(b))))
+			}
+			b = b[size:]
+		default:
+			return "", false
+		}
+	}
+	return strings.Join(out, " "), true
+}
+
+var dltRestoreOnce sync.Once
+
+// dltSetLevel: a DLT control request "set_log_level" (service 0x01) for every context of one application (an empty
+// context id means all of them); level -1 gives the default back.
+func dltSetLevel(apid string, level int8) []byte {
+	id := func(s string) []byte { return []byte(s + "\x00\x00\x00\x00")[:4] }
+	pl := make([]byte, 4)
+	binary.LittleEndian.PutUint32(pl, 0x01)
+	pl = append(pl, id(apid)...)
+	pl = append(pl, 0, 0, 0, 0)
+	pl = append(pl, byte(level))
+	pl = append(pl, []byte("remo")...)
+	ext := append([]byte{0x16, 0}, id("HUDT")...)
+	ext = append(ext, id("CTRL")...)
+	h := []byte{0x25, 0, 0, 0}
+	h = append(h, id("HUDT")...)
+	m := append(append(h, ext...), pl...)
+	binary.BigEndian.PutUint16(m[2:], uint16(len(m)))
+	return m
 }
 
 // splitDLT: the DLT messages in a TCP stream (each starts with its standard header; its length is big-endian).
@@ -180,6 +322,26 @@ func (in *inside) dltLoop() {
 		in.mu.Lock()
 		in.dltState = "connected"
 		in.mu.Unlock()
+		// aapd logs its navigation at its default level only as "stepsSize = …"; ask for all of it (verbose, 6) while
+		// this service runs, and give the default back when it stops
+		if _, err := c.Write(dltSetLevel("AAPD", 6)); err == nil {
+			in.mu.Lock()
+			in.level = "AAPD verbose asked"
+			in.mu.Unlock()
+			dltRestoreOnce.Do(func() {
+				sig := make(chan os.Signal, 1)
+				signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT)
+				go func() {
+					<-sig
+					if c2, err := net.DialTimeout("tcp", "127.0.0.1:3490", time.Second); err == nil {
+						c2.Write(dltSetLevel("AAPD", -1))
+						time.Sleep(200 * time.Millisecond)
+						c2.Close()
+					}
+					os.Exit(0)
+				}()
+			})
+		}
 		buf := make([]byte, 0, 1<<20)
 		tmp := make([]byte, 65536)
 		n := 0

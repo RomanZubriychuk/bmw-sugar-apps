@@ -72,6 +72,12 @@ class Tap extends EventEmitter {
         if (m.ev === 'phone') { this.phoneSt = m; this.log.info('hud-turn-d: phone ' + m.state + ' ' + (m.msg || '') + ' ' + (m.via || '')); return; }
         if (m.ev === 'inside') {
             this.inside = m;
+            const al = m.aapd || [];
+            if (al.length && this.dataDir && al[al.length - 1] !== this.aapdLast && Date.now() - (this.aapdAt || 0) > 5000) {
+                this.aapdLast = al[al.length - 1];
+                this.aapdAt = Date.now();
+                try { fs.writeFileSync(path.join(this.dataDir, 'tap_aapd.json'), JSON.stringify(al, null, 1)); } catch (err) { /* read-only */ }
+            }
             if (m.probe && this.dataDir && !this.probeSaved) {
                 this.probeSaved = true;
                 try { fs.writeFileSync(path.join(this.dataDir, 'tap_probe.json'), JSON.stringify(m.probe, null, 1)); } catch (err) { /* read-only */ }
@@ -141,6 +147,9 @@ class Tap extends EventEmitter {
         if (ins) {
             const f = ins.found || [];
             out.push('ВСЕРЕДИНІ БЛОКУ: DLT ' + (ins.dlt || '…') + ' · journal ' + (ins.journal || '…') + ' · рядків ' + (ins.lines || 0) + ' · знайдено ' + f.length);
+            const al = ins.aapd || [];
+            out.push('НАВІГАЦІЯ AA В aapd (DLT): ' + (ins.level || 'рівень логу не змінено') + ' · рядків ' + al.length);
+            al.slice(-8).forEach((x) => out.push('D ' + x.slice(0, 220)));
             if ((ins.procs || []).length) out.push('   процеси: ' + ins.procs.join(' ').slice(0, 200));
             f.slice(0, 4).forEach((x) => out.push('B ' + x.src + ' ×' + x.n + ': ' + String(x.text || '').slice(0, 160)));
             const pr = ins.probe;
