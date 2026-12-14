@@ -29,6 +29,7 @@ const srv = net.createServer((c) => {
     send({ ev: 'link', state: 'connected', msg: 'HUD Turn Link 0.1.0', via: '172.16.222.50:47123' });
     send({ ev: 'phone', state: 'connected', msg: 'SM-S928B', via: 'tcp 172.16.222.50:5555' });
     send({ ev: 'inside', procs: ['aaproxy/812'], dlt: 'connected', journal: 'following', lines: 5000, found: [{ src: 'dlt AAPS/NAV', text: 'onNavigationStatus maneuver TURN_RIGHT 200m', n: 3, t: 1 }],
+        level: 'AAPD verbose asked', aapd: ['CIEV: CinemoAndroidAutoEvents::OnNavigationState:351: stepsSize = 12 , destinationsAddressSize = 1'],
         probe: { sys: { kernel: '4.14.0', ptrace: '0', tracefs: 'yes/debugfs yes', uprobe: 'not mounted', dlt: 'none' },
             procs: [{ name: 'aapd', pid: 2736, exe: '/usr/bin/aapd', libs: ['libgal.so'], unix: ['/tmp/vsomeip-0 ×2'], tcp: ['tcp 0.0.0.0:30515 LISTEN'], nsyms: 1, syms: ['libgal.so: _ZN3gal23NavigationNextTurnEvent4initEv'], strs: ['aapd: NavigationNextTurnEvent'] }] } });
     send({ ev: 'nav', list: [{ pkg: 'com.waze', texts: { 'android.title': 'Turn left', 'android.text': 'in 300 m onto Main St' } },
@@ -55,11 +56,12 @@ srv.listen(sock, async () => {
     assert(fs.existsSync(path.join(dir, 'tap_nav_com.waze.json')), 'each app\'s notification saved');
     assert(/ВСЕРЕДИНІ БЛОКУ: DLT connected · journal following · рядків 5000 · знайдено 1/.test(L) && /процеси: aaproxy\/812/.test(L) && /B dlt AAPS\/NAV ×3: onNavigationStatus maneuver TURN_RIGHT/.test(L) && fs.existsSync(path.join(dir, 'tap_inside.json')), 'what the unit\'s own logs say on the page');
     assert(/СИСТЕМА: ядро 4.14.0 · ptrace 0/.test(L) && /A aapd\/2736 \/usr\/bin\/aapd · бібліотеки: libgal.so/.test(L) && /сокети: \/tmp\/vsomeip-0 ×2 · tcp 0.0.0.0:30515 LISTEN/.test(L) && /символів 1: libgal.so: gal::NavigationNextTurnEvent::init/.test(L) && /рядки: NavigationNextTurnEvent/.test(L) && fs.existsSync(path.join(dir, 'tap_probe.json')), 'the look into aapd on the page');
+    assert(/НАВІГАЦІЯ AA В aapd \(DLT\): AAPD verbose asked · рядків 1/.test(L) && /\nD CIEV: CinemoAndroidAutoEvents::OnNavigationState:351: stepsSize = 12/.test(L) && fs.existsSync(path.join(dir, 'tap_aapd.json')), 'aapd\'s navigation lines on the page');
     t.close();
     srv.close();
     const none = new Tap(log, dir, path.join(dir, 'nope.sock')).connect();
     await new Promise((r) => setTimeout(r, 100));
     assert(/не встановлена/.test(none.lines()[0]), 'no service: the page says so');
     none.close();
-    console.log('hud_turn tap: 11 checks passed');
+    console.log('hud_turn tap: 12 checks passed');
 });

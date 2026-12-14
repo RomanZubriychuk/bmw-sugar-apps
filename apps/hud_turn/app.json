@@ -1,13 +1,13 @@
 {
   "id": "hud_turn",
   "title": "HUD Turn",
-  "description": "The navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on far away, then bending 15, 25, 35, 45 degrees as the junction comes closer, and to the turn's own angle at the junction. From BMW's navigation and from CarPlay / Android Auto (Google Maps, Waze, Apple Maps) through the car's route box. Five styles: neon band, chevrons, raised 3D arrow, 3D street, thin line. Test mode on the page.\n\nWhat's new in 0.9.1: 0.9.0 in the car found Android Auto's receiver in the unit (aapd); DLT is off and the logs have no turns. hud-turn-d 0.5.0 looks into aapd read-only: its libraries, the symbols and strings that name a turn, its sockets, and what the kernel allows (A rows, tap_probe.json).\n0.9.0: the unit's own logs; 0.8.x: HUD Turn Link\n0.7.0: turns over ADB; 0.4.x–0.6.0: tilt, text sides, pulse, diagnostics; 0.3.0: OSM angles, GPU",
+  "description": "The navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on far away, then bending 15, 25, 35, 45 degrees as the junction comes closer, and to the turn's own angle at the junction. From BMW's navigation and from CarPlay / Android Auto (Google Maps, Waze, Apple Maps) through the car's route box. Five styles: neon band, chevrons, raised 3D arrow, 3D street, thin line. Test mode on the page.\n\nWhat's new in 0.9.2: 0.9.1 in the car found Android Auto's navigation in aapd's DLT log (Cinemo OnNavigationState) with its numbers missing. hud-turn-d 0.6.0 decodes DLT arguments in full, asks the DLT daemon for aapd's verbose log while it runs (default given back when it stops) and shows aapd's navigation lines (D rows, tap_aapd.json).\n0.9.x: the unit's logs, a look into aapd; 0.8.x: HUD Turn Link\n0.7.0: turns over ADB; 0.4.x–0.6.0: tilt, text sides, pulse, diagnostics; 0.3.0: OSM angles, GPU",
   "texts": {
     "uk": {
-      "description": "Наступний поворот навігації на HUD стрілкою в перспективі, ніби на дорозі попереду: здалеку прямо, ближче до перехрестя вигинається на 15, 25, 35, 45° і на самому перехресті на кут повороту. З навігації BMW і з CarPlay / Android Auto (Google Maps, Waze, Apple Maps) через route box машини. П'ять стилів: неонова стрічка, шеврони, об'ємна 3D-стрілка, вулиця в 3D, тонка лінія. Тестовий режим на сторінці.\n\nНове у 0.9.1: 0.9.0 у машині знайшла приймач Android Auto в блоці (aapd); DLT вимкнений, у логах поворотів немає. hud-turn-d 0.5.0 лише читає, що всередині aapd: бібліотеки, символи й рядки з поворотами, сокети, і що дозволяє ядро (рядки A, tap_probe.json).\n0.9.0: логи блоку; 0.8.x: HUD Turn Link\n0.7.0: повороти через ADB; 0.6.0: перехоплення мережі; 0.5.x: route box; 0.4.x: нахил, текст, пульсування; 0.3.0: OSM, GPU"
+      "description": "Наступний поворот навігації на HUD стрілкою в перспективі, ніби на дорозі попереду: здалеку прямо, ближче до перехрестя вигинається на 15, 25, 35, 45° і на самому перехресті на кут повороту. З навігації BMW і з CarPlay / Android Auto (Google Maps, Waze, Apple Maps) через route box машини. П'ять стилів: неонова стрічка, шеврони, об'ємна 3D-стрілка, вулиця в 3D, тонка лінія. Тестовий режим на сторінці.\n\nНове у 0.9.2: 0.9.1 у машині знайшла навігацію Android Auto в DLT-логу aapd (Cinemo OnNavigationState), але без чисел. hud-turn-d 0.6.0 розбирає аргументи DLT повністю, просить DLT-демон про докладний лог aapd, поки працює (після зупинки повертає звичайний), і показує рядки навігації aapd (рядки D, tap_aapd.json).\n0.9.x: логи блоку, погляд в aapd; 0.8.x: HUD Turn Link\n0.7.0: повороти через ADB; 0.6.0: перехоплення мережі; 0.5.x: route box; 0.4.x: нахил, текст, пульсування; 0.3.0: OSM, GPU"
     }
   },
-  "version": "0.9.1",
+  "version": "0.9.2",
   "vendor": "custom",
   "loggingId": "OAHT",
   "iconGlyph": "AR",
@@ -17,7 +17,7 @@
   ],
   "requires": {
     "cluster-render": "0.5.1",
-    "hud-turn-d": "0.5.0"
+    "hud-turn-d": "0.6.0"
   },
   "config": {
     "socketPath": "/dev/shm/cluster-render/render.sock",

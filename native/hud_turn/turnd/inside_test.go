@@ -61,3 +61,45 @@ func TestProbe(t *testing.T) {
 		t.Fatal("symbol words")
 	}
 }
+
+func TestDLTVerbose(t *testing.T) {
+	// "stepsSize = " 3 ", destinationsAddressSize = " 1, as aapd writes it (verbose: MSIN bit 0, NOAR 4)
+	var pl []byte
+	str := func(s string) {
+		b := make([]byte, 6)
+		binary.LittleEndian.PutUint32(b, 0x200)
+		binary.LittleEndian.PutUint16(b[4:], uint16(len(s)+1))
+		pl = append(append(pl, b...), append([]byte(s), 0)...)
+	}
+	u32 := func(v uint32) {
+		b := make([]byte, 8)
+		binary.LittleEndian.PutUint32(b, 0x43)
+		binary.LittleEndian.PutUint32(b[4:], v)
+		pl = append(pl, b...)
+	}
+	str("stepsSize =")
+	u32(3)
+	str(", destinationsAddressSize =")
+	b := make([]byte, 8)
+	binary.LittleEndian.PutUint32(b, 0x23) // sint32
+	binary.LittleEndian.PutUint32(b[4:], 0xffffffff)
+	pl = append(pl, b...)
+	ext := append([]byte{0x41, 4}, []byte("AAPDCIEV")...)
+	h := []byte{0x21, 0, 0, 0}
+	m := append(append(h, ext...), pl...)
+	binary.BigEndian.PutUint16(m[2:], uint16(len(m)))
+	src, text, ok := dltText(m)
+	if !ok || src != "dlt AAPD/CIEV" || text != "stepsSize = 3 , destinationsAddressSize = -1" {
+		t.Fatalf("%q %q", src, text)
+	}
+	in := newInside()
+	in.add(src, "CinemoAndroidAutoEvents::OnNavigationState:351: "+text)
+	in.add("dlt AAPD/AUDI", "volume 3")
+	if len(in.aapd) != 1 || in.aapd[0] != "CIEV: CinemoAndroidAutoEvents::OnNavigationState:351: stepsSize = 3 , destinationsAddressSize = -1" {
+		t.Fatal(in.aapd)
+	}
+	sl := dltSetLevel("AAPD", 6)
+	if len(sl) != 35 || sl[0] != 0x25 || sl[8] != 0x16 || string(sl[22:26]) != "AAPD" || sl[30] != 6 {
+		t.Fatalf("% x", sl)
+	}
+}

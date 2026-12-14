@@ -1,5 +1,11 @@
 # HUD Turn — changes
 
+## 0.9.2 (2026-12-14)
+
+- 0.9.1 in the car: DLT works (dlt-daemon) and aapd logs Android Auto's navigation to it: `CinemoAndroidAutoEvents::OnNavigationState: stepsSize = , destinationsAddressSize =` (Cinemo's libNmeAndroidAuto.so). The numbers were empty because the service only took the text out of DLT. It also shows that aapd hands the manoeuvres to BMW's navigation (NavController, ProjectedModeGuiding, DisplayedManeuver) and that the kernel allows uprobes.
+- **hud-turn-d 0.6.0** decodes DLT arguments in full (strings, integers, floats, booleans). While it runs it asks the DLT daemon for aapd's verbose log, and gives the default level back when it stops. It shows aapd's latest navigation lines.
+- The diagnostics page has a block "НАВІГАЦІЯ AA В aapd (DLT)" with "D …" rows, saved to `tap_aapd.json`. The next version draws the arrow from these lines.
+
 ## 0.9.1 (2026-12-14)
 
 - 0.9.0 in the car: Android Auto's receiver in the unit is the process **aapd**. There is no DLT daemon on port 3490 and the journal has no turns (the one line found came from the Store's build of HUD Turn itself; those are skipped now).
