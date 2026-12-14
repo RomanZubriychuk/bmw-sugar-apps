@@ -33,6 +33,8 @@ public class LinkService extends NotificationListenerService {
     static volatile String state = "stopped";
     static volatile String lastLine = "";
     static volatile int clients = 0;
+    static volatile int accepted = 0, refused = 0;
+    static volatile String lastPeer = "";
     private final List<Socket> socks = new ArrayList<>();
     private ServerSocket server;
     private Thread accept, beat;
@@ -101,10 +103,12 @@ public class LinkService extends NotificationListenerService {
                 server = ss;
                 while (!ss.isClosed()) {
                     Socket c = ss.accept();
-                    if (!privateAddr(c.getInetAddress())) { c.close(); continue; }
+                    lastPeer = String.valueOf(c.getInetAddress());
+                    if (!privateAddr(c.getInetAddress())) { refused++; c.close(); continue; }
+                    accepted++;
                     c.setTcpNoDelay(true);
                     synchronized (socks) { socks.add(c); clients = socks.size(); }
-                    send(c, "{\"ev\":\"hello\",\"app\":\"hud-turn-link\",\"version\":\"0.1.0\"}");
+                    send(c, "{\"ev\":\"hello\",\"app\":\"hud-turn-link\",\"version\":\"0.1.1\"}");
                     send(c, current);
                 }
             } catch (Exception e) {

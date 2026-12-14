@@ -1,5 +1,9 @@
 # HUD Turn — changes
 
+## 0.8.1 (2026-12-14)
+
+- First Link test: the phone listened on 47123, but the car did not find it. hud-turn-d 0.3.1 now shows on the diagnostics page where it looked: the unit's Wi-Fi networks and each Wi-Fi neighbour with its answer on ports 47123 and 5555 (refused means the phone is there but the port is closed; timeout means the port is blocked or the phone is not there). HUD Turn Link 0.1.1 shows the phone's addresses and how many connections came from the car.
+
 ## 0.8.0 (2026-12-14)
 
 - **HUD Turn Link** (`native/hud_turn/android`): a small Android app, APK in the release `hud-turn-link`, built by the `hud-turn-link.yml` workflow. It reads only the Google Maps and Waze navigation notifications and serves them on TCP port 47123, to private-network addresses only. Install it once; after that it only needs notification access. No USB/Wi-Fi debugging, and nothing to do after a phone restart.
