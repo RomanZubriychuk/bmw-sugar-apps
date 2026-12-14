@@ -16,6 +16,8 @@ const scene = require('./scene');
 const { picture, drawPicture, placed, fmtDist } = require('./picture');
 const { Guidance, mono } = require('./guidance');
 const { Demo, CASES } = require('./demo');
+const { Tap } = require('./tap');
+const decode = require('./decode');
 const { Hud } = require('./hud');
 const { PositionSource } = require('./position');
 const { RoadMap } = require('./roads');
@@ -50,6 +52,9 @@ function background(bg) {
     if (signals && signals.watch) Promise.resolve(signals.watch(SPEED.iface, '1', handlers, log)).catch((e) => log.warn('speed: ' + e));
 
     const guide = new Guidance(signals, log, CANDS.list, bg.dataDir).start().startCalls(CANDS.calls);
+    // the root service that watches the network for the cluster's guidance calls (Android Auto, CarPlay), if installed
+    const tap = new Tap(log, bg.dataDir).connect();
+    tap.on('route', (r, src) => guide.set(decode.first(r.events), src));
     const hud = new Hud(bg.spec.id, log, () => ({
         size: settings.get('size') || 100, hudX: settings.get('hudX') || 0, hudY: settings.get('hudY') || 0,
         socketPath: bg.spec.config && bg.spec.config.socketPath,
@@ -109,7 +114,7 @@ function background(bg) {
     };
     setInterval(tick, 50);
     process.on('exit', () => hud.stop());
-    return { st, guide, hud, precise, updater, map };
+    return { st, guide, hud, precise, updater, map, tap };
 }
 
 /** The chart: the bend in degrees over the distance to the junction, this manoeuvre's curve and where the car is. */
@@ -141,6 +146,13 @@ function diagnostics(cv, L, core, auto) {
     const dim = '#8a93a0', ok = '#2fd27a', warn = '#ffb31a', bad = '#ff4040';
     L('ДІАГНОСТИКА ДЖЕРЕЛ · ' + (CANDS.built || '') + ' · ' + (CANDS.note || '') + (auto ? ' · дані є, але не розібрані: сфотографуй цей екран' : ''), 40, 34, 20, auto ? warn : dim);
     let y = 60;
+    // the network service first: whether the cluster's guidance calls are seen at all
+    (core.tap ? core.tap.lines() : []).forEach((l, i) => {
+        if (y > 300) return;
+        const big = !/^ {3}/.test(l);
+        L(l.slice(0, big ? 170 : 200), 40, y, big ? 17 : 14, big ? (/ПОМИЛКА|не встановлена|немає/.test(l) ? bad : /РОЗІБРАНО/.test(l) ? ok : '#9fe0ff') : dim);
+        y += big ? 19 : 16;
+    });
     const all = core.guide.status();
     // probes (members named like a turn in other services) only when something came from them
     const rows = all.filter((c) => c.role !== 'probe' || c.count > 0);

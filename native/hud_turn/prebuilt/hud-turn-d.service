@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=hud-turn-d: HUD Turn (reads, never sends, the cluster's guidance SOME/IP messages: Android Auto / CarPlay turns)
+After=local-fs.target network.target
+
+[Service]
+# root: an AF_PACKET socket (read-only capture of the unit's own network traffic).
+User=root
+# --group: the apps' group (tm_oap_app), which may use /run/hud-turn-d/ctl.sock
+ExecStart=/var/opt/hud-turn-d/current/hud-turn-d --group 12202
+RuntimeDirectory=hud-turn-d
+RuntimeDirectoryMode=0755
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=5
+Nice=10
+# 1, not 0: a crash restarts this service, never the head unit
+LimitCORE=1
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,11 @@
 # HUD Turn — зміни
 
+## 0.6.0 (14.12.2026)
+
+- Нова root-служба **hud-turn-d** (`native/hud_turn`, Store ставить її разом із додатком). Вона лише читає мережевий трафік блоку через AF_PACKET і нічого не надсилає. Із нього вона виймає SOME/IP-повідомлення сервісів RICServiceGuidance*, AndroidAutoProjectedManager, CarPlayManager, GuidanceEventList і Guidance (ідентифікатори бере з каталогу блоку) і передає їх додатку.
+- Це перевірка гіпотези: що маневри Android Auto / CarPlay йдуть на щиток викликами ric_setManeuverData мережею. Сторінка діагностики першим блоком показує, скільки кадрів і SOME/IP-повідомлень побачено, чи є наші сервіси, хто їх пропонує (SD), чи згадані вони в конфігах vsomeip і скільки на блоці локальних сокетів vsomeip. Кожен спійманий виклик показано з байтами, а перший кожного виду зберігається в `tap_<сервіс>.<член>.json`.
+- Якщо байти розбираються як route box, стрілка береться з них.
+
 ## 0.5.2 (14.12.2026)
 
 - Фото з 0.5.1 з маршрутом в AA: getViewContent тепер відповідає (NO_ERROR), але viewContent порожній; guidingProvider = ANDROID_AUTO. Маневри йдуть на щиток викликами RICServiceGuidance.ric_setManeuverData / ric_setManeuverListData (і RICServiceGuidanceEnh.ric_trans…). Ці виклики робить сама навігація чи проєкція, тож додаток не може на них підписатися.
