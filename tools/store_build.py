@@ -25,7 +25,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 CATALOG = os.environ.get('MGU_SOMEIP_CATALOG', '/etc/oap/someip/someip-interfaces.json')
 MAX_CANDIDATES = 6
 MAX_LIMITS = 8
-MAX_GUIDANCE = 6
+MAX_GUIDANCE = 8
 
 LAT = re.compile(r'(^|[^a-z])lat(itude)?([^a-z]|$)|latitude|wgs84lat', re.I)
 LON = re.compile(r'(^|[^a-z])(lon|lng)(gitude)?([^a-z]|$)|longitude|wgs84lon', re.I)
@@ -217,8 +217,12 @@ def scan_guidance(db):
                     continue
                 if GUIDE_STATE.search(nw):
                     role, score = 'state', 40
-                elif GUIDE_LIST.search(nw) or (sid == 0xFB1B):
-                    role, score = 'list', 60
+                elif GUIDE_LIST.search(nw):
+                    role, score = 'list', 100        # named like the box's events (guidanceEventList)
+                elif sid == 0xFB1B:
+                    # another member of the route box's service (registeredViews, viewsChanged: which screens the box
+                    # serves, not its events; seen in the car 2026-12-14): watched, but after the named ones
+                    role, score = 'list', 20 if re.search(r'view|regist|client', nw) else 60
                 else:
                     continue
                 if by_id:
@@ -238,6 +242,19 @@ def scan_guidance(db):
                               'poll': kind == 'field' and not notif, 'mode': mode, 'score': score})
     found.sort(key=lambda c: -c['score'])
     return found
+
+
+def guidance_members(db):
+    """Every member of the route box's and the guidance's services (0xFB1B, 0xFB1A), for the app's diagnostics page."""
+    out = []
+    for iface, d in (db.get('interfaces') or {}).items():
+        if not isinstance(d, dict) or service_id(d) not in GUIDE_IDS:
+            continue
+        short = iface.split('.')[-1]
+        for kind, part in (('F', 'fields'), ('E', 'events'), ('E', 'broadcasts'), ('M', 'methods')):
+            for name, e in entries(d.get(part)):
+                out.append('%s.%s:%s' % (short, name, kind))
+    return out[:80]
 
 
 LIMIT = re.compile(r'speed ?limit(?!er)|speedlim(?!iter)|tempo ?limit|v ?max\b|max(imum)? ?speed|legal ?speed|allowed ?speed|permitted ?speed|'
@@ -294,7 +311,8 @@ def scan_limits(db):
 
 
 def apply(app_id, cands, note, fname='position_candidates.js',
-          why='the car position for camera warnings (found on this unit by tools/store_build.py)', what='a latitude and a longitude'):
+          why='the car position for camera warnings (found on this unit by tools/store_build.py)', what='a latitude and a longitude',
+          extra=None):
     adir = os.path.join(ROOT, 'apps', app_id)
     spec_path = os.path.join(adir, 'app.json')
     spec = json.load(open(spec_path, encoding='utf-8'))
@@ -318,6 +336,8 @@ def apply(app_id, cands, note, fname='position_candidates.js',
     keep = ('iface', 'inst', 'name', 'kind', 'path', 'poll', 'score', 'role')
     body = {'list': [dict((k, c[k]) for k in keep if k in c) for c in cands], 'note': note,
             'built': time.strftime('%Y-%m-%d', time.gmtime())}
+    if extra:
+        body.update(extra)
     with open(os.path.join(adir, fname), 'w', encoding='utf-8', newline='\n') as f:
         f.write("'use strict';\n// Written by tools/store_build.py on the car from its interface catalog: the fields and events with %s.\n" % what)
         f.write('module.exports = %s;\n' % json.dumps(body, indent=1))
@@ -407,7 +427,7 @@ def main():
             note = '%d of %d candidates on this unit' % (len(cands), len(found)) if found else 'no route box in this unit\'s catalog'
             apply(app_id, cands, note, 'guidance_candidates.js',
                   'the navigation\'s next manoeuvre for the HUD arrow (found on this unit by tools/store_build.py)',
-                  'the navigation\'s route box (next manoeuvres) and guidance state')
+                  'the navigation\'s route box (next manoeuvres) and guidance state', {'members': guidance_members(db)})
             print('store_build: %s: guidance: %s' % (app_id, note))
             for c in cands:
                 print('  %4d %s %s.%s (%s, %s)' % (c['score'], c['role'], c['iface'], c['name'], c['kind'], c['inst']))

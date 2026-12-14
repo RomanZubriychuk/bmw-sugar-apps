@@ -1,5 +1,11 @@
 # HUD Turn — changes
 
+## 0.4.2 (2026-12-14)
+
+- First drive with the navigation: no arrow, because the build in the car put registeredViews and viewsChanged (other members of the route box's service) first. Now the event list (guidanceEventList) goes first, the other members of 0xFB1B after it.
+- "Source diagnostics" button: every source, values received and decoded, the last value's shape (keys and types, no road names), and every member of the 0xFB1B / 0xFB1A services on this unit. A value that does not decode is saved by itself to `guidance_sample_<member>.json`.
+- The page's buttons keep their labels when the app is opened again (the app no longer rewrites them as dynamic text).
+
 ## 0.4.1 (2026-12-14)
 
 - GPU chevrons move on straight parts too: the app now sends their phase every tick (the renderer's animation did not play in the car).

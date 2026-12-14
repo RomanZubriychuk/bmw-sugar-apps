@@ -76,6 +76,7 @@ class Guidance extends EventEmitter {
     _value(c, v) {
         c.count++;
         c.last = mono();
+        try { c.shape = shape(v).slice(0, 220); } catch (e) { c.shape = '?'; }
         try {
             if (c.role === 'state') {
                 const n = typeof v === 'number' ? v : v && typeof v === 'object' ? Object.keys(v).map((k) => v[k]).find((x) => typeof x === 'number') : null;
@@ -86,7 +87,12 @@ class Guidance extends EventEmitter {
             const r = decode.fromValue(v);
             if (!r) {
                 c.misses++;
-                if (!c.logged) { c.logged = true; this.log.info('guidance: ' + c.name + ' sent nothing like a route box; its shape: ' + shape(v).slice(0, 600)); }
+                if (!c.logged) {
+                    c.logged = true;
+                    this.log.info('guidance: ' + c.name + ' sent nothing like a route box; its shape: ' + shape(v).slice(0, 600));
+                    // kept for a look without pressing anything: guidance_sample_<member>.json in the app's data folder
+                    if (this.dataDir) try { fs.writeFileSync(path.join(this.dataDir, 'guidance_sample_' + String(c.name).replace(/[^\w]/g, '_') + '.json'), JSON.stringify(this.sample, null, 1)); } catch (e) { /* read-only */ }
+                }
                 return;
             }
             c.hits++;
@@ -138,7 +144,7 @@ class Guidance extends EventEmitter {
         const t = mono();
         return this.cands.map((c) => ({
             name: c.iface.split('.').slice(-1)[0] + '.' + c.name, role: c.role, count: c.count, hits: c.hits, misses: c.misses,
-            error: c.error, age: c.last ? Math.round((t - c.last) / 1000) : null,
+            error: c.error, age: c.last ? Math.round((t - c.last) / 1000) : null, kind: c.kind, shape: c.shape || null,
         }));
     }
 }
