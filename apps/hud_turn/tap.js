@@ -72,6 +72,10 @@ class Tap extends EventEmitter {
         if (m.ev === 'phone') { this.phoneSt = m; this.log.info('hud-turn-d: phone ' + m.state + ' ' + (m.msg || '') + ' ' + (m.via || '')); return; }
         if (m.ev === 'inside') {
             this.inside = m;
+            if (m.probe && this.dataDir && !this.probeSaved) {
+                this.probeSaved = true;
+                try { fs.writeFileSync(path.join(this.dataDir, 'tap_probe.json'), JSON.stringify(m.probe, null, 1)); } catch (err) { /* read-only */ }
+            }
             const f = m.found || [];
             if (f.length && this.dataDir && f.length !== this.insideSaved) {
                 this.insideSaved = f.length;
@@ -107,6 +111,27 @@ class Tap extends EventEmitter {
         if (r) this.emit('route', r, 'tap.' + key);
     }
 
+    /** A C++ symbol shortened for the page: "lib.so: _ZN3gal24NavigationNextTurnEvent4initEv" → "lib.so: gal::NavigationNextTurnEvent::init". */
+    static sym(s) {
+        const i = s.indexOf(': ');
+        const file = i >= 0 ? s.slice(0, i + 2) : '';
+        let n = i >= 0 ? s.slice(i + 2) : s;
+        const m = /^_ZN[KVL]*(.*)/.exec(n);
+        if (m) {
+            const parts = [];
+            let r = m[1];
+            for (;;) {
+                const d = /^(\d+)/.exec(r);
+                if (!d) break;
+                const len = +d[1];
+                parts.push(r.substr(d[1].length, len));
+                r = r.slice(d[1].length + len);
+            }
+            if (parts.length) n = parts.join('::');
+        }
+        return file + n;
+    }
+
     /** Lines for the diagnostics page. */
     lines() {
         if (!this.up) return ['hud-turn-d: ' + (this.lastErr === 'ENOENT' ? 'служба не встановлена (Store → компонент hud-turn-d)' : 'немає звʼязку (' + (this.lastErr || '…') + ')')];
@@ -118,6 +143,18 @@ class Tap extends EventEmitter {
             out.push('ВСЕРЕДИНІ БЛОКУ: DLT ' + (ins.dlt || '…') + ' · journal ' + (ins.journal || '…') + ' · рядків ' + (ins.lines || 0) + ' · знайдено ' + f.length);
             if ((ins.procs || []).length) out.push('   процеси: ' + ins.procs.join(' ').slice(0, 200));
             f.slice(0, 4).forEach((x) => out.push('B ' + x.src + ' ×' + x.n + ': ' + String(x.text || '').slice(0, 160)));
+            const pr = ins.probe;
+            if (pr) {
+                const sy = pr.sys || {};
+                out.push('СИСТЕМА: ядро ' + (sy.kernel || '?') + ' · ptrace ' + (sy.ptrace || '?') + ' · tracefs ' + (sy.tracefs || '?') + ' · uprobe ' + (sy.uprobe || '?') + ' · DLT ' + (sy.dlt || '?'));
+                (pr.procs || []).forEach((q, i) => {
+                    out.push('A ' + q.name + '/' + q.pid + ' ' + (q.exe || '') + ' · бібліотеки: ' + (q.libs || []).join(' ').slice(0, 220));
+                    if (i > 0 && q.name !== 'aapd') { out.push('   символів ' + (q.nsyms || 0) + ': ' + (q.syms || []).slice(0, 4).map(Tap.sym).join(' ')); return; }
+                    out.push('   сокети: ' + (q.unix || []).join(' ').slice(0, 200) + ' · ' + (q.tcp || []).join(' ').slice(0, 200));
+                    out.push('   символів ' + (q.nsyms || 0) + ': ' + (q.syms || []).slice(0, 12).map(Tap.sym).join(' ').slice(0, 400));
+                    if ((q.strs || []).length) out.push('   рядки: ' + q.strs.slice(0, 6).map((x) => x.split(': ').slice(1).join(': ')).join(' | ').slice(0, 300));
+                });
+            }
         }
         out.push('HUD TURN LINK: ' + (lk.state === 'connected' ? 'підключено ' + (lk.msg || '') + ' (' + (lk.via || '') + ')'
             : 'не знайдено (постав HUD Turn Link і дай доступ до сповіщень)'));
