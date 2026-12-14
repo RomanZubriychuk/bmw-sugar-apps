@@ -22,7 +22,7 @@
  * Plain Node 8.
  */
 const SIZE = [640, 280];
-const CAM = { h: 7, pitch: 42 * Math.PI / 180, f: 300, cx: 320, cy: 0 };
+const CAM = { h: 7, z: 0, pitch: 42 * Math.PI / 180, f: 300, cx: 320, cy: 0 };
 const ARROW = { w: 1.3, headW: 2.9, headL: 1.8, z0: 3.2, r: 2.2, leg: 4.2 };
 const DEPTH = { near: 6.5, far: 14, range: 400 };
 // the bends as the junction comes: [metres, degrees]; the last one is the manoeuvre's own angle
@@ -233,12 +233,30 @@ function headOf(ring) { const k = (ring.length - 3) / 2; return ring.slice(k, k 
 /** A point on the road (y up, 0 the road) on the picture: [sx, sy, depth]. */
 function project(x, z, y) {
     const c = Math.cos(CAM.pitch), s = Math.sin(CAM.pitch);
-    const ry = (y || 0) - CAM.h;
-    const zc = Math.max(0.3, -ry * s + z * c), yc = ry * c + z * s;
+    const ry = (y || 0) - CAM.h, rz = z - CAM.z;
+    const zc = Math.max(0.3, -ry * s + rz * c), yc = ry * c + rz * s;
     return [CAM.cx + CAM.f * x / zc, CAM.cy - CAM.f * yc / zc, zc];
 }
-// the start of the way at the bottom edge
-CAM.cy = SIZE[1] - 8 - (project(0, ARROW.z0)[1] - CAM.cy);
+/**
+ * The camera's tilt down from the horizon, degrees (the setting "tilt"): less makes the arrow lie flatter on the
+ * road, seen more along it. The camera goes round the point it looks at (as far from it as always), and the
+ * picture is fitted so the way starts at the bottom edge and the junction's far side reaches near the top.
+ */
+const ORBIT = { d: 7 / Math.sin(42 * RAD), z: 7 / Math.tan(42 * RAD) };
+function setTilt(deg) {
+    const d = clamp(Number(deg) || 42, 12, 60);
+    if (CAM.tilt === d) return;
+    CAM.tilt = d;
+    CAM.pitch = d * RAD;
+    CAM.h = ORBIT.d * Math.sin(CAM.pitch);
+    CAM.z = ORBIT.z - ORBIT.d * Math.cos(CAM.pitch);
+    // fit: z0 at H - 8, the far side of a junction at the far depth near the top
+    CAM.f = 1; CAM.cy = 0;
+    const H = SIZE[1], y0 = project(0, ARROW.z0)[1], y1 = project(0, DEPTH.far + 5.5)[1];
+    CAM.f = (H - 8 - 14) / (y0 - y1);
+    CAM.cy = H - 8 - CAM.f * y0;
+}
+setTilt(42);
 const proj = (pts, y) => pts.map((p) => project(p[0], p[1], y));
 
 /* ---------- drawing ---------- */
@@ -323,8 +341,10 @@ function drawStreet(cv, m, zj, col) {
     }
 }
 
-function chevrons(cv, pts, col, phase) {
-    // a chevron every 2 m along the way, moving forward with the phase; the far ones dimmer
+function chevrons(cv, pts, col, phase, size) {
+    // a chevron every 2 m along the way (k times it, the setting "chevron size"), moving forward with the phase,
+    // the far ones dimmer; no arrow head at the end (the chevrons point the way themselves)
+    const k = clamp(size || 1, 0.6, 2);
     let acc = 0;
     const cum = [0];
     for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); cum.push(acc); }
@@ -334,17 +354,15 @@ function chevrons(cv, pts, col, phase) {
         const t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), a = pts[i - 1], b = pts[i];
         return [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], [b[0] - a[0], b[1] - a[1]]];
     };
-    const gap = 2.0;
-    for (let s = (phase || 0) * gap; s < acc - ARROW.headL; s += gap) {
+    const gap = 2.0 * k, w = ARROW.w * 0.75 * k, len = 0.9 * k, th = 0.5 * k;
+    for (let s = (phase || 0) * gap; s < acc - len; s += gap) {
         const r = at(s), p = r[0], dl = Math.hypot(r[1][0], r[1][1]) || 1, dx = r[1][0] / dl, dz = r[1][1] / dl, nx = dz, nz = -dx;
-        const w = ARROW.w * 0.75, len = 0.9, th = 0.5;
         const tip = [p[0] + dx * len, p[1] + dz * len];
         const shape = [[p[0] - nx * w, p[1] - nz * w], tip, [p[0] + nx * w, p[1] + nz * w],
             [p[0] + nx * w - dx * th, p[1] + nz * w - dz * th], [tip[0] - dx * th, tip[1] - dz * th], [p[0] - nx * w - dx * th, p[1] - nz * w - dz * th]];
         const fade = 1 - 0.45 * clamp(s / (acc || 1), 0, 1);
         cv.fill(proj(shape).map((q) => [q[0], q[1]]), rgba(col, 1, fade));
     }
-    cv.fill(proj(headOf(outline(pts, ARROW.w, ARROW.headW, ARROW.headL))).map((q) => [q[0], q[1]]), rgba(col, 1));
 }
 
 function solid(cv, ring, col) {
@@ -429,7 +447,7 @@ function draw(cv, view, opts) {
         // a bright spine
         const spine = P(pts.slice(0, Math.max(2, pts.length - Math.ceil(ARROW.headL / 0.4))));
         cv.stroke(spine, 2, [255, 255, 255, 230]);
-    } else if (style === 'chevrons') chevrons(cv, pts, col, view.phase || 0);
+    } else if (style === 'chevrons') chevrons(cv, pts, col, view.phase || 0, opts.chevronSize);
     else if (style === 'solid') solid(cv, ring, col);
     else {
         const line = P(pts.slice(0, Math.max(2, pts.length - Math.ceil(ARROW.headL / 0.4) + 1)));
@@ -448,4 +466,4 @@ function dim(cv, k) {
     return cv;
 }
 
-module.exports = { SIZE, CAM, ARROW, wayOf, STEPS, COLORS, STYLES: ['ribbon', 'chevrons', 'solid', 'street', 'minimal'], depth, finalAngle, targetBend, Bender, centerline, chainOf, ringExits, ringTravel, outline, project, draw, dim };
+module.exports = { SIZE, CAM, ARROW, setTilt, wayOf, STEPS, COLORS, STYLES: ['ribbon', 'chevrons', 'solid', 'street', 'minimal'], depth, finalAngle, targetBend, Bender, centerline, chainOf, ringExits, ringTravel, outline, project, draw, dim };

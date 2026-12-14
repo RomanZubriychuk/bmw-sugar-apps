@@ -37,24 +37,20 @@ function fit(cv, s, size, w, font) {
 function drawPicture(cv, view, opts) {
     opts = opts || {};
     const H = scene.SIZE[1];
-    scene.draw(cv, view, { style: opts.style, color: opts.color, complex: opts.complex, maxGap: opts.maxGap, arrow: opts.arrow });
+    scene.draw(cv, view, { style: opts.style, color: opts.color, complex: opts.complex, maxGap: opts.maxGap, arrow: opts.arrow, chevronSize: opts.chevronSize });
     if (opts.text !== false && view.m) {
-        // the distance big at the bottom left, the road under it; a dark plate so the arrow does not run through them
+        // the distance big at the bottom, the road under it; a dark plate so the arrow does not run through them
         const d = fmtDist(view.dist), col = scene.COLORS[opts.color] || scene.COLORS.cyan;
         const road = view.m.type === 'roundabout' && view.m.exitNumber ? view.m.exitNumber + '-й виїзд · ' + (view.m.road || '') : view.m.road;
-        if (d) {
-            cv.roundRect(6, H - 86, 200, 80, 10, [0, 0, 0, 255]);
-            cv.text(d, 14, H - 44, 40, [255, 255, 255, 255], { font: 'bold', literal: true });
-        }
-        if (road) cv.text(fit(cv, road, 20, 240, 'label'), 14, H - 14, 20, [col[0], col[1], col[2], 255], { font: 'label', literal: true });
-        // a complex junction: what comes right after, at the bottom right
+        // right of the arrow by default: on the left it sits over the car's own speed and cruise readout
+        const W = scene.SIZE[0], right = opts.textSide !== 'left';
+        const x0 = right ? W - 206 : 6, tx = right ? W - 14 : 14, align = right ? 'right' : 'left';
+        // a complex junction: what comes right after, a line over the distance on the same plate
         const ch = opts.complex !== 'off' ? scene.chainOf(view.m, opts.maxGap, view.bend) : null;
-        if (ch) {
-            const W = scene.SIZE[0];
-            cv.roundRect(W - 206, H - 62, 200, 56, 10, [0, 0, 0, 255]);
-            cv.text('потім ' + what(ch.m), W - 14, H - 36, 22, [255, 255, 255, 255], { font: 'bold', align: 'right', literal: true });
-            cv.text('через ' + fmtDist(ch.gap), W - 14, H - 12, 18, [col[0], col[1], col[2], 255], { font: 'label', align: 'right', literal: true });
-        }
+        if (d || ch) cv.roundRect(x0, H - (ch ? 112 : 86), 200, ch ? 106 : 80, 10, [0, 0, 0, 255]);
+        if (ch) cv.text('потім ' + what(ch.m) + ' · ' + fmtDist(ch.gap), tx, H - 86, 18, [255, 255, 255, 255], { font: 'bold', align, literal: true });
+        if (d) cv.text(d, tx, H - 44, 40, [255, 255, 255, 255], { font: 'bold', align, literal: true });
+        if (road) cv.text(fit(cv, road, 20, 240, 'label'), tx, H - 14, 20, [col[0], col[1], col[2], 255], { font: 'label', align, literal: true });
     }
     return cv;
 }

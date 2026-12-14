@@ -35,7 +35,8 @@ const FRAME_MS = 150;
 
 /** The picture's settings. */
 function look(settings) {
-    return { style: settings.get('style') || 'ribbon', color: settings.get('color') || 'cyan', text: settings.get('text') !== false,
+    scene.setTilt(settings.get('tilt') || 28);
+    return { chevronSize: (settings.get('chevronSize') || 100) / 100, textSide: settings.get('textSide') || 'right', style: settings.get('style') || 'ribbon', color: settings.get('color') || 'cyan', text: settings.get('text') !== false,
         complex: settings.get('complex') || 'auto', maxGap: settings.get('maxGap') || 200 };
 }
 
@@ -95,7 +96,7 @@ function background(bg) {
             if (gpu && m && settings.get('showHud') !== false) hud.arrow(st.view, lk);
             const key = m ? [m.type, m.angle, m.precise, m.exit, m.exitNumber, m.road, m.next ? [m.next.type, m.next.angle, m.next.gap].join(',') : '', settings.get('complex'), settings.get('maxGap'), fmtDist(m.dist),
                 gpu ? 'g' + Math.round(bend / 5) : Math.round(bend * 2), flow && !gpu ? Math.round(phase * 8) : 0, style,
-                settings.get('color'), settings.get('text'), settings.get('hudBright'), m.geo ? 'geo' : ''].join('|') : 'off';
+                settings.get('color'), settings.get('text'), settings.get('hudBright'), settings.get('tilt'), settings.get('chevronSize'), settings.get('textSide'), m.geo ? 'geo' : ''].join('|') : 'off';
             if (key === lastKey || now - lastPaint < (gpu ? FRAME_MS * 3 : FRAME_MS)) return;
             lastKey = key;
             lastPaint = now;

@@ -1,13 +1,13 @@
 {
   "id": "hud_turn",
   "title": "HUD Turn",
-  "description": "The navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on far away, then bending 15, 25, 35, 45 degrees as the junction comes closer, and to the turn's own angle at the junction. From BMW's navigation and from CarPlay / Android Auto (Google Maps, Waze, Apple Maps) through the car's route box. Five styles: neon band, chevrons, raised 3D arrow, 3D street, thin line. Test mode on the page.\n\nWhat's new in 0.3.0:\n• exact angles from OpenStreetMap: the car's GPS on road tiles finds the real junction, the street's real angle and a roundabout's real exits; real streets for \"3D street\" (tiles downloaded for 25 km around the car)\n• the arrow drawn by the GPU (a cluster-render mesh, bent in the shader), back to the CPU by itself if refused\n• the HUD's real size (480x240 on F series)\n• 0.2.0: roundabout exit numbers, complex junctions; 0.1.0: first version",
+  "description": "The navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on far away, then bending 15, 25, 35, 45 degrees as the junction comes closer, and to the turn's own angle at the junction. From BMW's navigation and from CarPlay / Android Auto (Google Maps, Waze, Apple Maps) through the car's route box. Five styles: neon band, chevrons, raised 3D arrow, 3D street, thin line. Test mode on the page.\n\nWhat's new in 0.4.0 (after the first drive):\n• the arrow lies flatter on the road, with a \"tilt\" setting (default 28°)\n• chevrons without the arrow head at the end, and a chevron size setting\n• the distance and road on the right of the arrow (clear of the car's speed and cruise readout), a setting for the side\n• 0.3.0: exact angles from OpenStreetMap, the arrow drawn by the GPU; 0.2.0: roundabouts, complex junctions",
   "texts": {
     "uk": {
-      "description": "Наступний поворот навігації на HUD стрілкою в перспективі, ніби на дорозі попереду: здалеку прямо, ближче до перехрестя вигинається на 15, 25, 35, 45° і на самому перехресті на кут повороту. З навігації BMW і з CarPlay / Android Auto (Google Maps, Waze, Apple Maps) через route box машини. П'ять стилів: неонова стрічка, шеврони, об'ємна 3D-стрілка, вулиця в 3D, тонка лінія. Тестовий режим на сторінці.\n\nНове у 0.3.0:\n• точні кути з OpenStreetMap: GPS машини на тайлах доріг знаходить справжнє перехрестя, справжній кут вулиці і справжні з'їзди кільця; справжні вулиці для «Вулиці в 3D» (тайли завантажуються на 25 км навколо)\n• стрілку малює GPU (меш cluster-render, вигин у шейдері), сам повертається до CPU, якщо відмовлено\n• справжній розмір HUD (480×240 на F-серії)\n• 0.2.0: номери з'їздів кільця, складні розв'язки; 0.1.0: перша версія"
+      "description": "Наступний поворот навігації на HUD стрілкою в перспективі, ніби на дорозі попереду: здалеку прямо, ближче до перехрестя вигинається на 15, 25, 35, 45° і на самому перехресті на кут повороту. З навігації BMW і з CarPlay / Android Auto (Google Maps, Waze, Apple Maps) через route box машини. П'ять стилів: неонова стрічка, шеврони, об'ємна 3D-стрілка, вулиця в 3D, тонка лінія. Тестовий режим на сторінці.\n\nНове у 0.4.0 (після першої поїздки):\n• стрілка більше лежить на дорозі, налаштування «Нахил стрілки» (типово 28°)\n• шеврони без кінцевої стрілки, налаштування розміру шевронів\n• відстань і вулиця праворуч від стрілки (не накладаються на швидкість і круїз машини), налаштування сторони\n• 0.3.0: точні кути з OpenStreetMap, малювання на GPU; 0.2.0: кільця, складні розв'язки"
     }
   },
-  "version": "0.3.0",
+  "version": "0.4.0",
   "vendor": "custom",
   "loggingId": "OAHT",
   "iconGlyph": "AR",
@@ -95,6 +95,23 @@
           "minimal",
           "Тонка лінія"
         ]
+      ]
+    },
+    {
+      "key": "tilt",
+      "label": "Нахил стрілки (менше — більше лежить на дорозі)",
+      "type": "number",
+      "unit": "°",
+      "default": 28,
+      "markDefault": true,
+      "steps": [
+        15,
+        20,
+        25,
+        28,
+        32,
+        36,
+        42
       ]
     },
     {
@@ -222,10 +239,41 @@
       "default": true
     },
     {
+      "key": "textSide",
+      "label": "Відстань і вулиця",
+      "type": "choice",
+      "default": "right",
+      "options": [
+        [
+          "right",
+          "Праворуч від стрілки"
+        ],
+        [
+          "left",
+          "Ліворуч від стрілки"
+        ]
+      ]
+    },
+    {
       "key": "flow",
       "label": "Шеврони рухаються",
       "type": "bool",
       "default": true
+    },
+    {
+      "key": "chevronSize",
+      "label": "Розмір шевронів",
+      "type": "number",
+      "unit": "%",
+      "default": 100,
+      "markDefault": true,
+      "steps": [
+        80,
+        100,
+        130,
+        160,
+        200
+      ]
     },
     {
       "key": "size",

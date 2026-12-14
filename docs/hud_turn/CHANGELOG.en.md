@@ -1,5 +1,12 @@
 # HUD Turn — changes
 
+## 0.4.0 (2026-12-14)
+
+After the first test in the car:
+- The arrow lies flatter on the road: the camera looks at the scene at a lower angle (28° by default, was 42°). New setting "Arrow tilt", 15–42°.
+- Chevrons without the arrow head at the end: they run to the end of the way themselves. Setting "Chevron size", 80–200 %. On the GPU the chevrons are now shapes of their own, so they stay whole on bends.
+- The distance and road on the right of the arrow, clear of the car's speed and cruise readout; "then …" as a line above the distance. Setting "Distance and road: right / left".
+
 ## 0.3.0 (2026-12-14)
 
 - Exact angles from OpenStreetMap: the car's GPS on road tiles finds the junction the navigation points at and the street's real angle; a roundabout's real exits; the real streets for "3D street".

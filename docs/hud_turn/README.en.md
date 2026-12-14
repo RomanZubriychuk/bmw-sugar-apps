@@ -45,6 +45,12 @@ The arrow itself is now a 3D mesh in cluster-render: its geometry goes once, and
 
 The HUD's size now comes from cluster-render (800×480, or 480×240 on F series cars); the picture is never squeezed.
 
+## Look settings (0.4.0)
+
+- **Arrow tilt** (15–42°, 28° by default): lower lays the arrow flatter on the road, seen along it; higher looks from above.
+- **Chevron size** (80–200 %). The chevrons have no arrow head at the end.
+- **Distance and road**: right of the arrow (default, clear of the car's speed and cruise readout) or left.
+
 ## The app's page
 
 ![Page](img/page.png)
