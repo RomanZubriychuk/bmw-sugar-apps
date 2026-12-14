@@ -178,6 +178,20 @@ const EventEmitter = require('events');
     texts.length = 0;
     drawPicture(Object.assign({}, rec, { text: (s, x) => { texts.push([s, x]); return 0; } }), { m: { type: 'turn', angle: 90, road: 'X' }, dist: 120, bend: 25 }, { textSide: 'left' });
     ok(texts.some((t) => t[0] === '120 м' && t[1] < 100), 'or on the left');
+    texts.length = 0;
+    scene.setTilt(28, scene.BELOW);
+    const yStart = scene.project(0, scene.ARROW.z0)[1];
+    drawPicture(Object.assign({}, rec, { text: (s, x, y) => { texts.push([s, x, y]); return 0; } }), { m: { type: 'turn', angle: 90, road: 'X' }, dist: 120, bend: 25 }, { textSide: 'below' });
+    ok(texts.some((t) => t[0] === '120 м' && t[1] > 200 && t[1] < 320 && t[2] > yStart) && yStart <= scene.SIZE[1] - scene.BELOW + 0.5, 'or under the arrow, the arrow lifted above it');
+    scene.setTilt(42, 8);
+    // the chevrons' phase goes with the view
+    const cr2 = new EventEmitter(), us = [];
+    Object.assign(cr2, { mesh: () => 3, part() {}, geometry: () => true, animate: () => 1, set() {}, uniform: (r, name, v) => us.push([name, v[0]]) });
+    const g2 = new gpu.GpuArrow(cr2);
+    g2.place({ x: 0, y: 0, w: 640, h: 280 });
+    g2.show({ m: { type: 'turn', angle: 0 }, dist: 300, bend: 0, phase: 0.2 }, { style: 'chevrons' });
+    g2.show({ m: { type: 'turn', angle: 0 }, dist: 300, bend: 0, phase: 0.45 }, { style: 'chevrons' });
+    ok(us.filter((u) => u[0] === 'u_phase').map((u) => u[1]).join() === '0.2,0.45', 'chevrons on a straight way move: u_phase each tick');
 }
 ok(hudSize('map:1088x480,panel:1920x720,hud:480x240').w === 480 && hudSize('map:1x1') === null, 'the HUD size from the hello');
 {

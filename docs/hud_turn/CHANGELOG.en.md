@@ -1,5 +1,10 @@
 # HUD Turn — changes
 
+## 0.4.1 (2026-12-14)
+
+- GPU chevrons move on straight parts too: the app now sends their phase every tick (the renderer's animation did not play in the car).
+- New option "Distance and road: under the arrow": the arrow moves up, the distance in the middle under it, "then …" beside it and the road below.
+
 ## 0.4.0 (2026-12-14)
 
 After the first test in the car:

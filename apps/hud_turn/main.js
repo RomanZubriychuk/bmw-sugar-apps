@@ -35,7 +35,7 @@ const FRAME_MS = 150;
 
 /** The picture's settings. */
 function look(settings) {
-    scene.setTilt(settings.get('tilt') || 28);
+    scene.setTilt(settings.get('tilt') || 28, settings.get('textSide') === 'below' && settings.get('text') !== false ? scene.BELOW : 8);
     return { chevronSize: (settings.get('chevronSize') || 100) / 100, textSide: settings.get('textSide') || 'right', style: settings.get('style') || 'ribbon', color: settings.get('color') || 'cyan', text: settings.get('text') !== false,
         complex: settings.get('complex') || 'auto', maxGap: settings.get('maxGap') || 200 };
 }

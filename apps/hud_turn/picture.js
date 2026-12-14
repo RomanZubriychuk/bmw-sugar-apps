@@ -42,11 +42,23 @@ function drawPicture(cv, view, opts) {
         // the distance big at the bottom, the road under it; a dark plate so the arrow does not run through them
         const d = fmtDist(view.dist), col = scene.COLORS[opts.color] || scene.COLORS.cyan;
         const road = view.m.type === 'roundabout' && view.m.exitNumber ? view.m.exitNumber + '-й виїзд · ' + (view.m.road || '') : view.m.road;
+        const ch = opts.complex !== 'off' ? scene.chainOf(view.m, opts.maxGap, view.bend) : null;
+        const W = scene.SIZE[0];
+        if (opts.textSide === 'below') {
+            // under the arrow (scene.setTilt keeps the room): the distance in the middle, what comes after beside it,
+            // the road under them
+            const dw = d ? cv.textWidth(d, 38, { font: 'bold', literal: true }) : 0, then = ch ? 'потім ' + what(ch.m) + ' · ' + fmtDist(ch.gap) : '';
+            const tw = then ? cv.textWidth(then, 20, { font: 'bold', literal: true }) + 16 : 0, x = Math.round(W / 2 - (dw + tw) / 2);
+            cv.roundRect(Math.max(4, x - 12), H - scene.BELOW + 2, Math.min(W - 8, dw + tw + 24), scene.BELOW - 6, 10, [0, 0, 0, 255]);
+            if (d) cv.text(d, x, H - 32, 38, [255, 255, 255, 255], { font: 'bold', literal: true });
+            if (then) cv.text(then, x + dw + 16, H - 36, 20, [255, 255, 255, 255], { font: 'bold', literal: true });
+            if (road) cv.text(fit(cv, road, 18, W - 40, 'label'), W / 2, H - 8, 18, [col[0], col[1], col[2], 255], { font: 'label', align: 'center', literal: true });
+            return cv;
+        }
         // right of the arrow by default: on the left it sits over the car's own speed and cruise readout
-        const W = scene.SIZE[0], right = opts.textSide !== 'left';
+        const right = opts.textSide !== 'left';
         const x0 = right ? W - 206 : 6, tx = right ? W - 14 : 14, align = right ? 'right' : 'left';
         // a complex junction: what comes right after, a line over the distance on the same plate
-        const ch = opts.complex !== 'off' ? scene.chainOf(view.m, opts.maxGap, view.bend) : null;
         if (d || ch) cv.roundRect(x0, H - (ch ? 112 : 86), 200, ch ? 106 : 80, 10, [0, 0, 0, 255]);
         if (ch) cv.text('потім ' + what(ch.m) + ' · ' + fmtDist(ch.gap), tx, H - 86, 18, [255, 255, 255, 255], { font: 'bold', align, literal: true });
         if (d) cv.text(d, tx, H - 44, 40, [255, 255, 255, 255], { font: 'bold', align, literal: true });

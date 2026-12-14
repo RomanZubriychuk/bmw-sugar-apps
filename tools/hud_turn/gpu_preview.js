@@ -19,7 +19,8 @@ const PICK = [0, 5, 8, 4];
 const STYLES = (process.env.STYLES || 'ribbon,chevrons,solid,minimal,street').split(',');
 const [W, H] = scene.SIZE;
 const CHEV = Number(process.env.CHEVRON || 1);
-scene.setTilt(Number(process.env.TILT || 28));
+const TEXT = process.env.TEXT || 'right';
+scene.setTilt(Number(process.env.TILT || 28), TEXT === 'below' ? scene.BELOW : 8);
 
 /* GpuArrow itself, against a stand-in for cluster-render that keeps each part's uniforms: the page draws with them. */
 function recorder() {
@@ -41,7 +42,7 @@ function frames(style, n) {
             const bend = bender.step(scene.targetBend(d, c.m, 'steps'), 1 + t * (60 / n));
             const m = Object.assign({ dist: d }, c.m);
             if (m.next) m.next = Object.assign({ dist: d + m.next.gap }, m.next);
-            const view = { m, dist: d, bend, phase: (i % 10) / 10 }, look = { style, color: 'cyan', chevronSize: CHEV };
+            const view = { m, dist: d, bend, phase: (i % 10) / 10 }, look = { style, color: 'cyan', chevronSize: CHEV, textSide: TEXT };
             rec.g.show(view, look);
             out.push({
                 parts: JSON.parse(JSON.stringify(rec.parts)),
