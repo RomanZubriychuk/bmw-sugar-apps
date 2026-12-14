@@ -1,5 +1,11 @@
 # HUD Turn — changes
 
+## 0.6.0 (2026-12-14)
+
+- New root service **hud-turn-d** (`native/hud_turn`, the Store installs it with the app). It only reads the unit's network traffic through AF_PACKET and never sends anything. From that traffic it takes the SOME/IP messages of RICServiceGuidance*, AndroidAutoProjectedManager, CarPlayManager, GuidanceEventList and Guidance (ids from the unit's catalog) and passes them to the app.
+- This tests a hypothesis: that Android Auto / CarPlay manoeuvres reach the cluster as ric_setManeuverData calls over the network. The first block of the diagnostics page shows how many frames and SOME/IP messages were seen, whether our services appear, who offers them (SD), whether the vsomeip configs name them, and how many local vsomeip sockets the unit has. Each caught call is shown with its bytes; the first of each kind is saved as `tap_<service>.<member>.json`.
+- If the bytes decode as a route box, the arrow takes them.
+
 ## 0.5.2 (2026-12-14)
 
 - Photo from 0.5.1 on an AA route: getViewContent now answers (NO_ERROR), but viewContent is empty; guidingProvider = ANDROID_AUTO. The manoeuvres go to the cluster as RICServiceGuidance.ric_setManeuverData / ric_setManeuverListData calls (and RICServiceGuidanceEnh.ric_trans…). The navigation or the projection makes these calls itself, so the app cannot subscribe to them.

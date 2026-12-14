@@ -74,3 +74,8 @@ First press **Source diagnostics** and take a photo: it shows the route box memb
 Check the GPS source and the time per junction on Ukraine's tiles in the car; lanes from OSM (`turn:lanes`); CarPlay's exact exit angle as another source.
 
 Tested on a PC: `node test/hud_turn/unit.js`, `node test/hud_turn/e2e.js` (incl. the GPU mesh), `python3 test/hud_turn/roads_test.py` (tiles and exact angles on a made-up map), the shaders compiled and drawn in WebGL (`node tools/hud_turn/gpu_preview.js`), Node 8. **Not yet tested in the car.**
+
+
+## The hud-turn-d service
+
+An optional root service (`native/hud_turn`, installed by the Store with the app) only reads the unit's network traffic and sends nothing. It looks for the cluster's guidance SOME/IP messages (RICServiceGuidance), where Android Auto's turns are expected. What it sees is the first block of the diagnostics page. Build: `sh tools/hud_turn/build_native.sh`.

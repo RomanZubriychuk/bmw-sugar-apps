@@ -66,6 +66,8 @@ HUD Turn downloads the road tiles of the 1 x 1 degree cells around the car from 
 GitHub sees which cells (an area of about 70 x 110 km) and the car's IP address; the setting "Download the road
 map" switches that off.
 
+HUD Turn's network service (hud-turn-d, optional) reads the head unit's own SOME/IP traffic, read-only, for the instrument cluster's guidance messages; it keeps nothing but the first message of each kind in the app's data folder on the car and sends nothing anywhere.
+
 ---
 
 # Правова інформація, відмова від відповідальності та ліцензії даних
@@ -109,3 +111,6 @@ MIT). Автори й учасники **не відповідають** за б
 завантажується.
 HUD Turn завантажує з релізу `roads` на GitHub тайли доріг клітинок 1×1° навколо машини, тож GitHub бачить, які
 клітинки (область близько 70×110 км) і IP машини; налаштування «Завантажувати мапу доріг» це вимикає.
+
+
+Мережева служба HUD Turn (hud-turn-d, необовʼязкова) лише читає власний SOME/IP-трафік головного блоку й шукає повідомлення навігації щитка. Вона зберігає тільки перше повідомлення кожного виду в теці даних додатка в машині й нікуди нічого не надсилає.
