@@ -280,5 +280,18 @@ ok(cellsAround(49.98, 24.5, 25)[0] === '49_24' && cellsAround(49.98, 24.5, 25).i
         clearTimeout(gc.callTimer);
         ok(gc.m && gc.m.dist === 200 && sent[0] === '{"viewId":"IC.RB.Main"}' && sent[1] === '{"viewId":["IC.RB.Main"]}', 'retried as an array after "Not an array": ' + sent.slice(0, 3));
     }
+    /* ---- 0.7.0: the phone's navigation notification ---- */
+    {
+        const ph = require('../../apps/hud_turn/phone');
+        const f = (a, b) => ph.fromNotification({ 'android.title': a, 'android.text': b }, 'x');
+        const k = (m) => m && [m.type, m.angle, m.dist, m.road].join('|');
+        ok(k(f('200 m', 'Поверніть праворуч на вул. Наукова')) === 'turn|90|200|вул. Наукова', 'uk: turn right');
+        ok(k(f('1,2 км', 'На кільці виїжджайте на 2-й з’їзд на вул. Городоцька')) === 'roundabout|0|1200|вул. Городоцька', 'uk: roundabout, 2nd exit');
+        ok(k(f('Turn left', 'in 300 m onto Main St')) === 'turn|-90|300|Main St', 'en (Waze): turn left, the road from the other line');
+        ok(k(f('50 m', 'Slight right toward A4')) === 'turn|40|50|A4' && k(f('80 м', 'Різко ліворуч')) === 'turn|-135|80|', 'slight / sharp');
+        ok(k(f('400 м', 'Розверніться')) === 'uturn|-180|400|' && k(f('600 м', 'Тримайтеся правіше')) === 'fork|20|600|', 'u-turn, keep right');
+        ok(k(f('150 m', 'At the roundabout, take the 3rd exit onto X')) === 'roundabout|-90|150|X' && k(f('0.5 mi', 'Поверните налево')) === 'turn|-90|805|', 'roundabout 3rd exit; miles, ru');
+        ok(f('Navigating', '') === null, 'no turn: nothing');
+    }
     console.log('hud_turn unit: ' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

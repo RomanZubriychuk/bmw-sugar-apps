@@ -26,14 +26,18 @@ const srv = net.createServer((c) => {
     send({ ev: 'msg', short: 'RICServiceGuidance', member: 'ric_setManeuverData', len: 3, hex: '010203', n: 1, proto: 'tcp', src: 'a', dst: 'b' });
     // a payload the route box decoder can read, split over two writes
     const line = JSON.stringify({ ev: 'msg', short: 'RICServiceGuidance', member: 'ric_setManeuverListData', len: 99, hex: box('200', 5, 'Naukova').toString('hex'), n: 1, proto: 'udp', src: 'a', dst: 'b' }) + '\n';
+    send({ ev: 'phone', state: 'connected', msg: 'SM-S928B', via: 'tcp 172.16.222.50:5555' });
+    send({ ev: 'nav', list: [{ pkg: 'com.waze', texts: { 'android.title': 'Turn left', 'android.text': 'in 300 m onto Main St' } },
+        { pkg: 'com.google.android.apps.maps', texts: { 'android.title': '200 m', 'android.text': 'Поверніть праворуч на вул. Наукова' } }] });
     c.write(line.slice(0, 50));
     setTimeout(() => c.write(line.slice(50)), 30);
 });
 srv.listen(sock, async () => {
     const log = { info() {}, warn() {} };
     const t = new Tap(log, dir, sock);
-    let routed = null;
+    let routed = null, ph = null;
     t.on('route', (r, src) => { routed = src; });
+    t.on('phone', (m) => { ph = m; });
     t.connect();
     await new Promise((r) => setTimeout(r, 300));
     const L = t.lines().join('\n');
@@ -42,11 +46,14 @@ srv.listen(sock, async () => {
     assert(/T RICServiceGuidance.ric_setManeuverData ×1 · 3 Б/.test(L) && /\n {3}010203/.test(L), 'a message with its bytes');
     assert(routed === 'tap.RICServiceGuidance.ric_setManeuverListData' && /РОЗІБРАНО/.test(L), 'a route box payload goes to the arrow');
     assert(fs.existsSync(path.join(dir, 'tap_RICServiceGuidance.ric_setManeuverData.json')), 'the first of each kind saved');
+    assert(ph && ph.type === 'turn' && ph.angle === 90 && ph.dist === 200 && ph.road === 'вул. Наукова' && ph.app === 'com.google.android.apps.maps', 'Google Maps first: ' + JSON.stringify(ph));
+    assert(/ТЕЛЕФОН: підключено SM-S928B/.test(L) && /N maps: title=«200 m» text=«Поверніть праворуч/.test(L) && /→ turn 90° 200 m вул. Наукова · РОЗІБРАНО/.test(L), 'the phone and its notifications on the page');
+    assert(fs.existsSync(path.join(dir, 'tap_nav_com.waze.json')), 'each app\'s notification saved');
     t.close();
     srv.close();
     const none = new Tap(log, dir, path.join(dir, 'nope.sock')).connect();
     await new Promise((r) => setTimeout(r, 100));
     assert(/не встановлена/.test(none.lines()[0]), 'no service: the page says so');
     none.close();
-    console.log('hud_turn tap: 6 checks passed');
+    console.log('hud_turn tap: 9 checks passed');
 });
