@@ -23,6 +23,8 @@ const { PositionSource } = require('./position');
 const { RoadMap } = require('./roads');
 const { RoadsUpdater } = require('./roads_update');
 const { Precise } = require('./osm');
+const { RulesSource } = require('./rules');
+const { reportCodes, drawCodes } = require('./report');
 const path = require('path');
 
 let CANDS, POS;
@@ -54,6 +56,17 @@ function background(bg) {
     const guide = new Guidance(signals, log, CANDS.list, bg.dataDir).start().startCalls(CANDS.calls);
     // the root service that watches the network for the cluster's guidance calls (Android Auto, CarPlay), if installed
     const tap = new Tap(log, bg.dataDir).connect();
+    tap.need = (bg.spec.requires || {})['hud-turn-d'] || null;
+    // what to read inside the unit (rules.js): the newest of this release's, the kept and the repository's
+    const rules = new RulesSource({ dir: bg.dataDir, log }).start();
+    tap.rulesFrom = rules.from;
+    tap.setRules(rules.rules);
+    rules.on('rules', (r, from) => { tap.rulesFrom = from; tap.setRules(r); });
+    // Android Auto's manoeuvre from the unit's own log (aapd's DLT lines, aa.js): no phone needed
+    tap.on('aa', (m) => {
+        if (m) guide.set(m, 'aa.dlt');
+        else if (guide.m && /^aa/.test(guide.m.src || '')) guide.set(null, 'aa');
+    });
     tap.on('route', (r, src) => guide.set(decode.first(r.events), src));
     // the phone's navigation notification (Google Maps / Waze over ADB): Android Auto's turns
     tap.on('phone', (m) => {
@@ -119,7 +132,7 @@ function background(bg) {
     };
     setInterval(tick, 50);
     process.on('exit', () => hud.stop());
-    return { st, guide, hud, precise, updater, map, tap };
+    return { st, guide, hud, precise, updater, map, tap, rules };
 }
 
 /** The chart: the bend in degrees over the distance to the junction, this manoeuvre's curve and where the car is. */
@@ -153,7 +166,7 @@ function diagnostics(cv, L, core, auto) {
     let y = 60;
     // the network service first: whether the cluster's guidance calls are seen at all
     (core.tap ? core.tap.lines() : []).forEach((l, i) => {
-        if (y > 300) return;
+        if (y > 400) return;
         const big = !/^ {3}/.test(l);
         L(l.slice(0, big ? 170 : 200), 40, y, big ? 17 : 14, big ? (/ПОМИЛКА|не встановлена|немає/.test(l) ? bad : /РОЗІБРАНО/.test(l) ? ok : '#9fe0ff') : dim);
         y += big ? 19 : 16;
@@ -182,6 +195,29 @@ function diagnostics(cv, L, core, auto) {
     for (let i = 0; i < probes.length && y < 516; i += 4) { L(probes.slice(i, i + 4).join('   '), 40, y, 14, '#ffffff'); y += 17; }
 }
 
+/** The QR report's lines: the app's state, then all the service knows (tap.report). No position: none is needed. */
+function report(core, ctx) {
+    const st = core.st, g = core.guide;
+    const out = ['== app', 'hud_turn ' + (ctx.spec && ctx.spec.version) + ' ' + new Date().toISOString(),
+        'guide ' + JSON.stringify(g.m || null).slice(0, 280),
+        'speed ' + st.speed + ' gpu ' + st.gpu + ' frames ' + st.frames + ' fix ' + (st.fix ? 'yes' : 'no'),
+        'rules ' + (core.rules ? core.rules.from + ' v' + core.rules.rules.version + ' err=' + core.rules.error : '-')];
+    g.status().forEach((c) => out.push(('src ' + c.role + ' ' + c.name + ' ' + c.hits + '/' + c.count + ' ' + (c.error || '') + ' ' + (c.shape || '')).slice(0, 290)));
+    return out.concat(core.tap ? core.tap.report() : []);
+}
+
+/** The QR report on the page: two codes, which ones, what to do. */
+function qrPage(cv, L, st) {
+    const dim = '#8a93a0', n = st.codes.length;
+    const w = drawCodes(cv, st.codes, st.qr, 30, 16, 488);
+    const x = 30 + w + 10;
+    L('QR-ЗВІТ', x, 70, 34);
+    L('Коди ' + (st.qr + 1) + (st.qr + 1 < n ? '–' + Math.min(n, st.qr + 2) : '') + ' з ' + n, x, 116, 26);
+    const two = st.qr + 1 < n;
+    [two ? 'Сфотографуй обидва коди одним фото.' : 'Сфотографуй код.', 'Потім натисни «Діагностика джерел»:', st.qr + 2 < n ? 'будуть наступні коди.' : 'звіт закриється.',
+        '', 'У кодах усе, що бачать додаток і служба:', 'рядки DLT, aapd, правила, розбір AA.', 'Позиції машини там немає.'].forEach((t, i) => L(t, x, 170 + i * 30, 20, dim));
+}
+
 mgu.run({
     background,
     async start(ctx) {
@@ -198,13 +234,25 @@ mgu.run({
             if (!st.test.active) st.test.start(Math.max(0, st.testIndex));
         });
         ui.onClick('BTN_SAMPLE', () => { st.saved = core.guide.saveSample() || 'немає даних'; });
-        ui.onClick('BTN_DIAG', () => { st.diag = !st.diag; });
+        // the diagnostics button: the page of text, then the QR report two codes at a time, then off
+        ui.onClick('BTN_DIAG', () => {
+            if (!st.diag) { st.diag = 1; return; }
+            if (st.diag === 1) {
+                st.codes = reportCodes(report(core, ctx), 'hud_turn-report ' + (ctx.spec && ctx.spec.version || ''));
+                st.qr = 0;
+                st.diag = 2;
+                return;
+            }
+            st.qr += 2;
+            if (st.qr >= st.codes.length) { st.diag = 0; st.codes = null; }
+        });
 
         const render = async () => {
             const t = ctx.theme(), cv = ctx.canvas(W, H).clear(t.bg);
             const L = (s, x, y, size, c) => cv.text(String(s), x, y, size, c || '#ffffff', { literal: true });
             // values come from the route box but none reads as one: the diagnostics by themselves (for a photo)
-            const stuck = !st.test.active && !(core.guide.m && /^(phone|tap)/.test(core.guide.m.src || '')) && core.guide.status().some((c) => c.role === 'list' && c.count > 0) && !core.guide.status().some((c) => c.hits > 0 && c.role === 'list');
+            const stuck = !st.test.active && !(core.guide.m && /^(phone|tap|aa)/.test(core.guide.m.src || '')) && core.guide.status().some((c) => c.role === 'list' && c.count > 0) && !core.guide.status().some((c) => c.hits > 0 && c.role === 'list');
+            if (st.diag === 2 && st.codes) { qrPage(cv, L, st); await ui.image('MAIN_GFX', cv); return; }
             if (st.diag || stuck) { diagnostics(cv, L, core, stuck && !st.diag); await ui.image('MAIN_GFX', cv); return; }
             const dim = '#8a93a0', ok = '#2fd27a', warn = '#ffb31a', bad = '#ff4040';
             const style = settings.get('style') || 'ribbon', mode = settings.get('bendMode') || 'steps';

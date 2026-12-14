@@ -164,6 +164,14 @@ async function main() {
     page = null; await hu.loopFn(); if (page) fs.writeFileSync(path.join(OUT, 'page_diag.png'), page.png());
     check(!!page, 'the diagnostics page draws');
     hu.handlers.BTN_DIAG();
+    page = null; await hu.loopFn(); if (page) fs.writeFileSync(path.join(OUT, 'page_qr.png'), page.png());
+    check(!!page, 'the QR report draws');
+    // read back when the decoder's library is there (pip install zxing-cpp pillow)
+    try {
+        const out = require('child_process').execFileSync('python3', [path.join(__dirname, '../../tools/hud_turn/qr_decode.py'), path.join(OUT, 'page_qr.png')], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+        check(/hud_turn-report/.test(out) && /== app/.test(out) && /guide /.test(out), 'the QR report reads back: ' + out.split('\n').slice(0, 2).join(' | '));
+    } catch (e) { console.log('skip the QR read-back: ' + String(e.message).split('\n')[0]); }
+    hu.handlers.BTN_DIAG();
     for (let i = 0; i < 4; i++) {
         hu.handlers.BTN_STYLE();
         await sleep(400);

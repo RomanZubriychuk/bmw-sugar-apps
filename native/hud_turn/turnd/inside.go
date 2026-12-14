@@ -18,18 +18,15 @@ import (
 	"net"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
 var turnWords = regexp.MustCompile(`(?i)maneuver|manoeuvre|next ?turn|turn ?(event|side|angle|number|detail)|roundabout|navigationstatus|navigation_?state|nav_?status|distance ?to|distance_?meters|time_?to|road ?name|guidance ?(event|info|data)|instruction|ric_?set|setmaneuver`)
-var navWords = regexp.MustCompile(`(?i)navig|maneuver|manoeuvre|turn|step|distance|cue|road|lane|roundabout|destination`)
 var procWords = regexp.MustCompile(`(?i)aap|android|auto|gal|proj|carplay|mirror|nav|guid|hud|ric|kombi|cluster|ipc|instrument`)
 
 // Finding is one log line that names a turn.
@@ -51,17 +48,39 @@ type inside struct {
 	aapd     []string            // the latest navigation lines of Android Auto's receiver (DLT app AAPD), whatever they say
 	found    map[string]*Finding // by source: the latest line of each
 	order    []string
+	rules    *Rules
+	rulesSrc string
+	match    *regexp.Regexp
+	levels   map[string]int // the levels asked of the DLT daemon now
+	dltConn  net.Conn
+	fwd      func(src, text string)
+	up       *uprobes
+	fwdN     int
+	fwdT     int64
 }
 
 func newInside() *inside {
-	return &inside{found: map[string]*Finding{}, dltState: "…", jrnState: "…"}
+	r := defaultRules()
+	return &inside{found: map[string]*Finding{}, dltState: "…", jrnState: "…", rules: r, rulesSrc: "built-in",
+		match: regexp.MustCompile(r.DLT.Match), levels: map[string]int{}}
 }
 
 func (in *inside) add(src, text string) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	in.lines++
-	if strings.HasPrefix(src, "dlt AAPD/") && navWords.MatchString(text) {
+	if fwdMatch(in.rules.DLT.Forward, src) && in.match.MatchString(text) {
+		// at once to the app (at most 50 lines a second)
+		now := time.Now().Unix()
+		if now != in.fwdT {
+			in.fwdT, in.fwdN = now, 0
+		}
+		if in.fwd != nil && in.fwdN < 50 {
+			in.fwdN++
+			go in.fwd(src, text)
+		}
+	}
+	if strings.HasPrefix(src, "dlt AAPD/") && in.match.MatchString(text) {
 		l := src[9:] + ": " + text
 		if len(l) > 400 {
 			l = l[:400]
@@ -100,7 +119,8 @@ func (in *inside) event() map[string]interface{} {
 		list = append(list, &c)
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].T > list[j].T })
-	return map[string]interface{}{"ev": "inside", "procs": in.procs, "dlt": in.dltState, "journal": in.jrnState, "lines": in.lines, "found": list, "probe": in.probe, "aapd": append([]string(nil), in.aapd...), "level": in.level}
+	return map[string]interface{}{"ev": "inside", "procs": in.procs, "dlt": in.dltState, "journal": in.jrnState, "lines": in.lines, "found": list, "probe": in.probe, "aapd": append([]string(nil), in.aapd...), "level": in.level,
+		"rules": fmt.Sprintf("v%d %s", in.rules.Version, in.rulesSrc), "uprobes": in.up.status()}
 }
 
 // scanProcs: the names (and pids) of the processes that look like projection, navigation or the cluster.
@@ -267,7 +287,59 @@ func dltArgs(b []byte, n int, bo binary.ByteOrder) (string, bool) {
 	return strings.Join(out, " "), true
 }
 
-var dltRestoreOnce sync.Once
+// applyLevels: ask the DLT daemon for the rules' levels, and the default back for those the rules dropped (in.mu held).
+func (in *inside) applyLevels() {
+	want := in.rules.DLT.Levels
+	c := in.dltConn
+	if c == nil {
+		return
+	}
+	var said []string
+	for a := range in.levels {
+		if _, ok := want[a]; !ok {
+			c.Write(dltSetLevel(a, -1))
+			delete(in.levels, a)
+		}
+	}
+	for a, l := range want {
+		if in.levels[a] != l {
+			if _, err := c.Write(dltSetLevel(a, int8(l))); err != nil {
+				continue
+			}
+			in.levels[a] = l
+		}
+		said = append(said, fmt.Sprintf("%s=%d", a, l))
+	}
+	sort.Strings(said)
+	if len(said) > 0 {
+		in.level = "asked " + strings.Join(said, " ")
+	} else {
+		in.level = "default levels"
+	}
+	asked := map[string]int{}
+	for a, l := range in.levels {
+		asked[a] = l
+	}
+	atExit("dlt", func() {
+		if c2, err := net.DialTimeout("tcp", "127.0.0.1:3490", time.Second); err == nil {
+			for a := range asked {
+				c2.Write(dltSetLevel(a, -1))
+			}
+			time.Sleep(200 * time.Millisecond)
+			c2.Close()
+		}
+	})
+}
+
+// setRules: new rules, from the app or the state folder.
+func (in *inside) setRules(r *Rules, src string) {
+	in.mu.Lock()
+	in.rules, in.rulesSrc = r, src
+	in.match = regexp.MustCompile(r.DLT.Match)
+	in.applyLevels()
+	in.mu.Unlock()
+	in.up.apply(r.Uprobes)
+}
 
 // dltSetLevel: a DLT control request "set_log_level" (service 0x01) for every context of one application (an empty
 // context id means all of them); level -1 gives the default back.
@@ -322,26 +394,13 @@ func (in *inside) dltLoop() {
 		in.mu.Lock()
 		in.dltState = "connected"
 		in.mu.Unlock()
-		// aapd logs its navigation at its default level only as "stepsSize = …"; ask for all of it (verbose, 6) while
-		// this service runs, and give the default back when it stops
-		if _, err := c.Write(dltSetLevel("AAPD", 6)); err == nil {
-			in.mu.Lock()
-			in.level = "AAPD verbose asked"
-			in.mu.Unlock()
-			dltRestoreOnce.Do(func() {
-				sig := make(chan os.Signal, 1)
-				signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT)
-				go func() {
-					<-sig
-					if c2, err := net.DialTimeout("tcp", "127.0.0.1:3490", time.Second); err == nil {
-						c2.Write(dltSetLevel("AAPD", -1))
-						time.Sleep(200 * time.Millisecond)
-						c2.Close()
-					}
-					os.Exit(0)
-				}()
-			})
-		}
+		// aapd logs its navigation at its default level only as "stepsSize = …"; ask for what the rules say (verbose,
+		// 6, for AAPD) while this service runs, and give the default back when it stops
+		in.mu.Lock()
+		in.dltConn = c
+		in.levels = map[string]int{}
+		in.applyLevels()
+		in.mu.Unlock()
 		buf := make([]byte, 0, 1<<20)
 		tmp := make([]byte, 65536)
 		n := 0
@@ -369,6 +428,7 @@ func (in *inside) dltLoop() {
 		}
 		c.Close()
 		in.mu.Lock()
+		in.dltConn = nil
 		in.dltState = "lost, again in 10 s"
 		in.mu.Unlock()
 		time.Sleep(10 * time.Second)
@@ -424,7 +484,7 @@ func (in *inside) journalLoop() {
 }
 
 func (d *daemon) insideLoop() {
-	in := newInside()
+	in := d.in
 	in.procs = scanProcs()
 	go in.dltLoop()
 	go in.journalLoop()

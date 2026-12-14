@@ -41,7 +41,7 @@ import (
 )
 
 // Version is the tool's version (component.json).
-const Version = "0.6.0"
+const Version = "0.7.0"
 
 const maxHex = 8192
 
@@ -69,6 +69,8 @@ type daemon struct {
 	phoneSt  map[string]interface{}
 	linkSt   map[string]interface{}
 	insideEv map[string]interface{}
+	in       *inside
+	state    string
 }
 
 type client struct {
@@ -306,6 +308,17 @@ func (d *daemon) serve(c *client) {
 		if json.Unmarshal(r.Bytes(), &cmd) != nil {
 			continue
 		}
+		if cmd["cmd"] == "rules" {
+			b, _ := json.Marshal(cmd["rules"])
+			r, err := parseRules(b)
+			if err != nil {
+				c.send(map[string]interface{}{"ev": "rules", "ok": false, "error": err.Error()})
+				continue
+			}
+			d.in.setRules(r, "app")
+			saveRules(d.state, r)
+			c.send(map[string]interface{}{"ev": "rules", "ok": true, "version": r.Version})
+		}
 		if cmd["cmd"] == "status" {
 			c.send(d.hello())
 			c.send(d.stat())
@@ -347,7 +360,17 @@ func main() {
 	noPhone := flag.Bool("no-phone", false, "do not look for the phone")
 	flag.Parse()
 	d := &daemon{clients: map[*client]bool{}, seen: map[uint16]uint64{}, offers: map[string]string{},
-		members: map[string]*member{}, lastMsgs: map[string]map[string]interface{}{}, sock: *sock, group: *group}
+		members: map[string]*member{}, lastMsgs: map[string]map[string]interface{}{}, sock: *sock, group: *group, state: *state}
+	d.in = newInside()
+	d.in.fwd = func(src, text string) {
+		d.broadcast(map[string]interface{}{"ev": "dlt", "src": src, "text": text, "t": time.Now().UnixNano() / 1e6})
+	}
+	d.in.up = newUprobes(func(name, args string) {
+		d.broadcast(map[string]interface{}{"ev": "uprobe", "name": name, "text": args, "t": time.Now().UnixNano() / 1e6})
+	})
+	if r, src := loadRules(*state); r != nil {
+		d.in.setRules(r, src)
+	}
 	svcs, err := LoadServices(*catalog, nil)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "catalog:", err)

@@ -19,8 +19,14 @@ function box(dist, dir, text) {
     return Buffer.concat([u32(0), str('IC.RB.Main'), u32(1), u32(0), u32(0), Buffer.from([1]), u32(ev.length), ev]);
 }
 
+let cmds = '';
 const srv = net.createServer((c) => {
     const send = (o) => c.write(JSON.stringify(o) + '\n');
+    c.on('data', (d) => { cmds += d; });
+    send({ ev: 'dlt', src: 'dlt AAPD/CIEV', text: 'OnNavigationNextTurn event=TURN turnSide=LEFT road=Окружна', t: 1 });
+    send({ ev: 'dlt', src: 'dlt AAPD/CIEV', text: 'OnNavigationNextTurnDistance distanceMeters=550', t: 2 });
+    send({ ev: 'dlt', src: 'dlt HMI/NAVI', text: 'onDistanceTimeToDestination ETA:21:24', t: 3 });
+    send({ ev: 'rules', ok: true, version: 7 });
     send({ ev: 'hello', version: '0.1.0', services: [{ id: '0xFB30', iface: 'x.RICServiceGuidance', members: 7 }], info: { localSockets: 3, configs: 2, ifaces: ['lo 127.0.0.1/8'] } });
     send({ ev: 'stat', frames: 100, someip: 40, matched: 2, top: [['0xFB30', 2]], offers: { '0xFB30': '160.48.199.34:30509' } });
     send({ ev: 'msg', short: 'RICServiceGuidance', member: 'ric_setManeuverData', len: 3, hex: '010203', n: 1, proto: 'tcp', src: 'a', dst: 'b' });
@@ -43,9 +49,18 @@ srv.listen(sock, async () => {
     let routed = null, ph = null;
     t.on('route', (r, src) => { routed = src; });
     t.on('phone', (m) => { ph = m; });
+    let am = null;
+    t.on('aa', (m) => { am = m; });
+    t.need = '0.7.0';
+    t.setRules({ version: 7, dlt: { levels: { AAPD: 6 }, forward: ['AAPD/*'], match: 'turn' }, parseFrom: ['AAPD/*'] });
     t.connect();
     await new Promise((r) => setTimeout(r, 300));
     const L = t.lines().join('\n');
+    assert(am && am.type === 'turn' && am.angle === -90 && am.dist === 550 && am.road === 'Окружна' && am.src === 'aa', 'Android Auto\'s turn from aapd\'s lines: ' + JSON.stringify(am));
+    assert(/"cmd":"rules"/.test(cmds) && /"version":7/.test(cmds), 'the rules go to the service on connect');
+    assert(/ОНОВИ «HUD Turn service» у Store: стоїть 0.1.0, потрібна 0.7.0/.test(L) && /AA З ЛОГУ БЛОКУ: turn -90° 550 м Окружна · РОЗІБРАНО · рядків 3 · розібрано 2 · правила v7 · служба взяла v7/.test(L), 'the page: ' + L.split('\n').slice(0, 3).join(' / '));
+    const R = t.report().join('\n');
+    assert(/== probe/.test(R) && /== lines\n\d\d:\d\d:\d\d AAPD\/CIEV: OnNavigationNextTurn/.test(R) && /aapd CIEV: CinemoAndroidAutoEvents/.test(R), 'the QR report\'s lines');
     assert(/hud-turn-d 0.1.0 · кадрів 100 · SOME\/IP 40 · наших 2/.test(L), L);
     assert(/RICServiceGuidance=0xFB30/.test(L) && /0xFB30@160.48.199.34/.test(L), 'services and offers on the page');
     assert(/T RICServiceGuidance.ric_setManeuverData ×1 · 3 Б/.test(L) && /\n {3}010203/.test(L), 'a message with its bytes');
@@ -63,5 +78,5 @@ srv.listen(sock, async () => {
     await new Promise((r) => setTimeout(r, 100));
     assert(/не встановлена/.test(none.lines()[0]), 'no service: the page says so');
     none.close();
-    console.log('hud_turn tap: 12 checks passed');
+    console.log('hud_turn tap: 16 checks passed');
 });

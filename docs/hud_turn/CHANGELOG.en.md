@@ -1,5 +1,15 @@
 # HUD Turn — changes
 
+## 0.10.0 (2026-12-14)
+
+The aim: to change what is read without new releases in the car.
+
+- **Android Auto's turns from the unit itself, no phone.** hud-turn-d 0.7.0 passes aapd's navigation lines from DLT to the app as they come (and BMW navigation's, HMI/NAVI). The app (`aa.js`) looks in them for AA's manoeuvre words (TURN, SLIGHT_TURN, SHARP_TURN, U_TURN, ROUNDABOUT_ENTER_AND_EXIT, KEEP/FORK, ON/OFF_RAMP, MERGE, STRAIGHT, DESTINATION, with any library prefix), side, angle, exit number, distance and road; when found, the arrow follows them (source `aa.dlt`).
+- **Rules from GitHub** (`data/hud_turn/rules.json`): the app fetches it from `main` every 30 minutes; the newer `version` wins and the last one is kept in the car. The rules tell the service whose verbose DLT log to ask for, which lines to pass on and whether to set uprobes, and the app how to read the lines (its own `parse` patterns). The service takes only declarative rules: no commands, uprobes only on the unit's programs, at most 8.
+- **uprobes** (the fallback): the kernel reads an aapd function's arguments at each call; the process is not stopped or changed. Only when the rules say so, in a tracing instance of its own, removed when the rules drop them or the service stops.
+- **QR report**: pressing "Source diagnostics" a second time shows two QR codes at a time with everything the app and the service know (DLT lines, aapd, rules, the AA reading, the look into aapd); more presses show the next codes. The codes are the MGU App Kit's QR log format; `tools/hud_turn/qr_decode.py` reads them. No position in them.
+- The diagnostics page says when "HUD Turn service" is older than the app needs (the Store does not update it by itself).
+
 ## 0.9.2 (2026-12-14)
 
 - 0.9.1 in the car: DLT works (dlt-daemon) and aapd logs Android Auto's navigation to it: `CinemoAndroidAutoEvents::OnNavigationState: stepsSize = , destinationsAddressSize =` (Cinemo's libNmeAndroidAuto.so). The numbers were empty because the service only took the text out of DLT. It also shows that aapd hands the manoeuvres to BMW's navigation (NavController, ProjectedModeGuiding, DisplayedManeuver) and that the kernel allows uprobes.
