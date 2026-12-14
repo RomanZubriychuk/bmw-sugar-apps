@@ -243,19 +243,22 @@ function project(x, z, y) {
  * picture is fitted so the way starts at the bottom edge and the junction's far side reaches near the top.
  */
 const ORBIT = { d: 7 / Math.sin(42 * RAD), z: 7 / Math.tan(42 * RAD) };
-function setTilt(deg) {
-    const d = clamp(Number(deg) || 42, 12, 60);
-    if (CAM.tilt === d) return;
+function setTilt(deg, bottom) {
+    const d = clamp(Number(deg) || 42, 12, 60), b = clamp(Number(bottom) || 8, 0, 120);
+    if (CAM.tilt === d && CAM.bottom === b) return;
     CAM.tilt = d;
+    CAM.bottom = b;
     CAM.pitch = d * RAD;
     CAM.h = ORBIT.d * Math.sin(CAM.pitch);
     CAM.z = ORBIT.z - ORBIT.d * Math.cos(CAM.pitch);
-    // fit: z0 at H - 8, the far side of a junction at the far depth near the top
+    // fit: z0 at H - bottom (8, or above the text when it goes under the arrow), the junction's far side near the top
     CAM.f = 1; CAM.cy = 0;
     const H = SIZE[1], y0 = project(0, ARROW.z0)[1], y1 = project(0, DEPTH.far + 5.5)[1];
-    CAM.f = (H - 8 - 14) / (y0 - y1);
-    CAM.cy = H - 8 - CAM.f * y0;
+    CAM.f = (H - b - 14) / (y0 - y1);
+    CAM.cy = H - b - CAM.f * y0;
 }
+/** Room kept under the arrow for the text in "below" (scene.SIZE's bottom pixels). */
+const BELOW = 72;
 setTilt(42);
 const proj = (pts, y) => pts.map((p) => project(p[0], p[1], y));
 
@@ -466,4 +469,4 @@ function dim(cv, k) {
     return cv;
 }
 
-module.exports = { SIZE, CAM, ARROW, setTilt, wayOf, STEPS, COLORS, STYLES: ['ribbon', 'chevrons', 'solid', 'street', 'minimal'], depth, finalAngle, targetBend, Bender, centerline, chainOf, ringExits, ringTravel, outline, project, draw, dim };
+module.exports = { SIZE, CAM, ARROW, BELOW, setTilt, wayOf, STEPS, COLORS, STYLES: ['ribbon', 'chevrons', 'solid', 'street', 'minimal'], depth, finalAngle, targetBend, Bender, centerline, chainOf, ringExits, ringTravel, outline, project, draw, dim };

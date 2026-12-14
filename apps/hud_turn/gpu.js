@@ -7,7 +7,7 @@
  * way (scene.wayOf, the same as the CPU picture) sampled at N points, the head's base and direction. The vertex
  * shader puts them on the road with the same camera as scene.project, so the GPU arrow sits exactly where the
  * CPU one would; the fragment shader makes the style (a glowing band with a spine, moving chevrons, a raised 3D
- * arrow, a thin line). The chevrons move by an animation the renderer plays itself, nothing sent per frame.
+ * arrow, a thin line). The chevrons move by u_phase, sent with every tick (only that number).
  * Everything else on the picture (the distance, the road, the ring's exits, the streets) stays an image layer
  * under it (hud.js).
  *
@@ -82,7 +82,7 @@ const FS = `
 precision mediump float;
 uniform vec4 u_color;
 uniform vec4 u_look;        // mode (0 band, 1 chevrons, 2 solid, 3 thin, 5 glow), chevron size, brightness, the core's share
-uniform float u_phase;      // 0..1, the chevrons' run (an animation)
+uniform float u_phase;      // 0..1, the chevrons' run (sent by the app)
 varying float v_side;
 varying float v_s;
 varying float v_up;
@@ -131,8 +131,8 @@ void main() {
 
 /*
  * The chevrons: each a flat V lying on the way, placed by the vertex shader at its distance along the way (the way's
- * points are equally spaced, so the shader finds a distance's place by index), moving with u_phase (an animation of
- * the renderer). Their shape keeps whole on bends, unlike a pattern painted on the band.
+ * points are equally spaced, so the shader finds a distance's place by index), moving with u_phase (sent by
+ * the app with every tick). Their shape keeps whole on bends, unlike a pattern painted on the band.
  */
 const CHEV_VS = `
 attribute vec3 a_position;  // x: the chevron's number, y: side -1..1, z: metres forward at size 1
@@ -276,7 +276,6 @@ class GpuArrow {
             mk(PART.band, BAND_VS, FS, bandGeometry());
             mk(PART.head, HEAD_VS, HEAD_FS, headGeometry());
             mk(PART.chev, CHEV_VS, CHEV_FS, chevronGeometry());
-            this.anim = this.cr.animate(this.ref, { part: PART.chev, property: 'uniform', name: 'u_phase', keys: '0:0 1000:1', loop: true });
             this.at = r;
         } else if (!this.at || this.at.x !== r.x || this.at.y !== r.y || this.at.w !== r.w || this.at.h !== r.h) {
             this.cr.set(this.ref, { x: r.x, y: r.y, w: r.w, h: r.h });
@@ -305,6 +304,9 @@ class GpuArrow {
         this._u(chev ? PART.chev : PART.band, 'u_path', sh.path, 'vec4');
         this._u(PART.chev, 'u_chev', [sh.k, sh.band[3], chev ? 1 : 0, +(scene.ARROW.w * 0.75).toFixed(3)]);
         this._u(PART.chev, 'u_look', [1, 0, bright, 1]);
+        // the chevrons' run: sent by the app every tick (a renderer animation of a mesh part's uniform did not play
+        // in the car, 0.4.0); "Шеврони рухаються" off holds them
+        if (chev) this._u(PART.chev, 'u_phase', [+(view.phase || 0).toFixed(3)]);
         this._u(PART.chev, 'u_color', col);
         this._u(PART.band, 'u_band', chev ? [0, 0, 1, sh.band[3]] : sh.band);
         this._u(PART.band, 'u_look', [mode, sh.k, bright, sh.band[2]]);

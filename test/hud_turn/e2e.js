@@ -112,7 +112,6 @@ async function main() {
             check(p && p[2].vertices === 576 && p[3].vertices === 9 && p[2].indices > 0, 'its geometry went');
             check(p && p[2].uniforms.u_path && p[2].uniforms.u_path.length === 384 && p[3].uniforms.u_head, 'the way and the head as uniforms');
             check(p && p[3].uniforms.u_head[2] > 0.3, 'the head points right at 50 m (' + (p && p[3].uniforms.u_head) + ')');
-            check(g && Object.keys(g.anims).length === 1, 'the chevrons run by an animation of the renderer');
             check(g && hudLayer() && g.x === hudLayer().x && g.w === hudLayer().w, 'the mesh lies over the picture');
         }
         if (d === 150) { page = null; await hu.loopFn(); if (page) fs.writeFileSync(path.join(OUT, 'page_driving.png'), page.png()); }
@@ -135,7 +134,19 @@ async function main() {
     snap('test_right_200m');
     page = null; await hu.loopFn(); if (page) fs.writeFileSync(path.join(OUT, 'page_test.png'), page.png());
     check(!!page, 'the page draws');
-    for (let i = 0; i < 4; i++) { hu.handlers.BTN_STYLE(); await sleep(400); snap('style_' + (i + 2)); }
+    for (let i = 0; i < 4; i++) {
+        hu.handlers.BTN_STYLE();
+        await sleep(400);
+        snap('style_' + (i + 2));
+        if (i === 0) {
+            // chevrons: their run goes to the GPU with every tick (0.4.1; a renderer animation did not play in the car)
+            const ph = () => { const p = meshLayer().parts[4]; return p && p.uniforms.u_phase ? p.uniforms.u_phase[0] : null; };
+            const a = ph();
+            await sleep(230);
+            const b = ph();
+            check(a !== null && b !== null && a !== b && meshLayer().parts[4].uniforms.u_chev[2] === 1, 'chevrons move: u_phase ' + a + ' -> ' + b);
+        }
+    }
     console.log(fails.length ? fails.length + ' failed' : 'all passed');
     process.exit(fails.length ? 1 : 0);
 }
