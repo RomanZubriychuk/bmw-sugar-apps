@@ -29,7 +29,6 @@ try { POS = require('./position_candidates'); } catch (e) { POS = { list: [], no
 
 const W = 1600, H = 520;
 const SPEED = { iface: 'de.bmw.infotainment.vehicle.Vehicle2', field: 'statusCarSpeed2', factor: 0.015625, invalid: 65535 };
-const BUTTONS = { BTN_TEST: 'Тест: наступний маневр', BTN_DEMO: 'Демо: усі маневри', BTN_STYLE: 'Наступний стиль', BTN_SAMPLE: 'Зберегти дані навігації' };
 const STYLE_NAMES = { ribbon: 'Неонова стрічка', chevrons: 'Шеврони', solid: 'Обʼємна 3D-стрілка', street: 'Вулиця в 3D', minimal: 'Тонка лінія' };
 const FRAME_MS = 150;
 
@@ -42,7 +41,7 @@ function look(settings) {
 
 function background(bg) {
     const { settings, signals, log } = bg;
-    const st = { speed: null, speedT: 0, view: null, test: new Demo(), testIndex: -1, frames: 0, drawMs: 0, saved: null, fix: null, fixT: 0, gpu: false };
+    const st = { diag: false, speed: null, speedT: 0, view: null, test: new Demo(), testIndex: -1, frames: 0, drawMs: 0, saved: null, fix: null, fixT: 0, gpu: false };
     const handlers = {};
     handlers[SPEED.field] = (v) => {
         const raw = v && v.speedVehicleCentreOfGravity;
@@ -133,13 +132,36 @@ function chart(cv, x, y, w, h, view, mode, L) {
     }
 }
 
+/**
+ * The sources on one page, for a photo when the arrow does not come on a drive: every member watched, how many
+ * values came and how many were read as a route box, the shape of the last value (its keys and types, never the
+ * values), and what the route box's services offer on this unit (store_build.py lists them at install).
+ */
+function diagnostics(cv, L, core) {
+    const dim = '#8a93a0', ok = '#2fd27a', warn = '#ffb31a', bad = '#ff4040';
+    L('ДІАГНОСТИКА ДЖЕРЕЛ · ' + (CANDS.built || '') + ' · ' + (CANDS.note || ''), 40, 40, 22, dim);
+    let y = 74;
+    core.guide.status().forEach((c) => {
+        const col = c.error ? bad : c.hits ? ok : c.count ? warn : '#ffffff';
+        L((c.role === 'state' ? 'S ' : 'L ') + c.name + ' (' + (c.kind || '?') + ') · ' + c.hits + '/' + c.count + ' розібрано'
+            + (c.age !== null ? ' · ' + c.age + ' с тому' : ' · нічого') + (c.error ? ' · ' + c.error.slice(0, 50) : ''), 40, y, 20, col);
+        y += 24;
+        if (c.shape) { L('   ' + c.shape.slice(0, 150), 40, y, 16, dim); y += 20; }
+    });
+    const mem = CANDS.members || [];
+    L('У СЕРВІСАХ 0xFB1B / 0xFB1A: ' + (mem.length ? '' : 'немає списку (перевстанови з Store)'), 40, y + 8, 18, dim);
+    y += 32;
+    for (let i = 0; i < mem.length && y < 512; i += 4) { L(mem.slice(i, i + 4).join('   '), 40, y, 16, '#ffffff'); y += 20; }
+}
+
 mgu.run({
     background,
     async start(ctx) {
         const { ui, settings } = ctx;
         const core = ctx.background || background(ctx);
         const st = core.st;
-        Object.keys(BUTTONS).forEach((b) => ui.text(b, BUTTONS[b]));
+        // the buttons keep the labels the build put in the screen description: written again here (Cyrillic goes
+        // through the kit's shared dynamic string slots) they came up empty when the app was opened again (0.4.1)
         ui.onClick('BTN_TEST', () => { st.testIndex = (st.testIndex + 1) % CASES.length; st.test.start(st.testIndex); ctx.log.info('test: ' + CASES[st.testIndex].name); });
         ui.onClick('BTN_DEMO', () => { st.test.start('all'); ctx.log.info('test: all'); });
         ui.onClick('BTN_STYLE', () => {
@@ -148,10 +170,12 @@ mgu.run({
             if (!st.test.active) st.test.start(Math.max(0, st.testIndex));
         });
         ui.onClick('BTN_SAMPLE', () => { st.saved = core.guide.saveSample() || 'немає даних'; });
+        ui.onClick('BTN_DIAG', () => { st.diag = !st.diag; });
 
         const render = async () => {
             const t = ctx.theme(), cv = ctx.canvas(W, H).clear(t.bg);
             const L = (s, x, y, size, c) => cv.text(String(s), x, y, size, c || '#ffffff', { literal: true });
+            if (st.diag) { diagnostics(cv, L, core); await ui.image('MAIN_GFX', cv); return; }
             const dim = '#8a93a0', ok = '#2fd27a', warn = '#ffb31a', bad = '#ff4040';
             const style = settings.get('style') || 'ribbon', mode = settings.get('bendMode') || 'steps';
             L('HUD Turn', 40, 56, 44);

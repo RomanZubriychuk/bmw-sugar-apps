@@ -66,7 +66,7 @@ Live preview, a chart of the bend over the distance (with the car's point), sour
 
 ## If no arrow shows on a drive
 
-"Sources: none" — send `python3 tools/store_build.py --scan-guidance` over SSH. "0/N decoded" — press **Save navigation data** during a route and send `guidance_sample.json`. An access error — the unit's SOME/IP policy keeps the app away from 0xFB1B.
+First press **Source diagnostics** and take a photo: it shows the route box members on the unit, what comes from them and in what shape. "Sources: none" — send `python3 tools/store_build.py --scan-guidance` over SSH. "0/N decoded" — press **Save navigation data** during a route and send `guidance_sample.json`. An access error — the unit's SOME/IP policy keeps the app away from 0xFB1B.
 
 ## Next
 

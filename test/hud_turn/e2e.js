@@ -20,7 +20,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const catalog = {
     interfaces: {
-        [LIST_IFACE]: { serviceId: 0xFB1B, version: 5, events: { guidanceEventList: { arguments: [{ dataRef: 'Screens' }] } } },
+        // as in the car (2026-12-14): the box's service also has registeredViews and viewsChanged, listed first
+        [LIST_IFACE]: { serviceId: 0xFB1B, version: 5, fields: { registeredViews: { dataRef: 'Screens', getter: { id: 9 }, notifier: { id: 10 } } },
+            events: { viewsChanged: { arguments: [{ dataRef: 'Screens' }] }, guidanceEventList: { arguments: [{ dataRef: 'Screens' }] } } },
         [GUIDE_IFACE]: { serviceId: 0xFB1A, version: 7, fields: {
             guidanceState: { dataRef: 'UInt32', getter: { id: 1 }, notifier: { id: 2 } },
             guidingProvider: { dataRef: 'UInt32', getter: { id: 3 }, notifier: { id: 4 } },
@@ -60,6 +62,9 @@ async function main() {
     const cands = require(path.join(TMP, 'apps', 'hud_turn', 'guidance_candidates.js')).list;
     check(cands[0] && cands[0].iface === LIST_IFACE && cands[0].name === 'guidanceEventList' && cands[0].inst === 'IC' && cands[0].role === 'list', 'store_build finds the route box, instance 0x80');
     check(cands.some((c) => c.name === 'guidanceState' && c.role === 'state') && !cands.some((c) => /voice|results/.test(c.name)), 'and the guidance state, not the decoys');
+    const gc = require(path.join(TMP, 'apps', 'hud_turn', 'guidance_candidates.js'));
+    check(cands.findIndex((c) => c.name === 'registeredViews') > cands.findIndex((c) => c.name === 'guidanceEventList'), 'registeredViews / viewsChanged after the event list');
+    check((gc.members || []).indexOf('GuidanceEventList.registeredViews:F') >= 0 && gc.members.indexOf('GuidanceEventList.guidanceEventList:E') >= 0, 'the services\' members listed for the page');
     const spec = JSON.parse(fs.readFileSync(path.join(TMP, 'apps', 'hud_turn', 'app.json'), 'utf8'));
     check(spec.signals[LIST_IFACE] && spec.signals[LIST_IFACE]._broadcasts.indexOf('guidanceEventList') >= 0 && spec.signals[LIST_IFACE]._instances === 'IC', 'app.json gets the event, optional');
 
@@ -134,6 +139,10 @@ async function main() {
     snap('test_right_200m');
     page = null; await hu.loopFn(); if (page) fs.writeFileSync(path.join(OUT, 'page_test.png'), page.png());
     check(!!page, 'the page draws');
+    hu.handlers.BTN_DIAG();
+    page = null; await hu.loopFn(); if (page) fs.writeFileSync(path.join(OUT, 'page_diag.png'), page.png());
+    check(!!page, 'the diagnostics page draws');
+    hu.handlers.BTN_DIAG();
     for (let i = 0; i < 4; i++) {
         hu.handlers.BTN_STYLE();
         await sleep(400);
