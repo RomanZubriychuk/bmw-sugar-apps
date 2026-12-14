@@ -17,6 +17,8 @@
  * Plain Node 8.
  */
 
+const phone = require('./phone');
+
 const UNIT = { METERS: 1, METER: 1, M: 1, KILOMETERS: 1000, KILOMETERS_P1: 1000, KILOMETER: 1000, KM: 1000, MILES: 1609.34, MILES_P1: 1609.34, MILE: 1609.34, FEET: 0.3048, FOOT: 0.3048, FT: 0.3048, YARDS: 0.9144, YARD: 0.9144, YD: 0.9144 };
 
 const norm = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -100,6 +102,8 @@ function fromLine(src, text, rules) {
         Object.keys(r.fields || {}).forEach((f) => { if (m[r.fields[f]] !== undefined) o[f] = m[r.fields[f]]; });
         return finish(o);
     }
+    // the destination's distance and time are not the turn's (0.10.0 in the car: the arrow came and went with them)
+    if (/DestinationInfo|updateDestinationInfo|ToFinalDestination/.test(text)) return null;
     const p = pairs(text);
     const o = {};
     if (p.type !== undefined) {
@@ -166,7 +170,7 @@ function maneuver(s) {
     const side = s.side || 0;
     const d = s.dist !== undefined ? Math.round(s.dist) : null;
     // the text as the distance (guidance.js runs the distance down from each new one)
-    const base = { dist: d, distText: d === null ? '' : d < 1000 ? d + ' м' : (d / 1000).toFixed(1).replace('.', ',') + ' км', road: s.road || '', src: 'aa', text: s.text || '' };
+    const base = { dist: d, distText: fmtDist(d), road: s.road || '', src: 'aa', text: s.text || '' };
     let m;
     switch (s.kind) {
     case 'uturn': m = { type: 'uturn', angle: -180 }; break;
@@ -184,6 +188,33 @@ function maneuver(s) {
     default: return null;
     }
     return Object.assign(base, m);
+}
+
+const fmtDist = (d) => (d === null ? '' : d < 1000 ? d + ' м' : (d / 1000).toFixed(1).replace('.', ',') + ' км');
+
+/**
+ * aapd hands each manoeuvre to BMW's navigation, and logs it (DLT AAPD/CNAV, seen in the car 2026-12-14):
+ *   GuidingDataHandler::onProjectedCurrentPosition:265: [T2784] Now calling updateEventsOnRoute() with event =
+ *   [ Intersection { uid = 94 , description = Прямуйте на північ , formattedDistance = { rawDistance = 1 ,
+ *   distance = 0 , distanceUnit = METER } , travelTime = 0 , direction = …
+ * The description is Google Maps' (or Waze's) instruction in the phone's language, read like a notification
+ * (phone.js: Ukrainian, Russian, English, Polish, German); rawDistance is in metres. -> { description, direction,
+ * dist, m } (m: the manoeuvre, null when the words are not known), or null for any other line.
+ */
+function fromIntersection(text) {
+    const x = /updateEventsOnRoute\(\) with event = \[\s*Intersection \{([\s\S]*)$/.exec(String(text));
+    if (!x) return null;
+    const body = x[1];
+    const desc = /description = ([\s\S]*?) , (?:formattedDistance|travelTime|direction) =/.exec(body);
+    const raw = /rawDistance = (\d+(?:\.\d+)?)/.exec(body);
+    const dir = /direction = ([^,}\]]+)/.exec(body);
+    const d = desc ? desc[1].trim() : '';
+    const dist = raw ? Math.round(Number(raw[1])) : null;
+    const out = { description: d, direction: dir ? dir[1].trim() : null, dist, m: null };
+    const base = d ? phone.fromNotification({ 'android.text': d }, 'aa') : null;
+    if (!base || base.type === 'other') return out;
+    out.m = Object.assign({}, base, { dist, distText: fmtDist(dist), src: 'aa', app: 'aapd', text: d });
+    return out;
 }
 
 /** Keeps what the lines said and gives the manoeuvre. */
@@ -219,4 +250,4 @@ class Assembler {
     }
 }
 
-module.exports = { fromLine, pairs, kindOf, words, maneuver, ringExit, Assembler, srcMatch };
+module.exports = { fromIntersection, fmtDist, fromLine, pairs, kindOf, words, maneuver, ringExit, Assembler, srcMatch };

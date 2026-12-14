@@ -1,5 +1,13 @@
 # HUD Turn — changes
 
+## 0.10.1 (2026-12-14)
+
+- The first drives with 0.10.0 and their QR reports showed where Android Auto's turn is: aapd hands BMW's navigation each manoeuvre in a DLT line AAPD/CNAV `updateEventsOnRoute() with event = [ Intersection { description = <Google Maps' instruction> , formattedDistance = { rawDistance = <metres> …} , direction = … }`. The arrow now follows that line (`aa.fromIntersection`): the instruction is read with the same words as the notifications (Ukrainian, Russian, English, Polish, German), the distance is rawDistance. While those lines come, aapd's other lines don't move the arrow; an instruction not known takes the arrow away rather than leaving the last one.
+- The arrow came and went because the distance to the destination (DestinationInfo, 7 km) was taken for the turn's; those lines are skipped now.
+- The rules found so far are built in (v3: "return" in aapd's audio log is no longer a turn word). In the car 0.10.0 never got the rules file from GitHub, so there are two more ways (github.com/…/raw and jsDelivr); while it does not come it is tried every 5 minutes and the "AA З ЛОГУ БЛОКУ" row says why.
+- QR report: aapd's manoeuvre lines whole; the app's, rules' and reading's state at the end, so they stay when the report does not fit in 8 codes.
+- Turn off navigation in the HUD's display settings, or BMW's own arrows draw over ours (seen in the car).
+
 ## 0.10.0 (2026-12-14)
 
 The aim: to change what is read without new releases in the car.

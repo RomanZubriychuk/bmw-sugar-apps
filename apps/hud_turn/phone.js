@@ -18,7 +18,7 @@ const RE = {
     keep: /тримайт|держит|keep|trzymaj|halten sie sich|halte/i,
     exit: /з['’ʼ]?їзд|съезд|\bexit\b|ramp|zjazd|ausfahrt/i,
     turn: /поверн|turn|skr[eę]ć|abbiegen|biegen/i,
-    straight: /прямо|straight|continue|продовж|продолж|prosto|geradeaus|weiter/i,
+    straight: /прямо|прямуйте|рухайтес|приєднайтес|двигайтесь|straight|continue|head |merge|продовж|продолж|prosto|geradeaus|weiter/i,
     right: /праворуч|направо|правіше|правее|вправо|right|prawo|rechts/i,
     left: /ліворуч|наліво|налево|лівіше|левее|вліво|left|lewo|links/i,
 };

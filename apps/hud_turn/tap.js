@@ -43,10 +43,13 @@ class Tap extends EventEmitter {
         this.aaM = null;       // Android Auto's manoeuvre from those lines
         this.need = null;      // the service version this app needs
         this.aaTimer = setInterval(() => {
-            if (this.aaM && !this.aa.get()) { this.aaM = null; this.emit('aa', null); }
+            const stale = this.interAt && Date.now() - this.interAt < 30000 ? false : this.interAt ? true : !this.aa.get();
+            if (this.aaM && stale) { this.aaM = null; this.interAt = 0; this.emit('aa', null); }
         }, 5000);
         if (this.aaTimer.unref) this.aaTimer.unref();
     }
+
+    get rulesError() { return this.rulesInfo ? this.rulesInfo.error : null; }
 
     _send(o) {
         if (!this.sock || !this.up) return false;
@@ -62,10 +65,25 @@ class Tap extends EventEmitter {
 
     _line(src, text) {
         const t = Date.now();
-        this.lines_.push({ t, src, text: String(text).slice(0, 400) });
+        // aapd's manoeuvre lines whole (the QR report shows them), others cut
+        this.lines_.push({ t, src, text: String(text).slice(0, /updateEventsOnRoute/.test(text) ? 1500 : 400) });
         if (this.lines_.length > 120) this.lines_.splice(0, this.lines_.length - 120);
         const r = this.rules || {};
         const s = String(src).replace(/^dlt /, '');
+        // the line aapd gives BMW's navigation for each manoeuvre: what it says is the manoeuvre (aa.fromIntersection)
+        if (r.intersection !== false && /^AAPD\//.test(s)) {
+            const x = aa.fromIntersection(text);
+            if (x) {
+                this.inter = x;
+                this.interAt = t;
+                this.aa.n++;
+                this.aa.last = { src: s, text: x.description + ' · ' + x.dist + ' м · direction ' + x.direction, o: x.m ? { type: x.m.type, angle: x.m.angle, exit: x.m.exit } : { unknown: true }, t };
+                if (x.m) { this.aaM = x.m; this.emit('aa', x.m); } else if (this.aaM) { this.aaM = null; this.emit('aa', null); }
+                return;
+            }
+            // while those lines come they say it all
+            if (this.interAt && t - this.interAt < 15000) return;
+        }
         if (!(r.parseFrom || ['AAPD/*']).some((p) => aa.srcMatch(p, s))) return;
         const m = this.aa.add(s, text, r.parse);
         if (m) { this.aaM = m; this.emit('aa', m); } else if (this.aaM && !this.aa.get()) { this.aaM = null; this.emit('aa', null); }
@@ -189,7 +207,8 @@ class Tap extends EventEmitter {
         const a = this.aaM, la = this.aa.last;
         out.push('AA З ЛОГУ БЛОКУ: ' + (a ? a.type + ' ' + a.angle + '°' + (a.dist !== null ? ' ' + a.dist + ' м' : '') + (a.road ? ' ' + a.road : '') + ' · РОЗІБРАНО' : 'маневру немає')
             + ' · рядків ' + this.lines_.length + ' · розібрано ' + this.aa.n + ' · правила v' + (r.version || '?') + (this.rulesFrom ? ' (' + this.rulesFrom + ')' : '')
-            + (ack ? (ack.ok ? ' · служба взяла v' + ack.version : ' · служба відмовила: ' + ack.error) : ''));
+            + (ack ? (ack.ok ? ' · служба взяла v' + ack.version : ' · служба відмовила: ' + ack.error) : '')
+            + (this.rulesError ? ' · GitHub: ' + this.rulesError.slice(0, 80) : ''));
         if (la) out.push('   останній: ' + la.src + ': ' + la.text.slice(0, 160) + ' → ' + JSON.stringify(la.o).slice(0, 120));
         this.lines_.slice(-5).forEach((l) => out.push('L ' + l.src.replace(/^dlt /, '') + ': ' + l.text.slice(0, 200)));
         const ins = this.inside;
@@ -273,15 +292,16 @@ class Tap extends EventEmitter {
         out.push(one('procs ' + (ins.procs || []).join(' ')));
         (ins.found || []).forEach((f) => out.push(one('found ' + f.src + ' x' + f.n + ': ' + f.text)));
         (ins.aapd || []).forEach((l) => out.push(one('aapd ' + l)));
-        out.push('== rules');
-        const r = this.rules || {};
-        out.push(one('rules v' + r.version + ' ' + (this.rulesFrom || '') + ' ack=' + JSON.stringify(this.rulesAck)));
-        out.push('== aa');
-        out.push(one('aa n=' + this.aa.n + ' m=' + JSON.stringify(this.aaM)));
-        if (this.aa.last) out.push(one('aa last ' + this.aa.last.src + ': ' + this.aa.last.text + ' -> ' + JSON.stringify(this.aa.last.o)));
         out.push('== lines');
         const hhmmss = (t) => new Date(t).toISOString().slice(11, 19);
-        this.lines_.forEach((l) => out.push(hhmmss(l.t) + ' ' + one(l.src.replace(/^dlt /, '') + ': ' + l.text)));
+        this.lines_.forEach((l) => out.push(hhmmss(l.t) + ' ' + String(l.src.replace(/^dlt /, '') + ': ' + l.text).replace(/\s+/g, ' ').slice(0, 1500)));
+        out.push('== rules');
+        const r = this.rules || {};
+        out.push(one('rules v' + r.version + ' ' + (this.rulesFrom || '') + ' ack=' + JSON.stringify(this.rulesAck) + ' github=' + (this.rulesError || 'ok')));
+        out.push('== aa');
+        if (this.inter) out.push(one('intersection ' + JSON.stringify({ d: this.inter.description, dist: this.inter.dist, dir: this.inter.direction })));
+        out.push(one('aa n=' + this.aa.n + ' m=' + JSON.stringify(this.aaM)));
+        if (this.aa.last) out.push(one('aa last ' + this.aa.last.src + ': ' + this.aa.last.text + ' -> ' + JSON.stringify(this.aa.last.o)));
         return out;
     }
 

@@ -60,6 +60,7 @@ function background(bg) {
     // what to read inside the unit (rules.js): the newest of this release's, the kept and the repository's
     const rules = new RulesSource({ dir: bg.dataDir, log }).start();
     tap.rulesFrom = rules.from;
+    tap.rulesInfo = rules;
     tap.setRules(rules.rules);
     rules.on('rules', (r, from) => { tap.rulesFrom = from; tap.setRules(r); });
     // Android Auto's manoeuvre from the unit's own log (aapd's DLT lines, aa.js): no phone needed
@@ -201,9 +202,11 @@ function report(core, ctx) {
     const out = ['== app', 'hud_turn ' + (ctx.spec && ctx.spec.version) + ' ' + new Date().toISOString(),
         'guide ' + JSON.stringify(g.m || null).slice(0, 280),
         'speed ' + st.speed + ' gpu ' + st.gpu + ' frames ' + st.frames + ' fix ' + (st.fix ? 'yes' : 'no'),
-        'rules ' + (core.rules ? core.rules.from + ' v' + core.rules.rules.version + ' err=' + core.rules.error : '-')];
+        'rules ' + (core.rules ? core.rules.from + ' v' + core.rules.rules.version + ' host=' + core.rules.host + ' err=' + core.rules.error : '-'),
+        'roads ' + JSON.stringify(core.updater && core.updater.state ? { error: core.updater.state.error, have: (core.updater.state.have || []).length, last: core.updater.state.last } : null)];
     g.status().forEach((c) => out.push(('src ' + c.role + ' ' + c.name + ' ' + c.hits + '/' + c.count + ' ' + (c.error || '') + ' ' + (c.shape || '')).slice(0, 290)));
-    return out.concat(core.tap ? core.tap.report() : []);
+    // the newest last: the report keeps the end when it does not all fit
+    return (core.tap ? core.tap.report() : []).concat(out);
 }
 
 /** The QR report on the page: two codes, which ones, what to do. */
