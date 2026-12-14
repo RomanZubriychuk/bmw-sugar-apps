@@ -209,9 +209,9 @@ class Guidance extends EventEmitter {
         if (c.kind !== 'method' && /view/i.test(c.name)) { const names = strings(v); if (names.length) this.views = names; }
         try {
             if (c.role === 'state') {
-                const n = typeof v === 'number' || typeof v === 'string' ? v
-                    : v && typeof v === 'object' ? Object.keys(v).map((k) => v[k]).find((x) => typeof x === 'number' || typeof x === 'string') : null;
-                if (typeof n === 'number' || typeof n === 'string') { this.state[c.name] = n; c.hits++; }
+                const plain = (x) => typeof x === 'number' || typeof x === 'string' || typeof x === 'boolean';
+                const n = plain(v) ? v : v && typeof v === 'object' ? Object.keys(v).map((k) => v[k]).find(plain) : null;
+                if (plain(n)) { this.state[c.name] = n; c.hits++; }
                 return;
             }
             this._keep(c, v);

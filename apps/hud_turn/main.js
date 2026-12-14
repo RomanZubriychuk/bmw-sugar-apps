@@ -159,6 +159,9 @@ function diagnostics(cv, L, core, auto) {
     const probes = CANDS.probes || [];
     L('ІНШІ ДЖЕРЕЛА ПОВОРОТІВ НА БЛОЦІ (' + probes.length + (quiet ? ', ' + quiet + ' слухаю, мовчать' : '') + '):', 40, y + 4, 16, dim);
     y += 22;
+    // the projection managers and the cluster's guidance service in full first, then the other matches
+    const proj = CANDS.projection || [];
+    for (let i = 0; i < proj.length && y < 516; i += 3) { L(proj.slice(i, i + 3).join('   '), 40, y, 14, '#9fe0ff'); y += 17; }
     for (let i = 0; i < probes.length && y < 516; i += 4) { L(probes.slice(i, i + 4).join('   '), 40, y, 14, '#ffffff'); y += 17; }
 }
 
