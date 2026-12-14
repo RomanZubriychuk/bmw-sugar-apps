@@ -1,5 +1,10 @@
 # HUD Turn — changes
 
+## 0.9.0 (2026-12-14)
+
+- The search for Android Auto's turns inside the unit itself, without the phone. **hud-turn-d 0.4.0** only reads the unit's own logs (DLT on 127.0.0.1:3490 and the journal) and looks for lines that name a manoeuvre (maneuver, next turn, roundabout, distance to, ric_set…). It also lists the projection, navigation and cluster processes. It sends nothing and changes nothing.
+- The diagnostics page shows first: "ВСЕРЕДИНІ БЛОКУ: DLT … · journal … · знайдено N", the processes and up to four found lines "B source ×count: text". All found lines are saved to `tap_inside.json`. The next version will read the turns from whichever source shows up here.
+
 ## 0.8.1 (2026-12-14)
 
 - First Link test: the phone listened on 47123, but the car did not find it. hud-turn-d 0.3.1 now shows on the diagnostics page where it looked: the unit's Wi-Fi networks and each Wi-Fi neighbour with its answer on ports 47123 and 5555 (refused means the phone is there but the port is closed; timeout means the port is blocked or the phone is not there). HUD Turn Link 0.1.1 shows the phone's addresses and how many connections came from the car.
