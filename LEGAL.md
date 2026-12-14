@@ -50,7 +50,8 @@ responsibility.
   built from it (`apps/speedcam_ua/packs/*.json` except `ua.json`) are a derived database and are made available
   under the **Open Database Licence 1.0** (ODbL, <https://opendatacommons.org/licenses/odbl/1-0/>). If you use or
   share them, attribute OpenStreetMap and keep them under the ODbL. Missing or wrong cameras: fix them in
-  OpenStreetMap (`highway=speed_camera`), the next monthly build picks them up.
+  OpenStreetMap (`highway=speed_camera`), the next monthly build picks them up. HUD Turn's road tiles (assets of
+  the release `roads`, built by `tools/hud_turn/build_roads.py`) are a derived database under the ODbL 1.0 too.
 - **Code:** MIT ([LICENSE](LICENSE)). `kit/`: MGU App Kit, MIT (cauliflowermossgrape). `cluster_render_client.js`:
   MPL-2.0 (Robert Nisipeanu). Fonts: Ubuntu Font Licence 1.0, SIL OFL (files beside the fonts).
 
@@ -61,6 +62,9 @@ index (an asset of the latest `packs-…` release) and the packs that changed (G
 any download). GitHub counts the index's downloads, and that public count is all the authors see: roughly how many cars
 use the app per month ([docs/speedcam_ua/STATS.md](docs/speedcam_ua/STATS.md)). No position, VIN, id or other data is
 sent anywhere. Logs stay on the head unit. Switch the monthly update off in the settings and nothing is downloaded.
+HUD Turn downloads the road tiles of the 1 x 1 degree cells around the car from the release `roads` on GitHub, so
+GitHub sees which cells (an area of about 70 x 110 km) and the car's IP address; the setting "Download the road
+map" switches that off.
 
 ---
 
@@ -95,10 +99,13 @@ MIT). Автори й учасники **не відповідають** за б
 без місця камери.
 
 **Дані:** Україна — офіційний перелік Національної поліції (патрульна поліція), публічна інформація. Європа та США —
-© учасники OpenStreetMap, ODbL 1.0: пакети з цих даних поширюються за ODbL, з посиланням на OpenStreetMap.
+© учасники OpenStreetMap, ODbL 1.0: пакети з цих даних поширюються за ODbL, з посиланням на OpenStreetMap. Так само
+тайли доріг HUD Turn (реліз `roads`).
 
 **Приватність:** додатки працюють офлайн. Єдиний вихід у мережу — щомісячне оновлення баз SpeedCam з GitHub (індекс із
 останнього релізу `packs-…` і бази, що змінились). GitHub рахує завантаження індексу, і цей публічний лічильник — усе,
 що бачать автори: приблизно скільки машин користується додатком щомісяця ([STATS.md](docs/speedcam_ua/STATS.md)). Ні
 позиція, ні VIN, ні ідентифікатор, ні інші дані нікуди не надсилаються. Вимкни щомісячне оновлення — і нічого не
 завантажується.
+HUD Turn завантажує з релізу `roads` на GitHub тайли доріг клітинок 1×1° навколо машини, тож GitHub бачить, які
+клітинки (область близько 70×110 км) і IP машини; налаштування «Завантажувати мапу доріг» це вимикає.

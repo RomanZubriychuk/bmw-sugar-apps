@@ -41,6 +41,8 @@ function depth(dist) {
 /** The manoeuvre's own angle (right +) that the arrow ends at, at the junction. */
 function finalAngle(m) {
     if (!m) return 0;
+    // the exact angle of the street to take, from the road map (osm.js)
+    if (typeof m.precise === 'number' && (m.type === 'turn' || m.type === 'fork')) return m.precise;
     if (m.type === 'uturn') return -180;
     if (m.type === 'roundabout' || m.type === 'arrive' || m.type === 'straight' || m.type === 'other') return 0;
     return m.angle || 0;
@@ -89,6 +91,8 @@ const RING = { R: 2.8 };
 
 /** The roundabout's way round: how far anticlockwise (degrees) from the entry at the ring's bottom to the exit. */
 function ringTravel(m) {
+    const real = realExits(m);
+    if (real) { const tk = real.filter((e) => e.take)[0]; if (tk) return tk.travel; }
     let t = ((180 - ((m && m.exit) || 360)) % 360 + 360) % 360;
     return t === 0 ? 360 : t;
 }
@@ -99,10 +103,29 @@ function ringTravel(m) {
  * [{ travel, number, take }]
  */
 function ringExits(m) {
+    const real = realExits(m);
+    if (real) return real;
     const T = ringTravel(m), n = Math.max(1, Math.min(8, (m && m.exitNumber) || 1)), out = [];
     for (let k = 1; k <= n; k++) out.push({ travel: T * k / n, number: m && m.exitNumber ? k : 0, take: k === n });
     return out;
 }
+/**
+ * The roundabout's real exits from the road map (osm.js: m.ringExits, how far round each is from the entry): the
+ * one to take by its number, or else the one nearest the route box's angle. null: no map.
+ */
+function realExits(m) {
+    const ex = m && m.ringExits;
+    if (!ex || !ex.length) return null;
+    const out = ex.map((e, i) => ({ travel: Math.max(1, Math.min(359, e.travel)), number: i + 1, take: !!e.take }));
+    if (!out.some((e) => e.take)) {
+        let t = ((180 - ((m && m.exit) || 360)) % 360 + 360) % 360;
+        if (t === 0) t = 360;
+        out.reduce((b, e) => (Math.abs(e.travel - t) < Math.abs(b.travel - t) ? e : b), out[0]).take = true;
+    }
+    // only up to the one to take
+    return out.slice(0, out.findIndex((e) => e.take) + 1);
+}
+
 function ringPoint(zj, travel, r) {
     const phi = (-90 + travel) * RAD, R = r === undefined ? RING.R : r;
     return [R * Math.cos(phi), zj + RING.R + R * Math.sin(phi), Math.cos(phi), Math.sin(phi)];
@@ -233,7 +256,29 @@ function strip(x, z, th, len, w) {
 
 const RW = 4.6;     // a street's width
 
+const U = 2.5;      // metres of the real map to a unit of the scene
+const WIDTH = { 1: 5, 2: 4.6, 3: 4.4, 4: 4, 5: 3.6, 6: 3.2, 7: 3, 8: 2.6, 9: 2.2 };
+
+/** The real streets around the junction (m.geo from osm.js) on the road, in grey, the ring as a ring. */
+function drawRealStreets(cv, m, zj) {
+    const surface = [34, 40, 50, 255], edge = [120, 130, 142, 255], P = (q) => proj(q).map((p) => [p[0], p[1]]);
+    const toScene = (p) => [p[0] / U, zj + p[1] / U];
+    const keep = (p) => p[1] > ARROW.z0 - 2 && p[1] < zj + 40 && Math.abs(p[0]) < 30;
+    m.geo.streets.forEach((st) => {
+        const pts = st.pts.map(toScene).filter(keep);
+        if (pts.length < 2) return;
+        const w = WIDTH[st.cls] || 3;
+        const band = outline(pts, w, w, 0.01);
+        cv.fill(P(band.slice(0, (band.length - 3) / 2 + 1).concat(band.slice((band.length - 3) / 2 + 2))), surface);
+    });
+    m.geo.streets.forEach((st) => {
+        const pts = st.pts.map(toScene).filter(keep);
+        if (pts.length >= 2) cv.stroke(P(pts), 1, edge);
+    });
+}
+
 function drawStreet(cv, m, zj, col) {
+    if (m && m.geo && m.geo.streets && m.geo.streets.length) return drawRealStreets(cv, m, zj);
     const surface = [34, 40, 50, 255], edge = rgba([150, 160, 172], 1), lane = rgba([110, 118, 130], 1);
     const full = finalAngle(m);
     const polys = [];
@@ -349,8 +394,16 @@ function ringBadge(cv, m, zj, col) {
     cv.text(String(m.exitNumber), x, y + 12, 34, [0, 0, 0, 255], { font: 'bold', align: 'center', literal: true });
 }
 
+/** The way the arrow goes for this view, as draw() draws it: [[x, z], ...] on the road. */
+function wayOf(view, opts) {
+    opts = opts || {};
+    const m = view.m, bend = view.bend || 0, auto = opts.complex !== 'off';
+    const chain = auto ? (view.chain === undefined ? chainOf(m, opts.maxGap, bend) : view.chain) : null;
+    return centerline(m, bend, depth(view.dist), chain);
+}
+
 /**
- * The picture. view = { m, dist, bend, phase }; opts = { style, color, bright (0..1) }.
+ * The picture. view = { m, dist, bend, phase }; opts = { style, color, bright (0..1), arrow (false: all but the arrow) }.
  * Returns cv. The distance and road are drawn by the caller (text, the kit's fonts).
  */
 function draw(cv, view, opts) {
@@ -358,8 +411,7 @@ function draw(cv, view, opts) {
     const style = opts.style || 'ribbon', col = COLORS[opts.color] || COLORS.cyan;
     const m = view.m, zj = depth(view.dist), bend = view.bend || 0;
     const auto = opts.complex !== 'off';
-    const chain = auto ? (view.chain === undefined ? chainOf(m, opts.maxGap, bend) : view.chain) : null;
-    const pts = centerline(m, bend, zj, chain);
+    const pts = wayOf(view, opts);
     const ring = outline(pts, ARROW.w, ARROW.headW, ARROW.headL);
     const P = (q) => proj(q).map((p) => [p[0], p[1]]);
     if (style === 'street') drawStreet(cv, m, zj, rgba(col, 1));
@@ -370,7 +422,7 @@ function draw(cv, view, opts) {
         const other = outline(centerline({ type: 'turn' }, -bend, zj), ARROW.w * 0.8, ARROW.headW * 0.7, ARROW.headL * 0.8);
         cv.fill(P(other), rgba([120, 128, 140], 1, 0.75));
     }
-    if (style === 'ribbon' || style === 'street') {
+    if (opts.arrow === false) { /* the arrow itself drawn by the GPU (gpu.js) */ } else if (style === 'ribbon' || style === 'street') {
         const glow = outline(pts, ARROW.w * 1.55, ARROW.headW * 1.25, ARROW.headL * 1.15);
         cv.fill(P(glow), rgba(col, 1, 0.33));
         cv.fill(P(ring), rgba(col, 1));
@@ -396,4 +448,4 @@ function dim(cv, k) {
     return cv;
 }
 
-module.exports = { SIZE, STEPS, COLORS, STYLES: ['ribbon', 'chevrons', 'solid', 'street', 'minimal'], depth, finalAngle, targetBend, Bender, centerline, chainOf, ringExits, ringTravel, outline, project, draw, dim };
+module.exports = { SIZE, CAM, ARROW, wayOf, STEPS, COLORS, STYLES: ['ribbon', 'chevrons', 'solid', 'street', 'minimal'], depth, finalAngle, targetBend, Bender, centerline, chainOf, ringExits, ringTravel, outline, project, draw, dim };

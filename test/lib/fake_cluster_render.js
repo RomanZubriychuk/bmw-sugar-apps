@@ -3,11 +3,14 @@
  * A stand-in for the car's cluster-render service (PROTOCOL.md of robertnisipeanu/idrive-apps), enough for the tests:
  * answers hello, keeps every layer's options, visibility and pixels, and reports "shown" for a visible layer.
  *   const srv = await start(socketPath);  srv.layers: Map ref -> { target, x, y, w, h, iw, ih, visible, klass, px, frames }
+ * A mesh layer keeps its parts: l.parts[part] = { vs, fs, uniforms: { name: v }, vertices, indices }, l.anims.
+ * start(socketPath, { targets }) answers hello with those targets.
  */
 const net = require('net');
 const fs = require('fs');
 
-function start(socketPath) {
+function start(socketPath, opts) {
+    opts = opts || {};
     try { fs.unlinkSync(socketPath); } catch (e) { /* none */ }
     const layers = new Map();
     const log = [];
@@ -32,15 +35,28 @@ function start(socketPath) {
                 if (type === 0x4a) {
                     const m = JSON.parse(body.toString('utf8'));
                     log.push(m);
-                    if (m.op === 'hello') send(sock, { ev: 'hello', proto: 1, backend: 'id7', targets: 'map:1088x480,panel:1920x720,hud:800x480' });
+                    if (m.op === 'hello') send(sock, { ev: 'hello', proto: 1, backend: 'id7', targets: opts.targets || 'map:1088x480,panel:1920x720,hud:800x480' });
                     else if (m.op === 'layer') {
-                        layers.set(m.ref, Object.assign({ frames: 0, px: Buffer.alloc(m.iw * m.ih * 4) }, m, { visible: m.visible === undefined ? 1 : m.visible }));
+                        const px = m.kind === 'mesh' ? null : Buffer.alloc((m.iw || m.w) * (m.ih || m.h) * 4);
+                        layers.set(m.ref, Object.assign({ frames: 0, px, parts: {}, anims: {} }, m, { visible: m.visible === undefined ? 1 : m.visible }));
+                    } else if (m.op === 'part') {
+                        const l = layers.get(m.ref);
+                        if (l) l.parts[m.part] = { vs: m.vs, fs: m.fs, uniforms: {}, vertices: 0, indices: 0 };
+                    } else if (m.op === 'uniform') {
+                        const l = layers.get(m.ref), pt = l && l.parts[m.part || 0];
+                        if (pt) pt.uniforms[m.name] = m.v.split(' ').map(Number);
+                    } else if (m.op === 'animate') {
+                        const l = layers.get(m.ref);
+                        if (l) l.anims[m.anim] = m;
                     } else if (m.op === 'set') {
                         const l = layers.get(m.ref);
                         if (!l) continue;
                         Object.keys(m).forEach((k) => { if (k !== 'op' && k !== 'ref') l[k] = m[k]; });
                         if (m.visible !== undefined) send(sock, { ev: 'layer', ref: m.ref, state: m.visible ? 'shown' : 'hidden' });
                     }
+                } else if (type === 0x4d) {
+                    const ref = body.readUInt32LE(0), part = body.readUInt32LE(4), l = layers.get(ref);
+                    if (l && l.parts[part]) { l.parts[part].vertices = body.readUInt32LE(8); l.parts[part].indices = body.readUInt32LE(12); }
                 } else if (type === 0x46) {
                     const ref = body.readUInt32LE(0), n = body.readUInt16LE(12);
                     const l = layers.get(ref);

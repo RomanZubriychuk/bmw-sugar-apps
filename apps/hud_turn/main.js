@@ -17,9 +17,15 @@ const { picture, drawPicture, placed, fmtDist } = require('./picture');
 const { Guidance, mono } = require('./guidance');
 const { Demo, CASES } = require('./demo');
 const { Hud } = require('./hud');
+const { PositionSource } = require('./position');
+const { RoadMap } = require('./roads');
+const { RoadsUpdater } = require('./roads_update');
+const { Precise } = require('./osm');
+const path = require('path');
 
-let CANDS;
+let CANDS, POS;
 try { CANDS = require('./guidance_candidates'); } catch (e) { CANDS = { list: [], note: 'guidance_candidates.js missing' }; }
+try { POS = require('./position_candidates'); } catch (e) { POS = { list: [], note: 'position_candidates.js missing' }; }
 
 const W = 1600, H = 520;
 const SPEED = { iface: 'de.bmw.infotainment.vehicle.Vehicle2', field: 'statusCarSpeed2', factor: 0.015625, invalid: 65535 };
@@ -35,7 +41,7 @@ function look(settings) {
 
 function background(bg) {
     const { settings, signals, log } = bg;
-    const st = { speed: null, speedT: 0, view: null, test: new Demo(), testIndex: -1, frames: 0, drawMs: 0, saved: null };
+    const st = { speed: null, speedT: 0, view: null, test: new Demo(), testIndex: -1, frames: 0, drawMs: 0, saved: null, fix: null, fixT: 0, gpu: false };
     const handlers = {};
     handlers[SPEED.field] = (v) => {
         const raw = v && v.speedVehicleCentreOfGravity;
@@ -49,7 +55,17 @@ function background(bg) {
         socketPath: bg.spec.config && bg.spec.config.socketPath,
     })).start();
     const bender = new scene.Bender(settings.get('bendRate') || 90);
-    log.info('guidance candidates: ' + CANDS.list.length + (CANDS.note ? ' (' + CANDS.note + ')' : ''));
+    log.info('guidance candidates: ' + CANDS.list.length + (CANDS.note ? ' (' + CANDS.note + ')' : '') + '; position candidates: ' + POS.list.length);
+
+    // the exact junction from the map: GPS fixes -> heading, the road tiles around the car
+    const roadsDir = path.join(bg.dataDir || '.', 'roads');
+    const map = new RoadMap(roadsDir, log);
+    const precise = new Precise(map, log);
+    const pos = new PositionSource(signals, log, POS.list).start();
+    pos.on('fix', (fix) => { st.fix = fix; st.fixT = mono(); precise.update(fix); });
+    const roadsUrl = bg.spec.config && bg.spec.config.roadsUrl;
+    const updater = new RoadsUpdater({ dir: roadsDir, url: roadsUrl, log, fix: () => (settings.get('osm') !== false && settings.get('osmDownload') !== false ? st.fix : null),
+        onCell: (key) => map.reload(key) }).start();
 
     let lastKey = '', lastPaint = 0, lastM = null;
     const tick = () => {
@@ -62,6 +78,7 @@ function background(bg) {
             // only near the junction: far away the arrow would only say "straight on"
             if (m && !t && m.dist !== null && m.dist !== undefined && m.dist > (settings.get('showFrom') || 800)) m = null;
             if (m && m.type === 'other' && !t) m = null;
+            if (m && !t && settings.get('osm') !== false && st.fix && mono() - st.fixT < 5000) m = precise.resolve(m);
             const sameTurn = m && lastM && m.type === lastM.type && m.angle === lastM.angle && m.exit === lastM.exit;
             if (!sameTurn) bender.reset(m ? scene.targetBend(m.dist, m, settings.get('bendMode') || 'steps') : 0);
             lastM = m;
@@ -71,22 +88,28 @@ function background(bg) {
             const flow = style === 'chevrons' && settings.get('flow') !== false;
             const phase = flow ? (now % 1000) / 1000 : 0;
             st.view = m ? { m, dist: m.dist, bend, phase, test: testName, target } : null;
-            const key = m ? [m.type, m.angle, m.exit, m.exitNumber, m.road, m.next ? [m.next.type, m.next.angle, m.next.gap].join(',') : '', settings.get('complex'), settings.get('maxGap'), fmtDist(m.dist), Math.round(bend * 2), flow ? Math.round(phase * 8) : 0, style,
-                settings.get('color'), settings.get('text'), settings.get('hudBright')].join('|') : 'off';
-            if (key === lastKey || now - lastPaint < FRAME_MS) return;
+            const lk = Object.assign(look(settings), { bright: (settings.get('hudBright') || 100) / 100 });
+            const gpu = hud.useGpu(settings.get('render') !== 'cpu');
+            st.gpu = gpu;
+            // on the GPU the arrow follows every tick (only changed uniforms go); the image under it far less often
+            if (gpu && m && settings.get('showHud') !== false) hud.arrow(st.view, lk);
+            const key = m ? [m.type, m.angle, m.precise, m.exit, m.exitNumber, m.road, m.next ? [m.next.type, m.next.angle, m.next.gap].join(',') : '', settings.get('complex'), settings.get('maxGap'), fmtDist(m.dist),
+                gpu ? 'g' + Math.round(bend / 5) : Math.round(bend * 2), flow && !gpu ? Math.round(phase * 8) : 0, style,
+                settings.get('color'), settings.get('text'), settings.get('hudBright'), m.geo ? 'geo' : ''].join('|') : 'off';
+            if (key === lastKey || now - lastPaint < (gpu ? FRAME_MS * 3 : FRAME_MS)) return;
             lastKey = key;
             lastPaint = now;
             if (!m || settings.get('showHud') === false) { hud.show(null); return; }
             const t0 = Date.now();
-            const cv = picture(st.view, Object.assign(look(settings), { bright: (settings.get('hudBright') || 100) / 100 }));
+            const cv = picture(st.view, gpu ? Object.assign({ arrow: false }, lk) : lk);
             st.drawMs = Date.now() - t0;
             st.frames++;
-            hud.show(cv);
+            hud.show(cv, gpu ? { view: st.view, look: lk } : null);
         } catch (e) { log.warn('tick: ' + (e && e.stack || e)); }
     };
     setInterval(tick, 50);
     process.on('exit', () => hud.stop());
-    return { st, guide, hud };
+    return { st, guide, hud, precise, updater, map };
 }
 
 /** The chart: the bend in degrees over the distance to the junction, this manoeuvre's curve and where the car is. */
@@ -149,7 +172,7 @@ mgu.run({
             y += 36;
             const hs = core.hud.status();
             L('HUD', 40, y, 20, dim);
-            L((hs.connected ? 'cluster-render є · ' + hs.layer : 'немає cluster-render') + ' · кадрів ' + st.frames + ' · ' + st.drawMs + ' мс/кадр', 180, y, 22, hs.connected ? ok : bad);
+            L((hs.connected ? 'cluster-render є · ' + hs.size + ' · ' + hs.layer : 'немає cluster-render') + ' · ' + (st.gpu ? 'GPU ' + hs.gpu : 'CPU') + ' · кадрів ' + st.frames + ' · ' + st.drawMs + ' мс/кадр', 180, y, 22, hs.connected ? ok : bad);
             y += 32;
             L('ДЖЕРЕЛА', 40, y, 20, dim);
             const gs = core.guide.status();
@@ -158,6 +181,12 @@ mgu.run({
                 L((c.name + ' · ' + c.role + ' · ' + (c.error ? 'помилка: ' + c.error.slice(0, 40) : c.count ? c.hits + '/' + c.count + ' розібрано' : 'ще нічого')).slice(0, 80),
                     180 + (i % 2) * 700, y + Math.floor(i / 2) * 28, 20, c.error ? bad : c.hits ? ok : c.count ? warn : '#ffffff');
             });
+            y += 28 + Math.ceil(Math.min(3, gs.length) / 2) * 28;
+            const ps = core.precise.stat, us = core.updater.state, fixOk = st.fix && mono() - st.fixT < 5000;
+            L('МАПА OSM', 40, y, 20, dim);
+            L((fixOk ? 'GPS є' : 'немає GPS') + ' · тайлів ' + us.have.length + (us.getting ? ' · завантажую ' + us.getting : '') + (us.error ? ' · ' + us.error.slice(0, 30) : '')
+                + (ps.matched ? ' · дорога: ' + ps.matched : '') + (ps.angle !== null ? ' · точний кут ' + ps.angle + '°' : '') + (ps.ms ? ' · ' + ps.ms + ' мс' : ''),
+                180, y, 22, settings.get('osm') === false ? dim : ps.angle !== null ? ok : fixOk && us.have.length ? warn : '#ffffff');
             if (st.saved) L('Збережено: ' + st.saved, 790, 446, 20, warn);
             await ui.image('MAIN_GFX', cv);
         };

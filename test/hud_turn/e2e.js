@@ -85,7 +85,8 @@ async function main() {
     const feed = (iface, field, v) => (subs[iface] || []).forEach((h) => { if (h[field]) h[field](v); });
     hu.start();
     await sleep(600);
-    const hudLayer = () => Array.from(srv.layers.values()).find((l) => l.target === 'hud');
+    const hudLayer = () => Array.from(srv.layers.values()).find((l) => l.target === 'hud' && l.kind === 'image');
+    const meshLayer = () => Array.from(srv.layers.values()).find((l) => l.target === 'hud' && l.kind === 'mesh');
     const snap = (name) => {
         const l = hudLayer();
         if (!l || !l.px) return;
@@ -105,6 +106,15 @@ async function main() {
         const l = hudLayer();
         bends.push([d, !!(l && l.visible)]);
         if ([400, 250, 150, 100, 50, 0].indexOf(d) >= 0) snap('drive_' + d + 'm');
+        if (d === 50) {
+            const g = meshLayer(), p = g && g.parts;
+            check(g && g.visible && p[1] && p[2] && p[3], 'the GPU arrow: a mesh layer of three parts, shown');
+            check(p && p[2].vertices === 576 && p[3].vertices === 9 && p[2].indices > 0, 'its geometry went');
+            check(p && p[2].uniforms.u_path && p[2].uniforms.u_path.length === 384 && p[3].uniforms.u_head, 'the way and the head as uniforms');
+            check(p && p[3].uniforms.u_head[2] > 0.3, 'the head points right at 50 m (' + (p && p[3].uniforms.u_head) + ')');
+            check(g && Object.keys(g.anims).length === 1, 'the chevrons run by an animation of the renderer');
+            check(g && hudLayer() && g.x === hudLayer().x && g.w === hudLayer().w, 'the mesh lies over the picture');
+        }
         if (d === 150) { page = null; await hu.loopFn(); if (page) fs.writeFileSync(path.join(OUT, 'page_driving.png'), page.png()); }
     }
     check(bends.find((b) => b[0] === 600)[1], 'shown from 600 m (the default shows from 800 m)');
@@ -116,7 +126,7 @@ async function main() {
     await sleep(3600);
     feed(LIST_IFACE, 'guidanceEventList', Buffer.concat([u32(0), str('IC.RB.Main'), u32(1), u32(0), u32(0), Buffer.from([0]), u32(0)]));
     await sleep(400);
-    check(!hudLayer().visible, 'gone when the box empties');
+    check(!hudLayer().visible && !meshLayer().visible, 'gone when the box empties (picture and GPU arrow)');
 
     // the test button and every style
     hu.handlers.BTN_TEST();

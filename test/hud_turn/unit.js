@@ -123,4 +123,59 @@ ok(d0 === 300 && Math.round(g.now(36).dist) === 280, 'dead reckoning between val
 g.set(null, 'test');
 ok(g.now(0) !== null, 'an empty box for a moment keeps the turn');
 
-console.log('hud_turn unit: ' + n + ' checks passed');
+/* ---- 0.3.0: the GPU arrow, the HUD's size, exact angles, the road tiles' updater ---- */
+const gpu = require('../../apps/hud_turn/gpu');
+const { hudSize } = require('../../apps/hud_turn/hud');
+const { cellsAround, RoadsUpdater } = require('../../apps/hud_turn/roads_update');
+const EventEmitter = require('events');
+{
+    const way = (m, d, b) => scene.wayOf({ m, dist: d, bend: b }, {});
+    const r = gpu.shape(way({ type: 'turn', angle: 90 }, 40, 90), 'ribbon'), l = gpu.shape(way({ type: 'turn', angle: -90 }, 40, -90), 'solid');
+    ok(r.path.length === gpu.N * 4 && r.head[2] > 0.9 && l.head[2] < -0.9, 'GPU way: N points, the head right / left');
+    ok(r.path[0] === 0 && r.path[2] === 0 && r.band[1] === 0 && l.band[1] > 0.4, 'the band starts ahead of the car; only the raised arrow has height');
+    ok(r.glow[0] > r.hsize[0] && l.glow[0] === 0, 'a glow only for the band');
+    const sp = r.path.filter((x, i) => i % 4 === 3);
+    ok(sp.every((x, i) => !i || x >= sp[i - 1]) && Math.abs(sp[sp.length - 1] - r.band[3]) < 0.02, 'metres along, rising to the length');
+    const b = gpu.bandGeometry(), h = gpu.headGeometry();
+    ok(b.positions.length === gpu.N * 18 && b.indices.every((i) => i < gpu.N * 6) && h.indices.length === 21, 'static geometry');
+    ok(/u_path\[96\]/.test(gpu.BAND_VS) && !/u_band/.test(gpu.FS), 'shaders: the way as an array; no uniform shared by both stages');
+    ok(gpu.shape(way({ type: 'turn', angle: 70, precise: 70 }, 0, 70), 'ribbon').head[2] < r.head[2] + 0.01, 'an exact 70° turn');
+    // a service that refuses the mesh: the arrow goes back to the CPU
+    const cr = new EventEmitter(), sent = [];
+    Object.assign(cr, { mesh: () => 7, part: (...a) => sent.push(['part'].concat(a)), geometry: () => true, uniform: (...a) => sent.push(['uniform'].concat(a)), animate: () => 1, set: (...a) => sent.push(['set'].concat(a)) });
+    const ga = new gpu.GpuArrow(cr);
+    ga.place({ x: 80, y: 40, w: 640, h: 280 });
+    ga.show({ m: { type: 'turn', angle: 90 }, dist: 100, bend: 35 }, { style: 'ribbon' });
+    const n1 = sent.length;
+    ga.show({ m: { type: 'turn', angle: 90 }, dist: 100, bend: 35 }, { style: 'ribbon' });
+    ok(sent.filter((x) => x[0] === 'part').length === 3 && sent.length === n1, 'three parts; nothing sent again when nothing changed');
+    cr.emit('refused', 'part', 7, 'no shaders');
+    ok(ga.failed && /part/.test(ga.failed), 'refused: failed, so hud.js draws on the CPU');
+}
+ok(hudSize('map:1088x480,panel:1920x720,hud:480x240').w === 480 && hudSize('map:1x1') === null, 'the HUD size from the hello');
+{
+    const { Hud } = require('../../apps/hud_turn/hud');
+    const hh = Object.create(Hud.prototype);
+    hh.opts = () => ({ size: 100 });
+    hh.size = { w: 480, h: 240 };
+    const rr = hh._rect();
+    hh.size = { w: 800, h: 480 };
+    const big = hh._rect();
+    ok(rr.w <= 480 && rr.h <= 240 && Math.abs(rr.w / rr.h - 640 / 280) < 0.02 && big.w === 640, 'F series HUD 480x240: fits, not squeezed ' + JSON.stringify(rr));
+}
+ok(cellsAround(49.98, 24.5, 25)[0] === '49_24' && cellsAround(49.98, 24.5, 25).indexOf('50_24') > 0, 'cells within 25 km');
+(async () => {
+    const dir = require('fs').mkdtempSync(path.join(os.tmpdir(), 'hud-roads-u-')), crypto = require('crypto');
+    const data = Buffer.from('cell'), sha = crypto.createHash('sha256').update(data).digest('hex');
+    const got = [], cells = [];
+    const idx = { cells: { '49_24': { file: 'r49_24.bin', sha256: sha }, '10_10': { file: 'r10_10.bin', sha256: sha } } };
+    const u = new RoadsUpdater({ dir, url: 'https://x/roads', fix: () => ({ lat: 49.5, lon: 24.5 }), onCell: (k) => cells.push(k),
+        get: async (url) => { got.push(url); return /index/.test(url) ? Buffer.from(JSON.stringify(idx)) : data; } });
+    await u.tick();
+    await u.tick();
+    ok(got.join() === 'https://x/roads/index.json,https://x/roads/r49_24.bin' && cells.join() === '49_24' && u.state.have.join() === '49_24', 'updater: the index, then only the cell here, once ' + got);
+    const bad = new RoadsUpdater({ dir: dir + '2', url: 'https://x/roads', fix: () => ({ lat: 49.5, lon: 24.5 }), get: async (url) => (/index/.test(url) ? Buffer.from(JSON.stringify(idx)) : Buffer.from('evil')) });
+    await bad.tick();
+    ok(/checksum/.test(bad.state.error) && !bad.state.have.length, 'a wrong checksum is not kept');
+    console.log('hud_turn unit: ' + n + ' checks passed');
+})().catch((e) => { console.error(e); process.exit(1); });
