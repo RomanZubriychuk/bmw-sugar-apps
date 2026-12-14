@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "note": "What HUD Turn reads inside the head unit (see native/hud_turn/turnd/rules.go and apps/hud_turn/aa.js). The app fetches this file from main every 30 minutes; raise version with every change.",
+ "dlt": {
+  "levels": {"AAPD": 6},
+  "forward": ["AAPD/*", "HMI/NAVI"],
+  "match": "(?i)navig|maneuver|manoeuvre|turn|step|distance|cue|road|lane|roundabout|destination|guid"
+ },
+ "uprobes": [],
+ "parseFrom": ["AAPD/*", "uprobe/*"],
+ "parse": []
+}

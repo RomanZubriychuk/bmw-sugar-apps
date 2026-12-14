@@ -67,6 +67,8 @@ Live preview, a chart of the bend over the distance (with the car's point), sour
 
 ## If no arrow shows on a drive
 
+The simplest: press **Source diagnostics** twice. A QR report with everything the app and the service know comes up; photograph the codes (two a photo, more presses show the next) and send the photos. `python3 tools/hud_turn/qr_decode.py photo1.jpg …` reads them (`pip install zxing-cpp pillow`).
+
 First press **Source diagnostics** and take a photo: it shows the route box members on the unit, what comes from them and in what shape. "Sources: none" — send `python3 tools/store_build.py --scan-guidance` over SSH. "0/N decoded" — press **Save navigation data** during a route and send `guidance_sample.json`. An access error — the unit's SOME/IP policy keeps the app away from 0xFB1B. Rows starting with **M** are calls (getViewContent, queryContent): where the route box is not sent (as on the X3 seen), the app reads it with them every second; their error or answer shape shows which view and arguments the unit wants. Rows starting with **P** are other turn-like members on the unit (projection, HUD, cluster), shown once they send something; the list at the bottom names all of them.
 
 ## Next
@@ -79,6 +81,10 @@ Tested on a PC: `node test/hud_turn/unit.js`, `node test/hud_turn/e2e.js` (incl.
 ## The hud-turn-d service
 
 An optional root service (`native/hud_turn`, installed by the Store with the app) only reads the unit's network traffic and sends nothing. It looks for the cluster's guidance SOME/IP messages (RICServiceGuidance). Since 0.2.0 it also reads the phone's Google Maps / Waze navigation notification over ADB: that is where Android Auto's turns come from. The phone needs USB debugging (and, for Wi-Fi, `adb tcpip 5555` after each phone restart); tap "Always allow" on the first connection. What it sees is the first block of the diagnostics page. Build: `sh tools/hud_turn/build_native.sh`.
+
+## Android Auto's turns from the unit, and the rules (0.10.0)
+
+The unit's Android Auto receiver (the process aapd, Cinemo's library) logs its navigation to the unit's DLT log. hud-turn-d passes those lines to the app as they come and `aa.js` reads the manoeuvre, side, distance and road from them. What to read is set by `data/hud_turn/rules.json`: whose verbose log to ask for, which lines to pass on, the app's own parse patterns and, if needed, uprobes on aapd's functions. The app fetches the file from GitHub every 30 minutes, so a change to the rules reaches the car without a release; raise `version` with each change.
 
 ## HUD Turn Link (the phone, Android Auto)
 
