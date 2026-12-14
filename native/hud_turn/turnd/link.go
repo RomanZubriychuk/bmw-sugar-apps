@@ -37,7 +37,7 @@ func (d *daemon) linkLoop(state string) {
 			c, addr = dialAny(scanTargets(addrs, names, linkPort), 400*time.Millisecond)
 		}
 		if c == nil {
-			d.link("searching", "HUD Turn Link not found on the car's Wi-Fi", "")
+			d.link("searching", "not found · "+linkWhy(), "")
 			time.Sleep(3 * time.Second)
 			continue
 		}
@@ -84,4 +84,49 @@ func (d *daemon) link(state, msg, via string) {
 	if !same {
 		d.broadcast(ev)
 	}
+}
+
+// wifiNeighbours: the unit's neighbours on its Wi-Fi (not the car's own networks), from /proc/net/arp.
+func wifiNeighbours(path string) []string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for i, l := range strings.Split(string(b), "\n") {
+		f := strings.Fields(l)
+		if i == 0 || len(f) < 6 || f[2] == "0x0" {
+			continue
+		}
+		ip := net.ParseIP(f[0])
+		if ip == nil || carNet(ip.To4(), f[5]) {
+			continue
+		}
+		out = append(out, f[0]+"@"+f[5])
+	}
+	return out
+}
+
+// linkWhy: where it looked, for the page: the unit's Wi-Fi networks and how each Wi-Fi neighbour answers on 47123 and 5555
+// (refused = the phone is there but nothing listens; timeout = blocked or not there).
+func linkWhy() string {
+	addrs, names := ownNets()
+	var nets []string
+	for i, a := range addrs {
+		if ip := a.IP.To4(); ip != nil && !carNet(ip, names[i]) {
+			nets = append(nets, names[i]+" "+a.String())
+		}
+	}
+	var nb []string
+	for _, n := range wifiNeighbours("/proc/net/arp") {
+		ip := n[:strings.Index(n, "@")]
+		nb = append(nb, n+" 47123:"+probe(net.JoinHostPort(ip, linkPort), 500*time.Millisecond)+" 5555:"+probe(net.JoinHostPort(ip, "5555"), 500*time.Millisecond))
+	}
+	if len(nets) == 0 {
+		nets = []string{"no Wi-Fi network"}
+	}
+	if len(nb) == 0 {
+		nb = []string{"no Wi-Fi neighbours"}
+	}
+	return "nets: " + strings.Join(nets, ", ") + " · neighbours: " + strings.Join(nb, ", ")
 }

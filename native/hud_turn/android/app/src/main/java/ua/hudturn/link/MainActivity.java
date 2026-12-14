@@ -39,6 +39,20 @@ public class MainActivity extends Activity {
         setContentView(l);
     }
 
+    /** The phone's IPv4 addresses with their interfaces: on which network the car can reach it. */
+    static String addrs() {
+        StringBuilder b = new StringBuilder();
+        try {
+            for (java.net.NetworkInterface n : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                if (!n.isUp() || n.isLoopback()) continue;
+                for (java.net.InetAddress a : java.util.Collections.list(n.getInetAddresses())) {
+                    if (a instanceof java.net.Inet4Address) b.append("\n  ").append(n.getName()).append(" ").append(a.getHostAddress());
+                }
+            }
+        } catch (Exception e) { b.append(" ").append(e); }
+        return b.length() == 0 ? "немає" : b.toString();
+    }
+
     private boolean granted() {
         String s = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
         return s != null && s.contains(new ComponentName(this, LinkService.class).flattenToString());
@@ -48,7 +62,10 @@ public class MainActivity extends Activity {
         @Override public void run() {
             status.setText((granted() ? "Доступ є ✓" : "Доступу немає: натисни кнопку вище й увімкни HUD Turn Link")
                     + "\nСлужба: " + LinkService.state + "\nМашина підключена: " + (LinkService.clients > 0 ? "так" : "ні")
-                    + "\nЗараз: " + LinkService.lastLine);
+                    + "\nЗараз: " + LinkService.lastLine
+                    + "\nЗ'єднань від машини: " + LinkService.accepted + (LinkService.refused > 0 ? " (відхилено " + LinkService.refused + ")" : "")
+                    + (LinkService.lastPeer.isEmpty() ? "" : ", остання з " + LinkService.lastPeer)
+                    + "\nАдреси телефона: " + addrs());
             h.postDelayed(this, 1000);
         }
     };

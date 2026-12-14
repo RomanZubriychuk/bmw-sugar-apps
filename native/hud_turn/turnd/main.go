@@ -40,7 +40,7 @@ import (
 )
 
 // Version is the tool's version (component.json).
-const Version = "0.3.0"
+const Version = "0.3.1"
 
 const maxHex = 8192
 

@@ -104,7 +104,8 @@ class Tap extends EventEmitter {
         const out = [];
         const p = this.phoneSt || {}, lk = this.linkSt || {};
         out.push('HUD TURN LINK: ' + (lk.state === 'connected' ? 'підключено ' + (lk.msg || '') + ' (' + (lk.via || '') + ')'
-            : 'не знайдено: постав HUD Turn Link на телефон і дай доступ до сповіщень'));
+            : 'не знайдено (постав HUD Turn Link і дай доступ до сповіщень)'));
+        if (lk.state !== 'connected' && lk.msg) out.push('   ' + lk.msg.slice(0, 300));
         out.push('ТЕЛЕФОН (ADB): ' + (p.state === 'connected' ? 'підключено ' + (p.msg || '') + ' (' + (p.via || '') + ')'
             : p.state === 'auth' ? 'дозволь налагодження на телефоні («Завжди дозволяти»)'
                 : p.state === 'searching' ? 'шукаю: увімкни налагодження USB або ADB по Wi‑Fi (порт 5555)' : (p.state || '…') + ' ' + (p.msg || ''))
