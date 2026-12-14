@@ -22,15 +22,17 @@ const scene = require('./scene');
 
 const N = 96;
 const MODES = { ribbon: 0, street: 0, chevrons: 1, solid: 2, minimal: 3 };
-const PART = { glow: 1, band: 2, head: 3 };
+const PART = { glow: 1, band: 2, head: 3, chev: 4 };
+const MAXC = 40;     // chevrons on the way at most
 
 const CAMERA = `
 uniform vec4 u_cam;     // f, cx, cy, camera height
 uniform vec4 u_cam2;    // cos pitch, sin pitch, picture w, h
+uniform vec4 u_cam3;    // the camera's z (behind the car's place), -, -, -
 vec4 place(vec3 p) {    // p: x right, y up, z ahead on the road; as scene.project, then the picture's pixels to clip
-    float ry = p.y - u_cam.w;
-    float zc = max(0.3, -ry * u_cam2.y + p.z * u_cam2.x);
-    float yc = ry * u_cam2.x + p.z * u_cam2.y;
+    float ry = p.y - u_cam.w, rz = p.z - u_cam3.x;
+    float zc = max(0.3, -ry * u_cam2.y + rz * u_cam2.x);
+    float yc = ry * u_cam2.x + rz * u_cam2.y;
     float sx = u_cam.y + u_cam.x * p.x / zc, sy = u_cam.z - u_cam.x * yc / zc;
     vec2 ndc = vec2(sx / u_cam2.z * 2.0 - 1.0, 1.0 - sy / u_cam2.w * 2.0);
     return vec4(ndc * zc, ((zc - 0.3) / 80.0 * 2.0 - 1.0) * zc, zc);
@@ -79,7 +81,7 @@ void main() {
 const FS = `
 precision mediump float;
 uniform vec4 u_color;
-uniform vec4 u_look;        // mode (0 band, 1 chevrons, 2 solid, 3 thin, 5 glow), -, brightness, the core's share
+uniform vec4 u_look;        // mode (0 band, 1 chevrons, 2 solid, 3 thin, 5 glow), chevron size, brightness, the core's share
 uniform float u_phase;      // 0..1, the chevrons' run (an animation)
 varying float v_side;
 varying float v_s;
@@ -99,8 +101,9 @@ void main() {
         al = max(max(core, glow), spine);
         col = mix(c, vec3(1.0), spine / max(al, 0.001));
     } else if (mode < 1.5) {                            // chevrons every 2 m, moving forward, the far ones dimmer
-        float u = v_s - 0.9 * (1.0 - a);
-        float t = fract(u / 2.0 - u_phase);
+        float k = max(u_look.y, 0.5);
+        float u = v_s - 0.9 * k * (1.0 - a);
+        float t = fract(u / (2.0 * k) - u_phase);
         al = step(1.0 - 0.25, t) * (1.0 - smoothstep(0.92, 1.0, a));
         col = c * (1.0 - 0.45 * clamp(v_s / max(v_len, 0.1), 0.0, 1.0));
     } else if (mode < 2.5) {                            // the top of the raised arrow, a white rim
@@ -125,6 +128,57 @@ void main() {
     gl_FragColor = vec4(c * u_look.z, u_look.x > 4.5 ? 0.33 : 1.0);
 }
 `;
+
+/*
+ * The chevrons: each a flat V lying on the way, placed by the vertex shader at its distance along the way (the way's
+ * points are equally spaced, so the shader finds a distance's place by index), moving with u_phase (an animation of
+ * the renderer). Their shape keeps whole on bends, unlike a pattern painted on the band.
+ */
+const CHEV_VS = `
+attribute vec3 a_position;  // x: the chevron's number, y: side -1..1, z: metres forward at size 1
+uniform vec4 u_path[${N}];
+uniform vec4 u_chev;        // size k, the way's length, on (1 / 0), half width at size 1
+uniform float u_phase;
+varying float v_fade;
+${CAMERA}
+void main() {
+    float k = u_chev.x, len = u_chev.y, gap = 2.0 * k;
+    float s = (a_position.x + u_phase) * gap;
+    v_fade = (s < len - 0.9 * k && u_chev.z > 0.5) ? 1.0 - 0.45 * clamp(s / max(len, 0.1), 0.0, 1.0) : 0.0;
+    float fi = clamp(s / max(len, 0.001) * ${N - 1}.0, 0.0, ${N - 1}.0);
+    int i0 = int(floor(fi));
+    int i1 = int(min(float(i0) + 1.0, ${N - 1}.0));
+    vec4 a = u_path[i0], b = u_path[i1];
+    float t = fi - floor(fi);
+    vec2 p = mix(a.xy, b.xy, t);
+    vec2 n = normalize(mix(vec2(cos(a.z), sin(a.z)), vec2(cos(b.z), sin(b.z)), t) + vec2(0.00001, 0.0));
+    vec2 d = vec2(-n.y, n.x);
+    vec2 g = p + n * a_position.y * u_chev.w * k + d * a_position.z * k;
+    gl_Position = v_fade > 0.0 ? place(vec3(g.x, 0.0, g.y)) : vec4(2.0, 2.0, 2.0, 1.0);
+}
+`;
+
+const CHEV_FS = `
+precision mediump float;
+uniform vec4 u_color;
+uniform vec4 u_look;        // -, -, brightness, -
+varying float v_fade;
+void main() {
+    if (v_fade <= 0.0) discard;
+    gl_FragColor = vec4(u_color.rgb * v_fade * u_look.z, 1.0);
+}
+`;
+
+/** MAXC chevrons: left, tip, right and the same 0.5 m back; two quads each. */
+function chevronGeometry() {
+    const pts = [[-1, 0], [0, 0.9], [1, 0], [1, -0.5], [0, 0.4], [-1, -0.5]], positions = [], idx = [];
+    for (let c = 0; c < MAXC; c++) {
+        pts.forEach((q) => positions.push(c, q[0], q[1]));
+        const v = c * 6;
+        idx.push(v, v + 1, v + 4, v, v + 4, v + 5, v + 1, v + 2, v + 3, v + 1, v + 3, v + 4);
+    }
+    return { positions, indices: idx };
+}
 
 /** The band: N points, each the top's two sides and the walls' feet and tops; the walls first, then the top. */
 function bandGeometry() {
@@ -152,12 +206,12 @@ function headGeometry() {
 }
 
 /** What the uniforms are for this way: the band (N points up to the head) and the head. */
-function shape(pts, style) {
-    const A = scene.ARROW, n = pts.length;
+function shape(pts, style, chevronSize) {
+    const A = scene.ARROW, n = pts.length, chev = style === 'chevrons';
     if (n < 2) return null;
-    // the band stops where the head starts (as scene.outline)
+    // the band stops where the head starts (as scene.outline); the chevrons have no head, they run to the end
     let cut = n - 1, acc = 0;
-    while (cut > 1 && acc < A.headL) { const a = pts[cut], b = pts[cut - 1]; acc += Math.hypot(a[0] - b[0], a[1] - b[1]); cut--; }
+    while (!chev && cut > 1 && acc < A.headL) { const a = pts[cut], b = pts[cut - 1]; acc += Math.hypot(a[0] - b[0], a[1] - b[1]); cut--; }
     const band = pts.slice(0, cut + 1), cum = [0];
     for (let i = 1; i < band.length; i++) cum.push(cum[i - 1] + Math.hypot(band[i][0] - band[i - 1][0], band[i][1] - band[i - 1][1]));
     const len = cum[cum.length - 1] || 0.001, path = [];
@@ -169,16 +223,24 @@ function shape(pts, style) {
         const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
         path.push(+(a[0] + dx * t).toFixed(3), +(a[1] + dz * t).toFixed(3), +Math.atan2(-dx / l, dz / l).toFixed(4), +s.toFixed(2));
     }
-    const base = pts[cut], tip = pts[n - 1], hx = tip[0] - base[0], hz = tip[1] - base[1], hl = Math.hypot(hx, hz) || 1;
+    const base = chev ? pts[n - 2] : pts[cut], tip = pts[n - 1], hx = tip[0] - base[0], hz = tip[1] - base[1], hl = Math.hypot(hx, hz) || 1;
     const solid = style === 'solid', thin = style === 'minimal', glow = style === 'ribbon' || style === 'street';
-    const w = thin ? 0.35 : A.w, half = (glow ? w * 1.55 : w) / 2;
+    const k = Math.max(0.6, Math.min(2, chevronSize || 1));
+    const w = thin ? 0.35 : A.w, half = chev ? A.w * 0.75 * k : (glow ? w * 1.55 : w) / 2;
     return {
         path,
         band: [+half.toFixed(3), solid ? 0.45 : 0, glow ? 0.645 : 1, +len.toFixed(2)],
         head: [+base[0].toFixed(3), +base[1].toFixed(3), +(hx / hl).toFixed(4), +(hz / hl).toFixed(4)],
-        hsize: [(thin ? A.headW * 0.7 : A.headW) / 2, +hl.toFixed(3), solid ? 0.45 : 0, 0.02],
+        hsize: chev ? [0, 0, 0, 0] : [(thin ? A.headW * 0.7 : A.headW) / 2, +hl.toFixed(3), solid ? 0.45 : 0, 0.02],
+        k: +k.toFixed(2),
         glow: glow ? [+(A.headW * 1.25 / 2).toFixed(3), +(hl * 1.15).toFixed(3), 0, +(hl * 0.1).toFixed(3)] : [0, 0, 0, 0],
     };
+}
+
+/** The camera (scene.CAM, the tilt setting) as the shaders' u_cam, u_cam2, u_cam3. */
+function camUniforms() {
+    const C = scene.CAM, r = (x) => +x.toFixed(5);
+    return [[C.f, C.cx, C.cy, C.h].map(r), [Math.cos(C.pitch), Math.sin(C.pitch), scene.SIZE[0], scene.SIZE[1]].map(r), [r(C.z), 0, 0, 0]];
 }
 
 class GpuArrow {
@@ -206,17 +268,15 @@ class GpuArrow {
         if (!this.ref) {
             this.ref = this.cr.mesh({ target: 'hud', klass: 'alert', z: 31, x: r.x, y: r.y, w: r.w, h: r.h, visible: false, near: 0.1, far: 100 });
             if (!this.ref) { this.failed = 'mesh layer refused here'; return; }
-            const cam = [scene.CAM.f, scene.CAM.cx, scene.CAM.cy, scene.CAM.h], cam2 = [Math.cos(scene.CAM.pitch), Math.sin(scene.CAM.pitch), scene.SIZE[0], scene.SIZE[1]];
             const mk = (part, vs, fs, g) => {
                 this.cr.part(this.ref, part, { vs, fs, depth: false, cull: 'none', blend: 'alpha' });
                 this.cr.geometry(this.ref, part, g);
-                this.cr.uniform(this.ref, 'u_cam', cam, { part });
-                this.cr.uniform(this.ref, 'u_cam2', cam2.map((x) => +x.toFixed(5)), { part });
             };
             mk(PART.glow, HEAD_VS, HEAD_FS, headGeometry());
             mk(PART.band, BAND_VS, FS, bandGeometry());
             mk(PART.head, HEAD_VS, HEAD_FS, headGeometry());
-            this.anim = this.cr.animate(this.ref, { part: PART.band, property: 'uniform', name: 'u_phase', keys: '0:0 1000:1', loop: true });
+            mk(PART.chev, CHEV_VS, CHEV_FS, chevronGeometry());
+            this.anim = this.cr.animate(this.ref, { part: PART.chev, property: 'uniform', name: 'u_phase', keys: '0:0 1000:1', loop: true });
             this.at = r;
         } else if (!this.at || this.at.x !== r.x || this.at.y !== r.y || this.at.w !== r.w || this.at.h !== r.h) {
             this.cr.set(this.ref, { x: r.x, y: r.y, w: r.w, h: r.h });
@@ -234,13 +294,20 @@ class GpuArrow {
     /** view, look: as picture()'s. */
     show(view, look) {
         if (!this.ref || this.failed) return;
-        const style = look.style || 'ribbon', sh = shape(scene.wayOf(view, look), style);
+        const style = look.style || 'ribbon', sh = shape(scene.wayOf(view, look), style, look.chevronSize);
         if (!sh) { this.hide(); return; }
         const c = scene.COLORS[look.color] || scene.COLORS.cyan, col = [c[0] / 255, c[1] / 255, c[2] / 255, 1].map((x) => +x.toFixed(3));
         const bright = +(look.bright === undefined ? 1 : look.bright).toFixed(2), mode = MODES[style] === undefined ? 0 : MODES[style];
-        this._u(PART.band, 'u_path', sh.path, 'vec4');
-        this._u(PART.band, 'u_band', sh.band);
-        this._u(PART.band, 'u_look', [mode, 0, bright, sh.band[2]]);
+        const cams = camUniforms();
+        const chev = style === 'chevrons';
+        [PART.glow, PART.band, PART.head, PART.chev].forEach((p) => { this._u(p, 'u_cam', cams[0]); this._u(p, 'u_cam2', cams[1]); this._u(p, 'u_cam3', cams[2]); });
+        // the way to the part that draws it: the chevrons' or the band's (the other one off)
+        this._u(chev ? PART.chev : PART.band, 'u_path', sh.path, 'vec4');
+        this._u(PART.chev, 'u_chev', [sh.k, sh.band[3], chev ? 1 : 0, +(scene.ARROW.w * 0.75).toFixed(3)]);
+        this._u(PART.chev, 'u_look', [1, 0, bright, 1]);
+        this._u(PART.chev, 'u_color', col);
+        this._u(PART.band, 'u_band', chev ? [0, 0, 1, sh.band[3]] : sh.band);
+        this._u(PART.band, 'u_look', [mode, sh.k, bright, sh.band[2]]);
         this._u(PART.band, 'u_color', col);
         [PART.glow, PART.head].forEach((p) => {
             this._u(p, 'u_head', sh.head);
@@ -259,4 +326,4 @@ class GpuArrow {
     reset() { this.sent = {}; }
 }
 
-module.exports = { GpuArrow, shape, bandGeometry, headGeometry, N, BAND_VS, HEAD_VS, FS, HEAD_FS };
+module.exports = { GpuArrow, shape, camUniforms, bandGeometry, headGeometry, chevronGeometry, CHEV_VS, CHEV_FS, MAXC, N, BAND_VS, HEAD_VS, FS, HEAD_FS };

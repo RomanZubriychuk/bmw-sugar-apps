@@ -18,9 +18,21 @@ const OUT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'pr
 const PICK = [0, 5, 8, 4];
 const STYLES = (process.env.STYLES || 'ribbon,chevrons,solid,minimal,street').split(',');
 const [W, H] = scene.SIZE;
+const CHEV = Number(process.env.CHEVRON || 1);
+scene.setTilt(Number(process.env.TILT || 28));
+
+/* GpuArrow itself, against a stand-in for cluster-render that keeps each part's uniforms: the page draws with them. */
+function recorder() {
+    const EventEmitter = require('events'), cr = new EventEmitter(), parts = {};
+    Object.assign(cr, { mesh: () => 1, part: () => true, geometry: () => true, animate: () => 1, set: () => {},
+        uniform: (ref, name, v, o) => { (parts[o.part] = parts[o.part] || {})[name] = v; } });
+    const g = new gpu.GpuArrow(cr);
+    g.place({ x: 0, y: 0, w: W, h: H });
+    return { g, parts };
+}
 
 function frames(style, n) {
-    const out = [];
+    const out = [], rec = recorder();
     PICK.forEach((ci) => {
         const c = CASES[ci], bender = new scene.Bender(90);
         bender.reset(scene.targetBend(450, c.m, 'steps'));
@@ -29,12 +41,13 @@ function frames(style, n) {
             const bend = bender.step(scene.targetBend(d, c.m, 'steps'), 1 + t * (60 / n));
             const m = Object.assign({ dist: d }, c.m);
             if (m.next) m.next = Object.assign({ dist: d + m.next.gap }, m.next);
-            const view = { m, dist: d, bend, phase: (i % 10) / 10 }, look = { style, color: 'cyan' };
-            const sh = gpu.shape(scene.wayOf(view, look), style);
+            const view = { m, dist: d, bend, phase: (i % 10) / 10 }, look = { style, color: 'cyan', chevronSize: CHEV };
+            rec.g.show(view, look);
             out.push({
+                parts: JSON.parse(JSON.stringify(rec.parts)),
                 cpu: picture(view, look).png().toString('base64'),
                 decor: picture(view, Object.assign({ arrow: false }, look)).png().toString('base64'),
-                sh, mode: { ribbon: 0, street: 0, chevrons: 1, solid: 2, minimal: 3 }[style], phase: view.phase,
+                phase: view.phase,
             });
         }
     });
@@ -75,6 +88,7 @@ function pageMain(args) {
         { p: compile(args.HEAD_VS, args.HEAD_FS), b: buf(args.head) },
         { p: compile(args.BAND_VS, args.FS), b: buf(args.band) },
         { p: compile(args.HEAD_VS, args.HEAD_FS), b: buf(args.head) },
+        { p: compile(args.CHEV_VS, args.CHEV_FS), b: buf(args.chev) },
     ];
     if (errs.length) return { errs };
     const set = (p, name, v, arr) => {
@@ -89,22 +103,11 @@ function pageMain(args) {
         g.clear(g.COLOR_BUFFER_BIT);
         g.enable(g.BLEND);
         g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);
-        const sh = f.sh, col = [39 / 255, 211 / 255, 1, 1];
         parts.forEach((pt, i) => {
             g.useProgram(pt.p);
-            set(pt.p, 'u_cam', args.cam);
-            set(pt.p, 'u_cam2', args.cam2);
-            set(pt.p, 'u_color', col);
-            if (i === 1) {
-                set(pt.p, 'u_path', sh.path, true);
-                set(pt.p, 'u_band', sh.band);
-                set(pt.p, 'u_look', [f.mode, 0, 1, sh.band[2]]);
-                set(pt.p, 'u_phase', [f.phase]);
-            } else {
-                set(pt.p, 'u_head', sh.head);
-                set(pt.p, 'u_hsize', i === 0 ? sh.glow : sh.hsize);
-                set(pt.p, 'u_look', [i === 0 ? 5 : f.mode, 0, 1, 1]);
-            }
+            const u = f.parts[i + 1] || {};
+            Object.keys(u).forEach((k) => set(pt.p, k, u[k], k === 'u_path'));
+            set(pt.p, 'u_phase', [f.phase]);
             g.bindBuffer(g.ARRAY_BUFFER, pt.b.vb);
             g.enableVertexAttribArray(0);
             g.vertexAttribPointer(0, 3, g.FLOAT, false, 0, 0);
@@ -129,11 +132,9 @@ async function main() {
     const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
     const page = await browser.newPage();
     await page.setContent(PAGE);
-    const C = scene.CAM;
     const init = await page.evaluate(pageMain, {
         W, H, BAND_VS: gpu.BAND_VS, HEAD_VS: gpu.HEAD_VS, FS: gpu.FS, HEAD_FS: gpu.HEAD_FS,
-        band: gpu.bandGeometry(), head: gpu.headGeometry(),
-        cam: [C.f, C.cx, C.cy, C.h], cam2: [Math.cos(C.pitch), Math.sin(C.pitch), W, H],
+        band: gpu.bandGeometry(), head: gpu.headGeometry(), chev: gpu.chevronGeometry(), CHEV_VS: gpu.CHEV_VS, CHEV_FS: gpu.CHEV_FS,
     });
     if (init.errs.length) { console.error('shader errors:\n' + init.errs.join('\n')); await browser.close(); process.exit(1); }
     for (const style of STYLES) {

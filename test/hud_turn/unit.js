@@ -148,9 +148,36 @@ const EventEmitter = require('events');
     ga.show({ m: { type: 'turn', angle: 90 }, dist: 100, bend: 35 }, { style: 'ribbon' });
     const n1 = sent.length;
     ga.show({ m: { type: 'turn', angle: 90 }, dist: 100, bend: 35 }, { style: 'ribbon' });
-    ok(sent.filter((x) => x[0] === 'part').length === 3 && sent.length === n1, 'three parts; nothing sent again when nothing changed');
+    ok(sent.filter((x) => x[0] === 'part').length === 4 && sent.length === n1, 'four parts; nothing sent again when nothing changed');
     cr.emit('refused', 'part', 7, 'no shaders');
     ok(ga.failed && /part/.test(ga.failed), 'refused: failed, so hud.js draws on the CPU');
+}
+/* ---- 0.4.0: the tilt, chevrons without a head and their size, the distance on the right ---- */
+{
+    const at = (t) => { scene.setTilt(t); return [scene.project(0, scene.ARROW.z0)[1], scene.project(0, 14 + 5.5)[1], scene.project(2, 10)[0] - scene.project(0, 10)[0]]; };
+    const a42 = at(42), a20 = at(20);
+    ok(Math.abs(a42[0] - a20[0]) < 0.5 && Math.abs(a42[1] - a20[1]) < 0.5, 'any tilt: the way from the bottom edge to near the top');
+    ok(a20[2] > a42[2] * 1.3 && scene.CAM.h < 7, 'a lower tilt: the camera lower, the road seen along it (wider across) ' + a20[2].toFixed(1) + ' / ' + a42[2].toFixed(1));
+    scene.setTilt(42);
+    const g = gpu.chevronGeometry();
+    ok(g.positions.length === gpu.MAXC * 18 && g.indices.length === gpu.MAXC * 12, 'GPU chevrons: their own V shapes');
+    const way = scene.wayOf({ m: { type: 'turn', angle: 90 }, dist: 40, bend: 90 }, {});
+    const sc = gpu.shape(way, 'chevrons', 1.6), sr = gpu.shape(way, 'ribbon');
+    ok(sc.hsize[0] === 0 && sc.band[3] > sr.band[3] && sc.k === 1.6, 'chevrons: no head, the way to its end, the size');
+    const fills = [];
+    const rec = { fill: (p, c) => fills.push(p), stroke() {}, line() {}, circle() {}, roundRect() {}, fillRect() {}, text() { return 0; }, textWidth() { return 10; } };
+    scene.draw(rec, { m: { type: 'turn', angle: 90 }, dist: 40, bend: 90 }, { style: 'chevrons' });
+    ok(fills.every((p) => p.length === 6), 'CPU chevrons: only chevrons, no head (' + fills.length + ')');
+    const big = [];
+    scene.draw(Object.assign({}, rec, { fill: (p) => big.push(p) }), { m: { type: 'turn', angle: 90 }, dist: 40, bend: 90 }, { style: 'chevrons', chevronSize: 1.6 });
+    ok(big.length < fills.length, 'bigger chevrons: fewer of them');
+    const texts = [];
+    const { drawPicture } = require('../../apps/hud_turn/picture');
+    drawPicture(Object.assign({}, rec, { text: (s, x) => { texts.push([s, x]); return 0; } }), { m: { type: 'turn', angle: 90, road: 'X' }, dist: 120, bend: 25 }, {});
+    ok(texts.some((t) => t[0] === '120 м' && t[1] > 500), 'the distance on the right by default');
+    texts.length = 0;
+    drawPicture(Object.assign({}, rec, { text: (s, x) => { texts.push([s, x]); return 0; } }), { m: { type: 'turn', angle: 90, road: 'X' }, dist: 120, bend: 25 }, { textSide: 'left' });
+    ok(texts.some((t) => t[0] === '120 м' && t[1] < 100), 'or on the left');
 }
 ok(hudSize('map:1088x480,panel:1920x720,hud:480x240').w === 480 && hudSize('map:1x1') === null, 'the HUD size from the hello');
 {
