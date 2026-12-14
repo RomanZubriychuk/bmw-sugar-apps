@@ -1,12 +1,20 @@
 {
- "version": 1,
- "note": "What HUD Turn reads inside the head unit (see native/hud_turn/turnd/rules.go and apps/hud_turn/aa.js). The app fetches this file from main every 30 minutes; raise version with every change.",
+ "version": 2,
+ "note": "What HUD Turn reads inside the head unit (see native/hud_turn/turnd/rules.go and apps/hud_turn/aa.js). The app fetches this file from main every 30 minutes; raise version with every change. v2: 'return' no longer matches (aapd's audio log, AAPD/SXP '... return 1024', filled the 50 lines a second).",
  "dlt": {
-  "levels": {"AAPD": 6},
-  "forward": ["AAPD/*", "HMI/NAVI"],
-  "match": "(?i)navig|maneuver|manoeuvre|turn|step|distance|cue|road|lane|roundabout|destination|guid"
+  "levels": {
+   "AAPD": 6
+  },
+  "forward": [
+   "AAPD/*",
+   "HMI/NAVI"
+  ],
+  "match": "(?i)maneuver|manoeuvre|guidance|navigation|nextturn|next_turn|distance|road|lane|roundabout|destination|step|\\bcue\\b|(^|[^e])turn"
  },
  "uprobes": [],
- "parseFrom": ["AAPD/*", "uprobe/*"],
+ "parseFrom": [
+  "AAPD/*",
+  "uprobe/*"
+ ],
  "parse": []
 }
