@@ -30,14 +30,29 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      # the signing key: the secret when there is one, else one kept in the Actions cache (the same key while the cache
+      # lives, so updates install over the old version; a new key means uninstalling the app once)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.hud-link-key
+          key: hud-link-key-v1
       - name: Key
         env:
           KS: ${{ secrets.HUD_LINK_KEYSTORE }}
+          KSP: ${{ secrets.HUD_LINK_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/link.jks"; echo "LINK_KEYSTORE=$RUNNER_TEMP/link.jks" >> "$GITHUB_ENV"; else echo "no key: debug-signed"; fi
+          mkdir -p ~/.hud-link-key
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/link.jks"; echo "LINK_KEYSTORE_PASSWORD=$KSP" >> "$GITHUB_ENV"
+          else
+            if [ ! -f ~/.hud-link-key/link.jks ]; then
+              keytool -genkeypair -keystore ~/.hud-link-key/link.jks -storepass hudturnlink -keypass hudturnlink -alias hudturnlink \
+                -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=HUD Turn Link" -storetype PKCS12
+            fi
+            cp ~/.hud-link-key/link.jks "$RUNNER_TEMP/link.jks"; echo "LINK_KEYSTORE_PASSWORD=hudturnlink" >> "$GITHUB_ENV"
+          fi
+          echo "LINK_KEYSTORE=$RUNNER_TEMP/link.jks" >> "$GITHUB_ENV"
       - name: Build
-        env:
-          LINK_KEYSTORE_PASSWORD: ${{ secrets.HUD_LINK_KEYSTORE_PASSWORD }}
         run: |
           set -o pipefail
           gradle -p native/hud_turn/android --no-daemon --stacktrace assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
@@ -53,6 +68,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp native/hud_turn/android/app/build/outputs/apk/release/app-release.apk hud-turn-link.apk
+          # an unsigned APK does not install: refuse to publish one
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose --print-certs hud-turn-link.apk
           sha256sum hud-turn-link.apk
           gh release view hud-turn-link >/dev/null 2>&1 || gh release create hud-turn-link --latest=false --title "HUD Turn Link (Android)" \
             --notes "The phone's half of HUD Turn under Android Auto: install hud-turn-link.apk on the phone, allow its notification access. See docs/hud_turn/README.md."

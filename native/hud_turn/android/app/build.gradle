@@ -25,7 +25,8 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig System.getenv('LINK_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
+            if (System.getenv('LINK_KEYSTORE')) signingConfig signingConfigs.release
+            else signingConfig signingConfigs.debug
         }
     }
     lint {
