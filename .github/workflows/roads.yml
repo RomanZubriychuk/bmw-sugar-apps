@@ -1,0 +1,70 @@
+# Monthly: the road tiles HUD Turn reads for exact junction angles and real streets (apps/hud_turn/roads.js), built from
+# OpenStreetMap extracts (Geofabrik) by tools/hud_turn/build_roads.py and published as the assets of the release
+# "roads" (one file per 1 x 1 degree cell + index.json). The car downloads the cells around it from there
+# (apps/hud_turn/roads_update.js). The release is never marked latest: SpeedCam reads releases/latest.
+# (c) OpenStreetMap contributors, ODbL 1.0.
+name: road tiles
+
+on:
+  schedule:
+    - cron: '41 4 9 * *'          # the 9th of every month, 04:41 UTC
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: 'Geofabrik regions, space separated (e.g. europe/ukraine europe/poland)'
+        required: false
+        default: 'europe/ukraine'
+  push:
+    branches: ['actions/roads']   # push to this branch to build the tiles there (testing the workflow)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: road-tiles
+  cancel-in-progress: false
+
+jobs:
+  roads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      REGIONS: ${{ github.event.inputs.regions || 'europe/ukraine' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          pip install osmium
+      - name: Extracts (roads only)
+        run: |
+          mkdir -p work
+          for r in $REGIONS; do
+            n=$(echo "$r" | tr '/' '_')
+            curl -fsSL --retry 3 -o "work/$n.osm.pbf" "https://download.geofabrik.de/$r-latest.osm.pbf"
+            osmium tags-filter -o "work/$n.roads.pbf" "work/$n.osm.pbf" w/highway
+            rm "work/$n.osm.pbf"
+          done
+          osmium merge -o work/roads.osm.pbf work/*.roads.pbf
+          ls -la work
+      - name: Tiles
+        run: python3 -u tools/hud_turn/build_roads.py work/roads.osm.pbf out/
+      - name: Tests
+        run: python3 test/hud_turn/roads_test.py
+      - name: Publish (release "roads", not latest)
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/actions/roads'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view roads >/dev/null 2>&1; then
+            gh release create roads --latest=false --title "Road tiles for HUD Turn" \
+              --notes "Road tiles from OpenStreetMap for HUD Turn (exact junction angles). (c) OpenStreetMap contributors, ODbL 1.0. Rebuilt monthly by .github/workflows/roads.yml."
+          fi
+          # the cells first, the index last: a car never reads an index naming a file not there yet
+          gh release upload roads out/r*.bin --clobber
+          gh release upload roads out/index.json --clobber
+          echo "### Road tiles" >> "$GITHUB_STEP_SUMMARY"
+          echo "$(ls out/r*.bin | wc -l) cells, $(du -sh out | cut -f1), regions: $REGIONS" >> "$GITHUB_STEP_SUMMARY"

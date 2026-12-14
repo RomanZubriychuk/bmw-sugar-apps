@@ -27,6 +27,24 @@ Neon band (default) · Chevrons (running towards the turn) · Raised 3D arrow ·
 - **Fork / exit**: both branches, yours in the colour, the other dimmed.
 - Setting "Roundabouts and complex junctions" → "Always a plain arrow" turns this off.
 
+## Exact angles from OpenStreetMap (0.3.0)
+
+The route box only says "right" or "2nd exit". Now the app takes the car's GPS, finds the road you are on and the junction the navigation's distance points at on OpenStreetMap road tiles, and draws the arrow at the **street's real angle** (say 70° rather than 90°). A roundabout's exits sit where they really are; the "3D street" style draws the real streets around the junction.
+
+- Road tiles: 1×1° cells (motorways down to residential streets, with names, one-way and roundabouts), built monthly by GitHub Actions (`.github/workflows/roads.yml`) into this repository's release `roads`.
+- The car downloads only the cells within 25 km, one a minute, checked by sha256. Offline it uses what it has; without tiles the arrow is as before.
+- The page's "OSM map" row: GPS, tiles, the road, the exact angle, the time it took.
+- Settings "Exact angles from the OSM map" and "Download the road map".
+- Data © OpenStreetMap contributors, ODbL 1.0.
+
+## Drawn by the GPU (0.3.0)
+
+The arrow itself is now a 3D mesh in cluster-render: its geometry goes once, and the bend and place go as uniforms, so the shader bends the arrow on the GPU. The chevrons run by the renderer's own animation, no frames from the app. The distance, road, exit numbers and streets stay a picture under the mesh, redrawn less often, so the CPU has little to do. If cluster-render refuses the mesh, the app goes back to the picture (CPU) by itself. Setting "Draw the arrow: GPU / CPU".
+
+![Above CPU, below the same arrow from the GPU](img/gpu_ribbon.png)
+
+The HUD's size now comes from cluster-render (800×480, or 480×240 on F series cars); the picture is never squeezed.
+
 ## The app's page
 
 ![Page](img/page.png)
@@ -46,6 +64,6 @@ Live preview, a chart of the bend over the distance (with the car's point), sour
 
 ## Next
 
-A GPU layer (cluster-render meshes), real street geometry from OpenStreetMap offline for the 3D street, CarPlay's exact exit angle.
+Check the GPS source and the time per junction on Ukraine's tiles in the car; lanes from OSM (`turn:lanes`); CarPlay's exact exit angle as another source.
 
-Tested on a PC: `node test/hud_turn/unit.js`, `node test/hud_turn/e2e.js`, Node 8. **Not yet tested in the car.**
+Tested on a PC: `node test/hud_turn/unit.js`, `node test/hud_turn/e2e.js` (incl. the GPU mesh), `python3 test/hud_turn/roads_test.py` (tiles and exact angles on a made-up map), the shaders compiled and drawn in WebGL (`node tools/hud_turn/gpu_preview.js`), Node 8. **Not yet tested in the car.**
