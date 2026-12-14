@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'ua.hudturn.link'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'ua.hudturn.link'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+    }
+    signingConfigs {
+        release {
+            // the keystore comes from the workflow's secret (never committed); without it the build is debug-signed
+            def ks = System.getenv('LINK_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('LINK_KEYSTORE_PASSWORD')
+                keyAlias 'hudturnlink'
+                keyPassword System.getenv('LINK_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('LINK_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

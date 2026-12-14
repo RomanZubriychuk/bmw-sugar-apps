@@ -1,0 +1,50 @@
+# HUD Turn Link: the small Android app that passes Google Maps / Waze turn notifications to the car (wireless Android
+# Auto's Wi-Fi). Built here (the runner has the Android SDK) and published as hud-turn-link.apk in the release
+# "hud-turn-link" (never marked latest: SpeedCam reads releases/latest). Signed with the key in the secrets
+# HUD_LINK_KEYSTORE (base64) / HUD_LINK_KEYSTORE_PASSWORD, so updates install over the old version.
+name: hud-turn-link apk
+
+on:
+  push:
+    branches: ['main']
+    paths: ['native/hud_turn/android/**', '.github/workflows/hud-turn-link.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hud-turn-link
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Key
+        env:
+          KS: ${{ secrets.HUD_LINK_KEYSTORE }}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/link.jks"; echo "LINK_KEYSTORE=$RUNNER_TEMP/link.jks" >> "$GITHUB_ENV"; else echo "no key: debug-signed"; fi
+      - name: Build
+        env:
+          LINK_KEYSTORE_PASSWORD: ${{ secrets.HUD_LINK_KEYSTORE_PASSWORD }}
+        run: gradle -p native/hud_turn/android --no-daemon assembleRelease
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp native/hud_turn/android/app/build/outputs/apk/release/app-release.apk hud-turn-link.apk
+          sha256sum hud-turn-link.apk
+          gh release view hud-turn-link >/dev/null 2>&1 || gh release create hud-turn-link --latest=false --title "HUD Turn Link (Android)" \
+            --notes "The phone's half of HUD Turn under Android Auto: install hud-turn-link.apk on the phone, allow its notification access. See docs/hud_turn/README.md."
+          gh release upload hud-turn-link hud-turn-link.apk --clobber

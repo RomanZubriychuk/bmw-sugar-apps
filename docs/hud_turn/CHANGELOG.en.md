@@ -1,5 +1,11 @@
 # HUD Turn — changes
 
+## 0.8.0 (2026-12-14)
+
+- **HUD Turn Link** (`native/hud_turn/android`): a small Android app, APK in the release `hud-turn-link`, built by the `hud-turn-link.yml` workflow. It reads only the Google Maps and Waze navigation notifications and serves them on TCP port 47123, to private-network addresses only. Install it once; after that it only needs notification access. No USB/Wi-Fi debugging, and nothing to do after a phone restart.
+- **hud-turn-d 0.3.0** finds the phone with Link on wireless AA's Wi-Fi (the last address, the neighbours, then a /24 of its own Wi-Fi networks) and passes its notifications to the app, the same as those read over ADB.
+- New diagnostics line: "HUD TURN LINK: connected …".
+
 ## 0.7.0 (2026-12-14)
 
 - 0.6.0 in the car: the service saw 428 thousand SOME/IP messages, but none of RICServiceGuidance, even with an AA route running and BMW's arrow on the HUD. AA's turns do not travel the network.
