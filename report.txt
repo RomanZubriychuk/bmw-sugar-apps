@@ -1,0 +1,45 @@
+== apksigner
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=HUD Turn Link
+V2 Signer: certificate SHA-256 digest: 7e0f0423a4b53ceb6b24a21c50af328535c1c6a412cc64b04347a99713e379f0
+V2 Signer: certificate SHA-1 digest: 16344408daa6e5a071745ccfd1527584cde6f07a
+V2 Signer: certificate MD5 digest: ae2b6539e03d3261fd7433e77fdff3fd
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 3072
+V2 Signer: public key SHA-256 digest: ae00fa47603d450d6246469383af3069cc7969624fce1f8bc060151fa7650bed
+V2 Signer: public key SHA-1 digest: a257cc479f7cdda86f7baf0586e5b24f7aef67d2
+V2 Signer: public key MD5 digest: 25be8401fd493411bdf130aa9e8fa071
+== aapt2 badging
+package: name='ua.hudturn.link' versionCode='2' versionName='0.1.1' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+minSdkVersion:'26'
+targetSdkVersion:'35'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+application-label:'HUD Turn Link'
+application: label='HUD Turn Link' icon=''
+launchable-activity: name='ua.hudturn.link.MainActivity'  label='' icon=''
+feature-group: label=''
+  uses-feature: name='android.hardware.faketouch'
+  uses-implied-feature: name='android.hardware.faketouch' reason='default feature for all apps'
+provides-component:'notification-listener'
+main
+supports-screens: 'small' 'normal' 'large' 'xlarge'
+supports-any-density: 'true'
+locales: '--_--'
+densities: '160'
+== zipalign
+    6912 AndroidManifest.xml (OK - compressed)
+    7924 resources.arsc (OK)
+Verification successful
+abd22fc0ca3c43c3a487ff4a49c4e83439c879a31cc1ef8fffa6c774931c4bbd  hud-turn-link.apk
+Performing Streamed Install
+Success
+package:ua.hudturn.link
