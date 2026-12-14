@@ -55,12 +55,57 @@ function rankViews(names) {
     return names.slice().sort((a, b) => score(b) - score(a));
 }
 
-/** A call's arguments from the catalog's in-arguments ({ name, type }): the view's name for a string, 0, true, {}. */
-function callArgs(sig, view) {
-    const a = {};
+/** Every "$VIEW" in a skeleton replaced with the view's name. */
+function fill(v, view) {
+    if (v === '$VIEW') return view;
+    if (Array.isArray(v)) return v.map((x) => fill(x, view));
+    if (v && typeof v === 'object') { const o = {}; Object.keys(v).forEach((k) => { o[k] = fill(v[k], view); }); return o; }
+    return v;
+}
+
+/** What the unit's error asks for ("viewId: Not an array"): { path, want } or null. */
+function wantOf(msg) {
+    const m = /([\w.[\]]+):\s*Not an? (\w+)/i.exec(String(msg || ''));
+    return m ? { path: m[1], want: m[2].toLowerCase() } : null;
+}
+
+/** v as the kind the unit wants: an array of it, the string inside it, a struct, a number. */
+function as(v, want, view) {
+    if (want === 'array') return Array.isArray(v) ? v : [v === undefined || (v && typeof v === 'object' && !Object.keys(v).length) ? view : v];
+    if (want === 'string') return Array.isArray(v) && typeof v[0] === 'string' ? v[0] : typeof v === 'string' ? v : view;
+    if (want === 'struct' || want === 'object') return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    if (/int|number|float|double/.test(want)) return 0;
+    if (/bool/.test(want)) return true;
+    return v;
+}
+
+/** Sets the value at "a[0].b" (or "a.b") inside args to as(value there, want). */
+function fixAt(args, path, want, view) {
+    const keys = path.replace(/\[(\d+)\]/g, '.$1').split('.').filter((k) => k !== '');
+    let o = args;
+    for (let i = 0; i < keys.length - 1; i++) {
+        let k = keys[i];
+        if (Array.isArray(o) && !/^\d+$/.test(k)) o = o[0];
+        if (!o || typeof o !== 'object') return;
+        if (o[k] === undefined || o[k] === null || typeof o[k] !== 'object') o[k] = /^\d+$/.test(keys[i + 1]) ? [] : {};
+        o = o[k];
+    }
+    let k = keys[keys.length - 1];
+    if (Array.isArray(o) && !/^\d+$/.test(k)) { if (!o.length) o.push({}); o = o[0]; }
+    if (o && typeof o === 'object') o[k] = as(o[k], want, view);
+}
+
+/**
+ * A call's arguments: the skeleton the build made from the catalog's datatypes ("$VIEW" = the view's name), else from
+ * the argument types, then what the unit's errors asked for so far (fixes: [{ path, want }]).
+ */
+function callArgs(sig, view, fixes) {
+    let a = {};
     (sig && sig.in || []).forEach((x) => {
-        a[x.name] = x.type === 'string' ? view : x.type === 'bool' ? true : x.type === 'int' || x.type === 'float' || x.type === 'enum' ? 0 : x.type === 'array' ? [] : {};
+        if (x.value !== undefined) a[x.name] = fill(x.value, view);
+        else a[x.name] = x.type === 'string' ? view : x.type === 'bool' ? true : x.type === 'int' || x.type === 'float' || x.type === 'enum' ? 0 : x.type === 'array' ? [] : {};
     });
+    (fixes || []).forEach((f) => fixAt(a, f.path, f.want, view));
     return a;
 }
 
@@ -122,7 +167,8 @@ class Guidance extends EventEmitter {
         for (const c of this.callCands) {
             const ok = c.hits > 0 && c.missRun < 5;
             const view = views[(ok ? c.goodIx : c.viewIx) % views.length];
-            const args = callArgs(c.sig, view);
+            const args = callArgs(c.sig, view, c.fixes);
+            c.args = args;
             try {
                 const r = await Promise.race([this.signals.call(this.callProxy, c.name, args, 3000),
                     new Promise((res, rej) => setTimeout(() => rej(new Error('no answer in 4 s')), 4000))]);
@@ -134,7 +180,16 @@ class Guidance extends EventEmitter {
                 c.missRun = (c.missRun || 0) + 1;
             } catch (e) {
                 c.count++;
-                c.error = view + ': ' + String(e && e.message || e).slice(0, 90);
+                const msg = String(e && e.message || e);
+                c.error = view + ': ' + msg.slice(0, 90);
+                // the unit names the argument it wants otherwise ("viewId: Not an array"): try that next time
+                const w = wantOf(msg);
+                c.fixes = c.fixes || [];
+                if (w && c.fixes.length < 12 && !c.fixes.some((f) => f.path === w.path && f.want === w.want)) {
+                    c.fixes = c.fixes.filter((f) => f.path !== w.path).concat([w]);
+                    this.log.info('guidance: ' + c.name + ' wants ' + w.path + ' as ' + w.want);
+                    continue;      // same view again with the fix
+                }
             }
             if (!ok) c.viewIx++;
         }
@@ -222,8 +277,9 @@ class Guidance extends EventEmitter {
             name: c.iface.split('.').slice(-1)[0] + '.' + c.name, role: c.role, count: c.count, hits: c.hits, misses: c.misses,
             error: c.error, age: c.last ? Math.round((t - c.last) / 1000) : null, kind: c.kind, shape: c.shape || null,
             view: c.view || null, sig: c.sig ? c.sig.in.map((a) => a.name + ':' + a.type).join(',') + (c.sig.in.length ? '' : ' ' + (c.sig.raw || '').slice(0, 120)) : null,
+            args: c.args ? JSON.stringify(c.args).slice(0, 200) : null,
         }));
     }
 }
 
-module.exports = { Guidance, shape, mono, strings, rankViews, callArgs };
+module.exports = { Guidance, shape, mono, strings, rankViews, callArgs, wantOf, fixAt };

@@ -25,21 +25,27 @@ const catalog = {
             events: { viewsChanged: { arguments: [{ dataRef: 'Screens' }] }, guidanceEventList: { arguments: [{ dataRef: 'Screens' }] } },
             // the content read by a call on that firmware
             methods: { getViewContent: { id: 11, inArgs: [{ name: 'viewName', dataRef: 'String' }], outArgs: [{ name: 'content', dataRef: 'Screens' }] },
+                queryContent: { id: 13, inArgs: [{ name: 'viewConfigs', dataRef: 'ViewConfigs' }] },
                 setViewConfig: { id: 12, inArgs: [{ name: 'viewName', dataRef: 'String' }] } } },
         [GUIDE_IFACE]: { serviceId: 0xFB1A, version: 7, fields: {
             guidanceState: { dataRef: 'UInt32', getter: { id: 1 }, notifier: { id: 2 } },
             guidingProvider: { dataRef: 'UInt32', getter: { id: 3 }, notifier: { id: 4 } },
             voiceGuidanceSetting: { dataRef: 'UInt32', getter: { id: 5 }, notifier: { id: 6 } },
         } },
+        // the phone's guidance elsewhere (0.5.1 looks for it)
+        'de.bmw.infotainment.connectivity.AndroidAutoNavigation': { serviceId: 0x5A01, version: 1, fields: {
+            nextTurnEvent: { dataRef: 'UInt32', getter: { id: 1 }, notifier: { id: 2 } }, voiceGuidanceEnabled: { dataRef: 'UInt32', getter: { id: 3 } } } },
         'de.bmw.infotainment.navigation.poi.PoiSearch': { serviceId: 2, version: 1, fields: { results: { dataRef: 'UInt32', getter: { id: 6 } } } },
         'de.bmw.infotainment.vehicle.Vehicle2': { serviceId: 4, version: 1, fields: { statusCarSpeed2: { dataRef: 'Spd', getter: { id: 7 }, notifier: { id: 8 } } } },
     },
     instanceIDs: {
         [LIST_IFACE]: { IC: 128, CID: 129 }, [GUIDE_IFACE]: { Main_Instance: 128 },
-        'de.bmw.infotainment.navigation.poi.PoiSearch': { Main_Instance: 1 }, 'de.bmw.infotainment.vehicle.Vehicle2': { 1: 1 },
+        'de.bmw.infotainment.navigation.poi.PoiSearch': { Main_Instance: 1 }, 'de.bmw.infotainment.connectivity.AndroidAutoNavigation': { 1: 1 }, 'de.bmw.infotainment.vehicle.Vehicle2': { 1: 1 },
     },
     datatypes: {
         Screens: { type: 'array', elementDataRef: 'UInt8' },
+        ViewConfigs: { type: 'array', elementDataRef: 'ViewConfig' },
+        ViewConfig: { type: 'struct', members: [{ name: 'viewId', dataRef: 'String' }, { name: 'width', dataRef: 'UInt16' }] },
         Spd: { type: 'struct', members: [{ name: 'speedVehicleCentreOfGravity', dataRef: 'UInt16' }] },
     },
 };
@@ -69,8 +75,11 @@ async function main() {
     check(cands.findIndex((c) => c.name === 'registeredViews') > cands.findIndex((c) => c.name === 'guidanceEventList'), 'registeredViews / viewsChanged after the event list');
     check((gc.members || []).indexOf('GuidanceEventList.registeredViews:F') >= 0 && gc.members.indexOf('GuidanceEventList.guidanceEventList:E') >= 0, 'the services\' members listed for the page');
     const spec = JSON.parse(fs.readFileSync(path.join(TMP, 'apps', 'hud_turn', 'app.json'), 'utf8'));
-    check(gc.calls && gc.calls.inst === 'IC' && gc.calls.methods.getViewContent && gc.calls.methods.getViewContent.in[0].type === 'string' && !gc.calls.methods.setViewConfig, 'the read calls listed with their arguments, not the setters');
-    check(spec.signals[LIST_IFACE] && (spec.signals[LIST_IFACE]._methods || []).join() === 'getViewContent', 'app.json allows the read call');
+    check(gc.calls && gc.calls.inst === 'IC' && gc.calls.methods.getViewContent && gc.calls.methods.getViewContent.in[0].value === '$VIEW' && !gc.calls.methods.setViewConfig, 'the read calls listed with their arguments, not the setters');
+    check(spec.signals[LIST_IFACE] && (spec.signals[LIST_IFACE]._methods || []).join() === 'getViewContent,queryContent', 'app.json allows the read calls');
+    check(JSON.stringify(gc.calls.methods.queryContent.in[0].value) === '[{"viewId":"$VIEW","width":0}]', 'a call\'s argument skeleton from the datatypes');
+    check(cands.some((c) => c.role === 'probe' && c.name === 'nextTurnEvent') && !cands.some((c) => c.name === 'voiceGuidanceEnabled')
+        && (gc.probes || []).indexOf('AndroidAutoNavigation.nextTurnEvent:F') >= 0, 'other turn-like members watched and listed (the phone\'s guidance)');
     check(spec.signals[LIST_IFACE] && spec.signals[LIST_IFACE]._broadcasts.indexOf('guidanceEventList') >= 0 && spec.signals[LIST_IFACE]._instances === 'IC', 'app.json gets the event, optional');
 
     const stage = path.join(TMP, 'dist', 'hud_turn');

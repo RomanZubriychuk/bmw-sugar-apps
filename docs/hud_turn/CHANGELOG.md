@@ -1,5 +1,10 @@
 # HUD Turn — зміни
 
+## 0.5.1 (14.12.2026)
+
+- Фото з 0.5.0 під час маршруту в Android Auto: guidingProvider = ANDROID_AUTO, guidanceState = INACTIVE, nextIntersection і viewsContent порожні. Тобто повороти AA не йдуть через route box, хоча на HUD видно штатні стрілки BMW. Збірка в машині тепер шукає по всьому каталогу члени, названі як поворот/стрілка/маневр, у сервісах проєкції (Android Auto, CarPlay), HUD, щитка й навігації. До 12 з них додаток слухає (рядки «P» з формою значення, лише коли щось прийшло), а решту перелічує внизу сторінки діагностики.
+- Виклики getViewContent / queryContent відповідали «viewId: Not an array / Not a string». Тепер аргументи будуються з типів каталогу (масиви, структури). Коли блок пише, якого типу хоче аргумент, наступний виклик іде вже так. На сторінці видно, що надіслано (→) і що прийшло (←).
+
 ## 0.5.0 (14.12.2026)
 
 - Фото діагностики з машини: у сервісі route box (GuidanceEventList, 0xFB1B) немає події зі списком поворотів, лише registeredViews, viewsChanged і методи getViewContent, queryContent, getViewConfig, getViewportConfig. Тобто вміст route box тут читається викликом, а не надсилається.

@@ -140,20 +140,26 @@ function chart(cv, x, y, w, h, view, mode, L) {
 function diagnostics(cv, L, core, auto) {
     const dim = '#8a93a0', ok = '#2fd27a', warn = '#ffb31a', bad = '#ff4040';
     L('ДІАГНОСТИКА ДЖЕРЕЛ · ' + (CANDS.built || '') + ' · ' + (CANDS.note || '') + (auto ? ' · дані є, але не розібрані: сфотографуй цей екран' : ''), 40, 34, 20, auto ? warn : dim);
-    let y = 62;
-    core.guide.status().forEach((c) => {
+    let y = 60;
+    const all = core.guide.status();
+    // probes (members named like a turn in other services) only when something came from them
+    const rows = all.filter((c) => c.role !== 'probe' || c.count > 0);
+    rows.forEach((c) => {
+        if (y > 440) return;
         const col = c.error ? bad : c.hits ? ok : c.count ? warn : '#ffffff';
-        L((c.role === 'state' ? 'S ' : c.kind === 'method' ? 'M ' : 'L ') + c.name + (c.sig !== null && c.sig !== undefined ? '(' + c.sig + ')' : '') + (c.view ? ' [' + c.view + ']' : '') + ' (' + (c.kind || '?') + ') · ' + c.hits + '/' + c.count + ' розібрано'
-            + (c.age !== null ? ' · ' + c.age + ' с тому' : ' · нічого') + (c.error ? ' · ' + c.error.slice(0, 50) : ''), 40, y, 19, col);
-        y += 22;
-        // the last value's shape over up to 4 lines of 150 characters
-        const sh = c.shape || '';
-        for (let i = 0; i < sh.length && i < 600 && y < 470; i += 150) { L('   ' + sh.slice(i, i + 150), 40, y, 15, dim); y += 18; }
+        const tag = c.role === 'state' ? 'S ' : c.role === 'probe' ? 'P ' : c.kind === 'method' ? 'M ' : 'L ';
+        L(tag + c.name + (c.sig !== null && c.sig !== undefined ? '(' + c.sig + ')' : '') + (c.view ? ' [' + c.view + ']' : '') + ' · ' + c.hits + '/' + c.count
+            + (c.age !== null ? ' · ' + c.age + ' с' : '') + (c.error ? ' · ' + c.error.slice(0, 60) : ''), 40, y, 17, col);
+        y += 19;
+        // what was sent (a call) and the last value's shape, up to 2 lines of 160 characters
+        const sh = (c.args ? '→ ' + c.args + (c.shape ? '  ← ' : '') : '') + (c.shape || '');
+        for (let i = 0; i < sh.length && i < 320 && y < 460; i += 160) { L('   ' + sh.slice(i, i + 160), 40, y, 14, dim); y += 16; }
     });
-    const mem = CANDS.members || [];
-    L('У СЕРВІСАХ 0xFB1B / 0xFB1A: ' + (mem.length ? '' : 'немає списку (перевстанови з Store)'), 40, y + 6, 17, dim);
-    y += 26;
-    for (let i = 0; i < mem.length && y < 512; i += 4) { L(mem.slice(i, i + 4).join('   '), 40, y, 16, '#ffffff'); y += 20; }
+    const quiet = all.filter((c) => c.role === 'probe' && !c.count).length;
+    const probes = CANDS.probes || [];
+    L('ІНШІ ДЖЕРЕЛА ПОВОРОТІВ НА БЛОЦІ (' + probes.length + (quiet ? ', ' + quiet + ' слухаю, мовчать' : '') + '):', 40, y + 4, 16, dim);
+    y += 22;
+    for (let i = 0; i < probes.length && y < 516; i += 4) { L(probes.slice(i, i + 4).join('   '), 40, y, 14, '#ffffff'); y += 17; }
 }
 
 mgu.run({

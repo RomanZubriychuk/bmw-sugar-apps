@@ -7,7 +7,7 @@ const decode = require('../../apps/hud_turn/decode');
 const scene = require('../../apps/hud_turn/scene');
 const { picture, fmtDist } = require('../../apps/hud_turn/picture');
 const { Demo, CASES } = require('../../apps/hud_turn/demo');
-const { Guidance, rankViews, callArgs, strings } = require('../../apps/hud_turn/guidance');
+const { Guidance, rankViews, callArgs, strings, wantOf } = require('../../apps/hud_turn/guidance');
 
 let n = 0;
 const ok = (c, m) => { assert(c, m); n++; };
@@ -258,6 +258,27 @@ ok(cellsAround(49.98, 24.5, 25)[0] === '49_24' && cellsAround(49.98, 24.5, 25).i
         const st = gc.status().find((c) => /getViewContent/.test(c.name));
         ok(gc.m && gc.m.type === 'turn' && gc.m.dist === 300 && /getViewContent/.test(gc.m.src), 'a turn read by getViewContent: ' + JSON.stringify(gc.m && gc.m.type) + ' ' + asked.slice(0, 4));
         ok(asked[0] === 'getViewContent:IC.RB.Main' && st.hits > 0 && st.view === 'IC.RB.Main' && /viewName:string/.test(st.sig), 'the content call first, the route box view; on the page with its view and arguments');
+    }
+    /* ---- 0.5.1: arguments from the catalog's skeleton, fixed from the unit's errors ---- */
+    ok(JSON.stringify(wantOf('IC.RB.Main: viewId: Not an array')) === '{"path":"viewId","want":"array"}', 'the error names what it wants');
+    ok(JSON.stringify(callArgs({ in: [{ name: 'viewConfigs', type: 'Cfg[]', value: [{ viewId: '$VIEW', w: 0 }] }] }, 'CID.WidgetRB.Big')) === '{"viewConfigs":[{"viewId":"CID.WidgetRB.Big","w":0}]}', 'a skeleton gets the view');
+    ok(JSON.stringify(callArgs({ in: [{ name: 'viewId', type: 'utf8d', value: '$VIEW' }] }, 'V', [{ path: 'viewId', want: 'array' }])) === '{"viewId":["V"]}', 'an argument made an array');
+    ok(JSON.stringify(callArgs({ in: [{ name: 'c', type: 's', value: [{}] }] }, 'V', [{ path: 'c[0].viewId', want: 'string' }])) === '{"c":[{"viewId":"V"}]}', 'a member set by its path');
+    {
+        const sent = [];
+        const sig = {
+            watch: async () => ({ available: true }), proxy: async () => ({}),
+            call: async (p, m, a) => {
+                sent.push(JSON.stringify(a));
+                if (!Array.isArray(a.viewId)) throw new Error('viewId: Not an array');
+                return { content: payload('IC.RB.Main', [event(2, '200', 4, 'Naukova', 5)]) };
+            },
+        };
+        const gc = new Guidance(sig, log, [], os.tmpdir()).startCalls({ iface: 'x.GuidanceEventList', inst: 'IC', methods: {
+            getViewContent: { in: [{ name: 'viewId', type: 'utf8d', value: '$VIEW' }], out: [] } } });
+        for (let i = 0; i < 40 && !gc.m; i++) await new Promise((r) => setTimeout(r, 100));
+        clearTimeout(gc.callTimer);
+        ok(gc.m && gc.m.dist === 200 && sent[0] === '{"viewId":"IC.RB.Main"}' && sent[1] === '{"viewId":["IC.RB.Main"]}', 'retried as an array after "Not an array": ' + sent.slice(0, 3));
     }
     console.log('hud_turn unit: ' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
