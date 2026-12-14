@@ -34,8 +34,34 @@ function shape(v, depth) {
     if (Array.isArray(v)) return '[' + v.length + ': ' + (v.length && depth < 5 ? v.slice(0, 2).map((x) => shape(x, depth + 1)).join(' | ') : '') + ']';
     if (typeof v === 'object') return depth > 5 ? '{…}' : '{' + Object.keys(v).slice(0, 14).map((k) => k + ':' + shape(v[k], depth + 1)).join(',') + '}';
     if (typeof v === 'number') return String(Math.round(v * 1000) / 1000);
-    if (typeof v === 'string') return 's' + v.length;
+    // a name like a view's ("IC.RB.Main") shown; anything else (a road name) only by its length
+    if (typeof v === 'string') return /^[\x21-\x7e]{1,40}$/.test(v) ? JSON.stringify(v) : 's' + v.length;
     return typeof v;
+}
+
+/** Every string inside a value (the registered views' names). */
+function strings(v, out, depth) {
+    out = out || [];
+    depth = depth || 0;
+    if (depth > 6 || out.length > 20) return out;
+    if (typeof v === 'string') { if (v.length && v.length < 80) out.push(v); } else if (Array.isArray(v)) v.forEach((x) => strings(x, out, depth + 1));
+    else if (v && typeof v === 'object' && !Buffer.isBuffer(v)) Object.keys(v).forEach((k) => strings(v[k], out, depth + 1));
+    return out;
+}
+
+/** A view's name to ask the box for: the route box on the instrument cluster first. */
+function rankViews(names) {
+    const score = (n) => (/RB/.test(n) ? 4 : 0) + (/Main/i.test(n) ? 2 : 0) + (/^IC/i.test(n) ? 1 : 0) - (/HUD/i.test(n) ? 0 : 0);
+    return names.slice().sort((a, b) => score(b) - score(a));
+}
+
+/** A call's arguments from the catalog's in-arguments ({ name, type }): the view's name for a string, 0, true, {}. */
+function callArgs(sig, view) {
+    const a = {};
+    (sig && sig.in || []).forEach((x) => {
+        a[x.name] = x.type === 'string' ? view : x.type === 'bool' ? true : x.type === 'int' || x.type === 'float' || x.type === 'enum' ? 0 : x.type === 'array' ? [] : {};
+    });
+    return a;
 }
 
 class Guidance extends EventEmitter {
@@ -71,6 +97,49 @@ class Guidance extends EventEmitter {
         return this;
     }
 
+    /**
+     * On firmware where the route box's events are read by a call (GuidanceEventList.getViewContent and the like,
+     * seen in the car 2026-12-14: the service only sends registeredViews / viewsChanged), ask every second, for each
+     * registered view in turn until one reads as a route box. calls: guidance_candidates.js "calls".
+     */
+    startCalls(calls) {
+        if (!calls || !calls.methods || !Object.keys(calls.methods).length || !this.signals || !this.signals.proxy || !this.signals.call) return this;
+        const names = Object.keys(calls.methods).sort((a, b) => (/content/i.test(b) ? 1 : 0) - (/content/i.test(a) ? 1 : 0));
+        this.callCands = names.map((n) => Object.assign({ count: 0, hits: 0, misses: 0, error: null, logged: false, last: null, viewIx: 0 },
+            { iface: calls.iface, inst: calls.inst, name: n, kind: 'method', role: 'list', sig: calls.methods[n] }));
+        this.cands = this.cands.concat(this.callCands);
+        Promise.resolve(this.signals.proxy(calls.iface, calls.inst || '1')).then((p) => {
+            this.callProxy = p;
+            this.log.info('guidance: calls on ' + calls.iface + ': ' + names.join(', '));
+            const tick = () => this._ask().catch(() => {}).then(() => { this.callTimer = setTimeout(tick, 1000); });
+            tick();
+        }).catch((e) => this.callCands.forEach((c) => { c.error = 'proxy: ' + String(e && e.message || e).slice(0, 80); }));
+        return this;
+    }
+
+    async _ask() {
+        const views = rankViews(this.views && this.views.length ? this.views : ['IC.RB.Main']);
+        for (const c of this.callCands) {
+            const ok = c.hits > 0 && c.missRun < 5;
+            const view = views[(ok ? c.goodIx : c.viewIx) % views.length];
+            const args = callArgs(c.sig, view);
+            try {
+                const r = await Promise.race([this.signals.call(this.callProxy, c.name, args, 3000),
+                    new Promise((res, rej) => setTimeout(() => rej(new Error('no answer in 4 s')), 4000))]);
+                const before = c.hits;
+                c.error = null;
+                c.view = view;
+                this._value(c, r);
+                if (c.hits > before) { c.goodIx = views.indexOf(view); c.missRun = 0; return; }
+                c.missRun = (c.missRun || 0) + 1;
+            } catch (e) {
+                c.count++;
+                c.error = view + ': ' + String(e && e.message || e).slice(0, 90);
+            }
+            if (!ok) c.viewIx++;
+        }
+    }
+
     _keep(c, v) {
         try {
             const s = JSON.stringify(v, (k, x) => (x && x.type === 'Buffer' && Array.isArray(x.data) ? 'hex:' + Buffer.from(x.data).toString('hex') : x));
@@ -82,10 +151,12 @@ class Guidance extends EventEmitter {
         c.count++;
         c.last = mono();
         try { c.shape = shape(v).slice(0, 900); } catch (e) { c.shape = '?'; }
+        if (c.kind !== 'method' && /view/i.test(c.name)) { const names = strings(v); if (names.length) this.views = names; }
         try {
             if (c.role === 'state') {
-                const n = typeof v === 'number' ? v : v && typeof v === 'object' ? Object.keys(v).map((k) => v[k]).find((x) => typeof x === 'number') : null;
-                if (typeof n === 'number') { this.state[c.name] = n; c.hits++; }
+                const n = typeof v === 'number' || typeof v === 'string' ? v
+                    : v && typeof v === 'object' ? Object.keys(v).map((k) => v[k]).find((x) => typeof x === 'number' || typeof x === 'string') : null;
+                if (typeof n === 'number' || typeof n === 'string') { this.state[c.name] = n; c.hits++; }
                 return;
             }
             this._keep(c, v);
@@ -150,8 +221,9 @@ class Guidance extends EventEmitter {
         return this.cands.map((c) => ({
             name: c.iface.split('.').slice(-1)[0] + '.' + c.name, role: c.role, count: c.count, hits: c.hits, misses: c.misses,
             error: c.error, age: c.last ? Math.round((t - c.last) / 1000) : null, kind: c.kind, shape: c.shape || null,
+            view: c.view || null, sig: c.sig ? c.sig.in.map((a) => a.name + ':' + a.type).join(',') + (c.sig.in.length ? '' : ' ' + (c.sig.raw || '').slice(0, 120)) : null,
         }));
     }
 }
 
-module.exports = { Guidance, shape, mono };
+module.exports = { Guidance, shape, mono, strings, rankViews, callArgs };
