@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const EventEmitter = require('events');
 const decode = require('./decode');
+const phone = require('./phone');
 
 const SOCKET = '/run/hud-turn-d/ctl.sock';
 
@@ -30,6 +31,9 @@ class Tap extends EventEmitter {
         this.stat = null;
         this.members = {};     // short.member -> { n, len, hex, at, src, dst, decoded }
         this.saved = {};
+        this.phoneSt = null;   // { state, msg, via }: the line to the phone (ADB)
+        this.nav = null;       // the last navigation notifications: [{ pkg, texts, raw }]
+        this.navM = null;      // what they say as a manoeuvre
     }
 
     connect() {
@@ -63,6 +67,20 @@ class Tap extends EventEmitter {
     _ev(m) {
         if (m.ev === 'hello') { this.hello = m; return; }
         if (m.ev === 'stat') { this.stat = m; return; }
+        if (m.ev === 'phone') { this.phoneSt = m; this.log.info('hud-turn-d: phone ' + m.state + ' ' + (m.msg || '') + ' ' + (m.via || '')); return; }
+        if (m.ev === 'nav') {
+            this.nav = m.list || [];
+            this.nav.forEach((n) => {
+                const key = 'nav_' + n.pkg;
+                if (!this.saved[key] && this.dataDir) {
+                    this.saved[key] = true;
+                    try { fs.writeFileSync(path.join(this.dataDir, 'tap_' + key + '.json'), JSON.stringify(n, null, 1)); } catch (err) { /* read-only */ }
+                }
+            });
+            this.navM = phone.fromList(this.nav);
+            this.emit('phone', this.navM);
+            return;
+        }
         if (m.ev !== 'msg') return;
         const key = m.short + '.' + m.member;
         const buf = Buffer.from(m.hex || '', 'hex');
@@ -82,6 +100,16 @@ class Tap extends EventEmitter {
     lines() {
         if (!this.up) return ['hud-turn-d: ' + (this.lastErr === 'ENOENT' ? 'служба не встановлена (Store → компонент hud-turn-d)' : 'немає звʼязку (' + (this.lastErr || '…') + ')')];
         const out = [];
+        const p = this.phoneSt || {};
+        out.push('ТЕЛЕФОН: ' + (p.state === 'connected' ? 'підключено ' + (p.msg || '') + ' (' + (p.via || '') + ')'
+            : p.state === 'auth' ? 'дозволь налагодження на телефоні («Завжди дозволяти»)'
+                : p.state === 'searching' ? 'шукаю: увімкни налагодження USB або ADB по Wi‑Fi (порт 5555)' : (p.state || '…') + ' ' + (p.msg || ''))
+            + (this.nav ? ' · сповіщень навігації: ' + this.nav.length : ''));
+        (this.nav || []).forEach((n) => {
+            const t = n.texts || {};
+            out.push('N ' + n.pkg.split('.').pop() + ': ' + ['android.title', 'android.text', 'android.bigText', 'android.subText'].filter((k) => t[k]).map((k) => k.slice(8) + '=«' + t[k] + '»').join(' '));
+        });
+        if (this.nav && this.nav.length) out.push((this.navM ? '→ ' + this.navM.type + ' ' + this.navM.angle + '° ' + (this.navM.distText || '') + ' ' + (this.navM.road || '') + ' · РОЗІБРАНО' : '→ не розібрано'));
         const h = this.hello || {}, st = this.stat || {}, info = h.info || {};
         out.push('hud-turn-d ' + (h.version || '?') + ' · кадрів ' + (st.frames || 0) + ' · SOME/IP ' + (st.someip || 0) + ' · наших ' + (st.matched || 0)
             + (st.error ? ' · ПОМИЛКА ' + st.error : '') + ' · сервісів ' + ((h.services || []).length) + ' · локальних сокетів ' + (info.localSockets || 0)

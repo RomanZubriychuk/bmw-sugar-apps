@@ -55,6 +55,11 @@ function background(bg) {
     // the root service that watches the network for the cluster's guidance calls (Android Auto, CarPlay), if installed
     const tap = new Tap(log, bg.dataDir).connect();
     tap.on('route', (r, src) => guide.set(decode.first(r.events), src));
+    // the phone's navigation notification (Google Maps / Waze over ADB): Android Auto's turns
+    tap.on('phone', (m) => {
+        if (m) guide.set(m, 'phone.' + String(m.app || '').split('.').pop());
+        else if (guide.m && /^phone/.test(guide.m.src || '')) guide.set(null, 'phone');
+    });
     const hud = new Hud(bg.spec.id, log, () => ({
         size: settings.get('size') || 100, hudX: settings.get('hudX') || 0, hudY: settings.get('hudY') || 0,
         socketPath: bg.spec.config && bg.spec.config.socketPath,
@@ -199,7 +204,7 @@ mgu.run({
             const t = ctx.theme(), cv = ctx.canvas(W, H).clear(t.bg);
             const L = (s, x, y, size, c) => cv.text(String(s), x, y, size, c || '#ffffff', { literal: true });
             // values come from the route box but none reads as one: the diagnostics by themselves (for a photo)
-            const stuck = !st.test.active && core.guide.status().some((c) => c.role === 'list' && c.count > 0) && !core.guide.status().some((c) => c.hits > 0 && c.role === 'list');
+            const stuck = !st.test.active && !(core.guide.m && /^(phone|tap)/.test(core.guide.m.src || '')) && core.guide.status().some((c) => c.role === 'list' && c.count > 0) && !core.guide.status().some((c) => c.hits > 0 && c.role === 'list');
             if (st.diag || stuck) { diagnostics(cv, L, core, stuck && !st.diag); await ui.image('MAIN_GFX', cv); return; }
             const dim = '#8a93a0', ok = '#2fd27a', warn = '#ffb31a', bad = '#ff4040';
             const style = settings.get('style') || 'ribbon', mode = settings.get('bendMode') || 'steps';

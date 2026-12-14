@@ -1,10 +1,10 @@
 {
   "id": "hud-turn-d",
   "kind": "tool",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
-  "title": "HUD Turn network service",
-  "description": "The car side of HUD Turn's live turns from Android Auto and CarPlay: watches the unit's network read-only (never sends anything) for the SOME/IP messages of the instrument cluster's guidance services (RICServiceGuidance: ric_setManeuverData ...) and passes them to the HUD Turn app over /run/hud-turn-d/ctl.sock",
+  "title": "HUD Turn service",
+  "description": "The car side of HUD Turn's live turns from Android Auto: reads the phone's Google Maps / Waze navigation notification over ADB (USB or Wi-Fi port 5555, DeX Drive's key when there), and watches the unit's network read-only (never sends anything to the car) for the cluster's guidance SOME/IP messages; passes both to the HUD Turn app over /run/hud-turn-d/ctl.sock",
   "requires": {
     "mgu-deploy": "0.7.0"
   },
@@ -14,18 +14,36 @@
     "ID7"
   ],
   "files": [
-    { "path": "hud-turn-d", "from": "hud-turn-d", "mode": "0755" },
-    { "path": "check.sh", "from": "check.sh", "mode": "0755" },
-    { "path": "LICENSE", "from": "LICENSE", "mode": "0644" }
+    {
+      "path": "hud-turn-d",
+      "from": "hud-turn-d",
+      "mode": "0755"
+    },
+    {
+      "path": "check.sh",
+      "from": "check.sh",
+      "mode": "0755"
+    },
+    {
+      "path": "LICENSE",
+      "from": "LICENSE",
+      "mode": "0644"
+    }
   ],
   "check": [
     "check.sh"
   ],
   "units": [
-    { "name": "hud-turn-d.service", "from": "hud-turn-d.service" }
+    {
+      "name": "hud-turn-d.service",
+      "from": "hud-turn-d.service"
+    }
   ],
   "enable": [
-    { "unit": "hud-turn-d.service", "target": "multi-user.target" }
+    {
+      "unit": "hud-turn-d.service",
+      "target": "multi-user.target"
+    }
   ],
   "restart": [
     "hud-turn-d.service"

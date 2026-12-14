@@ -78,4 +78,4 @@ Tested on a PC: `node test/hud_turn/unit.js`, `node test/hud_turn/e2e.js` (incl.
 
 ## The hud-turn-d service
 
-An optional root service (`native/hud_turn`, installed by the Store with the app) only reads the unit's network traffic and sends nothing. It looks for the cluster's guidance SOME/IP messages (RICServiceGuidance), where Android Auto's turns are expected. What it sees is the first block of the diagnostics page. Build: `sh tools/hud_turn/build_native.sh`.
+An optional root service (`native/hud_turn`, installed by the Store with the app) only reads the unit's network traffic and sends nothing. It looks for the cluster's guidance SOME/IP messages (RICServiceGuidance). Since 0.2.0 it also reads the phone's Google Maps / Waze navigation notification over ADB: that is where Android Auto's turns come from. The phone needs USB debugging (and, for Wi-Fi, `adb tcpip 5555` after each phone restart); tap "Always allow" on the first connection. What it sees is the first block of the diagnostics page. Build: `sh tools/hud_turn/build_native.sh`.

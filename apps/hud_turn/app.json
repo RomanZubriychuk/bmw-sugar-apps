@@ -1,13 +1,13 @@
 {
   "id": "hud_turn",
   "title": "HUD Turn",
-  "description": "The navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on far away, then bending 15, 25, 35, 45 degrees as the junction comes closer, and to the turn's own angle at the junction. From BMW's navigation and from CarPlay / Android Auto (Google Maps, Waze, Apple Maps) through the car's route box. Five styles: neon band, chevrons, raised 3D arrow, 3D street, thin line. Test mode on the page.\n\nWhat's new in 0.6.0:\n• a root service, hud-turn-d (installed with the app), watches the unit's network read-only for the cluster's guidance messages (RICServiceGuidance), where Android Auto's and CarPlay's turns are expected; what it sees is shown first on the diagnostics page\n0.5.x: route box by a call, other turn sources; 0.4.4: chevron pulse; 0.4.0–0.4.3: tilt, text sides, diagnostics; 0.3.0: OSM angles, GPU",
+  "description": "The navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on far away, then bending 15, 25, 35, 45 degrees as the junction comes closer, and to the turn's own angle at the junction. From BMW's navigation and from CarPlay / Android Auto (Google Maps, Waze, Apple Maps) through the car's route box. Five styles: neon band, chevrons, raised 3D arrow, 3D street, thin line. Test mode on the page.\n\nWhat's new in 0.7.0:\n• Android Auto's turns from the phone: the hud-turn-d service reads the Google Maps / Waze navigation notification over ADB (USB debugging, or ADB over Wi-Fi on port 5555; DeX Drive's key works) and the arrow follows it; the diagnostics page shows the phone and the notification's text\n0.6.0: network watch (AA's turns do not travel the network); 0.5.x: route box by a call; 0.4.x: tilt, text sides, chevron pulse; 0.3.0: OSM angles, GPU",
   "texts": {
     "uk": {
-      "description": "Наступний поворот навігації на HUD стрілкою в перспективі, ніби на дорозі попереду: здалеку прямо, ближче до перехрестя вигинається на 15, 25, 35, 45° і на самому перехресті на кут повороту. З навігації BMW і з CarPlay / Android Auto (Google Maps, Waze, Apple Maps) через route box машини. П'ять стилів: неонова стрічка, шеврони, об'ємна 3D-стрілка, вулиця в 3D, тонка лінія. Тестовий режим на сторінці.\n\nНове у 0.6.0:\n• root-служба hud-turn-d (ставиться разом із додатком) лише читає мережу блоку й шукає повідомлення навігації щитка (RICServiceGuidance), де очікуємо повороти Android Auto і CarPlay; що вона бачить, видно першим на сторінці діагностики\n0.5.x: route box викликом, інші джерела; 0.4.4: пульсування шевронів; 0.4.0–0.4.3: нахил, текст, діагностика; 0.3.0: кути з OSM, GPU"
+      "description": "Наступний поворот навігації на HUD стрілкою в перспективі, ніби на дорозі попереду: здалеку прямо, ближче до перехрестя вигинається на 15, 25, 35, 45° і на самому перехресті на кут повороту. З навігації BMW і з CarPlay / Android Auto (Google Maps, Waze, Apple Maps) через route box машини. П'ять стилів: неонова стрічка, шеврони, об'ємна 3D-стрілка, вулиця в 3D, тонка лінія. Тестовий режим на сторінці.\n\nНове у 0.7.0:\n• повороти Android Auto з телефона: служба hud-turn-d читає через ADB сповіщення навігації Google Maps / Waze (налагодження USB або ADB по Wi‑Fi на порту 5555; ключ DeX Drive підходить), і стрілка йде за ним; на сторінці діагностики видно телефон і текст сповіщення\n0.6.0: перехоплення мережі (повороти AA мережею не йдуть); 0.5.x: route box викликом; 0.4.x: нахил, текст, пульсування; 0.3.0: OSM, GPU"
     }
   },
-  "version": "0.6.0",
+  "version": "0.7.0",
   "vendor": "custom",
   "loggingId": "OAHT",
   "iconGlyph": "AR",
@@ -17,7 +17,7 @@
   ],
   "requires": {
     "cluster-render": "0.5.1",
-    "hud-turn-d": "0.1.0"
+    "hud-turn-d": "0.2.0"
   },
   "config": {
     "socketPath": "/dev/shm/cluster-render/render.sock",

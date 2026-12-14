@@ -1,5 +1,11 @@
 # HUD Turn — changes
 
+## 0.7.0 (2026-12-14)
+
+- 0.6.0 in the car: the service saw 428 thousand SOME/IP messages, but none of RICServiceGuidance, even with an AA route running and BMW's arrow on the HUD. AA's turns do not travel the network.
+- AA's turns now come from the phone. **hud-turn-d 0.2.0** connects to the phone over ADB (USB, or Wi-Fi on port 5555; DeX Drive's key, which the phone already trusts, or its own). Every second it reads `dumpsys notification --noredact` and passes the Google Maps and Waze notification texts to the app. The app reads the manoeuvre's kind, side, angle, distance and road from them (Ukrainian, Russian, English, Polish, German), and the arrow follows. Google Maps comes before Waze.
+- The diagnostics page shows the phone's state, the notification texts ("N maps: title=… text=…") and how they were read. Each app's first notification is saved as `tap_nav_<package>.json`.
+
 ## 0.6.0 (2026-12-14)
 
 - New root service **hud-turn-d** (`native/hud_turn`, the Store installs it with the app). It only reads the unit's network traffic through AF_PACKET and never sends anything. From that traffic it takes the SOME/IP messages of RICServiceGuidance*, AndroidAutoProjectedManager, CarPlayManager, GuidanceEventList and Guidance (ids from the unit's catalog) and passes them to the app.

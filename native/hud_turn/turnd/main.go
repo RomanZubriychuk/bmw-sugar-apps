@@ -16,6 +16,8 @@
 //	daemon -> app: {"ev":"hello","version":"..","services":[{"id":"0x..","iface":"..","members":N}],"info":{..}}
 //	               {"ev":"msg","svc":"0x..","short":"RICServiceGuidance","member":"ric_setManeuverData","method":"0x..",
 //	                "type":0,"rc":0,"proto":"tcp","src":"..","dst":"..","len":N,"hex":"..","n":count}
+//	               {"ev":"phone","state":"searching|auth|connecting|connected|error","msg":"..","via":".."}
+//	               {"ev":"nav","list":[{"pkg":"com.google.android.apps.maps","texts":{"android.title":"..",..},"raw":".."}]}
 //	               {"ev":"stat","frames":N,"someip":N,"matched":N,"top":[["0x..",N],..],"offers":{"0x..":"ip"},"error":".."}
 package main
 
@@ -37,7 +39,7 @@ import (
 )
 
 // Version is the tool's version (component.json).
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 const maxHex = 8192
 
@@ -62,6 +64,7 @@ type daemon struct {
 	info     map[string]interface{}
 	sock     string
 	group    int
+	phoneSt  map[string]interface{}
 }
 
 type client struct {
@@ -275,6 +278,12 @@ func (d *daemon) serve(c *client) {
 	d.mu.Unlock()
 	c.send(d.hello())
 	c.send(d.stat())
+	d.mu.Lock()
+	ps := d.phoneSt
+	d.mu.Unlock()
+	if ps != nil {
+		c.send(ps)
+	}
 	for _, m := range lasts {
 		c.send(m)
 	}
@@ -321,6 +330,8 @@ func main() {
 	sock := flag.String("sock", "/run/hud-turn-d/ctl.sock", "control socket")
 	group := flag.Int("group", 12202, "the apps' group, which may use the socket")
 	catalog := flag.String("catalog", "/etc/oap/someip/someip-interfaces.json", "the unit's interface catalog")
+	state := flag.String("state", "/var/opt/hud-turn-data", "folder for the ADB key (if DeX Drive's is not there) and the phone's address")
+	noPhone := flag.Bool("no-phone", false, "do not look for the phone")
 	flag.Parse()
 	d := &daemon{clients: map[*client]bool{}, seen: map[uint16]uint64{}, offers: map[string]string{},
 		members: map[string]*member{}, lastMsgs: map[string]map[string]interface{}{}, sock: *sock, group: *group}
@@ -350,6 +361,9 @@ func main() {
 			time.Sleep(5 * time.Second)
 		}
 	}()
+	if !*noPhone {
+		go d.phoneLoop(*state)
+	}
 	for range time.Tick(5 * time.Second) {
 		d.broadcast(d.stat())
 	}
