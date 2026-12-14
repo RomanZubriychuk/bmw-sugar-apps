@@ -22,8 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -38,7 +38,16 @@ jobs:
       - name: Build
         env:
           LINK_KEYSTORE_PASSWORD: ${{ secrets.HUD_LINK_KEYSTORE_PASSWORD }}
-        run: gradle -p native/hud_turn/android --no-daemon assembleRelease
+        run: |
+          set -o pipefail
+          gradle -p native/hud_turn/android --no-daemon --stacktrace assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Log on failure
+        # the build's log on the branch actions/hud-turn-link-log, readable without the Actions UI
+        if: failure()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan log-tmp && git rm -rfq . && cp "$RUNNER_TEMP/build.log" build.log 2>/dev/null || echo "no build log (an earlier step failed)" > build.log
+          git add build.log && git commit -qm "hud-turn-link build log $GITHUB_RUN_ID" && git push -f origin HEAD:actions/hud-turn-link-log
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
