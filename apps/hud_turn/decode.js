@@ -221,10 +221,19 @@ function fromValue(v) {
     return lists.find((l) => l.screen === SCREEN) || lists.find((l) => l.screen && /^IC\./.test(l.screen)) || lists[0];
 }
 
-/** The first manoeuvre of a list (empty slots skipped only before a later one: the box rebuilding itself). */
+/**
+ * The first manoeuvre of a list, and the one after it as .next (with .gap, the metres between them: its distance
+ * counts from the car when it is more than the first's, otherwise from the first manoeuvre). null: none.
+ */
 function first(events) {
-    for (const e of events || []) { const m = maneuver(e); if (m) return m; }
-    return null;
+    const ms = (events || []).map(maneuver).filter((m) => m);
+    if (!ms.length) return null;
+    const m = ms[0], n = ms[1];
+    if (n) {
+        const gap = n.dist === null || m.dist === null ? null : n.dist > m.dist ? n.dist - m.dist : n.dist;
+        m.next = Object.assign({}, n, { gap });
+    }
+    return m;
 }
 
 module.exports = { KIND, SCREEN, parseDistance, roadText, maneuver, parseBytes, fromValue, findEvents, eventFromObject, first, strings };

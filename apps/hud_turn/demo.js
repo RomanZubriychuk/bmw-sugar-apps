@@ -16,6 +16,10 @@ const CASES = [
     { name: 'Тримайтеся правіше', m: { type: 'fork', angle: 20, road: 'М-06 Київ' } },
     { name: 'Кільце, 3-й виїзд (ліворуч)', m: { type: 'roundabout', angle: -90, exit: 270, exitNumber: 3, road: 'вул. Липова' } },
     { name: 'Кільце, 1-й виїзд (праворуч)', m: { type: 'roundabout', angle: 90, exit: 90, exitNumber: 1, road: 'вул. Сонячна' } },
+    { name: 'Кільце, 2-й виїзд (прямо)', m: { type: 'roundabout', angle: 0, exit: 360, exitNumber: 2, road: 'просп. Перемоги' } },
+    { name: 'Розв\'язка: праворуч і одразу ліворуч', m: { type: 'turn', angle: 90, road: 'вул. Наукова', next: { type: 'turn', angle: -90, gap: 80, road: 'вул. Стрийська' } } },
+    { name: 'З\'їзд: правіше, потім праворуч', m: { type: 'fork', angle: 20, road: 'Окружна', next: { type: 'turn', angle: 90, gap: 150, road: 'вул. Персенківка' } } },
+    { name: 'Кільце, потім ліворуч', m: { type: 'roundabout', angle: 90, exit: 90, exitNumber: 1, road: 'вул. Зелена', next: { type: 'turn', angle: -90, gap: 60, road: 'вул. Козельницька' } } },
     { name: 'Розворот', m: { type: 'uturn', angle: -180, road: '' } },
     { name: 'Прибуття праворуч', m: { type: 'arrive', side: 'right', angle: 0, road: 'Пункт призначення' } },
 ];
@@ -37,7 +41,9 @@ class Demo {
         const c = CASES[this.run.list[i]], s = t - i * per;
         const dist = Math.max(0, FROM * (1 - s / RUN_S));
         const shown = dist >= 1000 ? (Math.round(dist / 100) / 10).toFixed(1).replace('.', ',') : String(Math.round(dist / 10) * 10);
-        return { name: c.name, m: Object.assign({ dist, distText: shown, src: 'test' }, c.m), dist, index: this.run.list[i] };
+        const m = Object.assign({ dist, distText: shown, src: 'test' }, c.m);
+        if (m.next) m.next = Object.assign({ dist: dist + m.next.gap }, m.next);
+        return { name: c.name, m, dist, index: this.run.list[i] };
     }
 }
 

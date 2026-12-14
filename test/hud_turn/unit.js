@@ -43,6 +43,13 @@ ok(m3.type === 'fork' && m3.angle === -20, 'bytes: keep left');
 ok(decode.first(decode.fromValue(payload('IC.RB.Main', [event(7), event(7)])).events) === null, 'bytes: empty box');
 ok(decode.fromValue(Buffer.from('nothing here at all, not a route box')) === null, 'bytes: not a route box');
 
+// two manoeuvres: the second 380 m from the car, 80 m after the first
+const p2 = payload('IC.RB.Main', [event(2, '300', 4, 'A', 5), event(2, '380', 4, 'B', 2)]);
+const mc = decode.first(decode.fromValue(p2).events);
+ok(mc.next && mc.next.angle === -90 && mc.next.gap === 80, 'the next manoeuvre and the gap to it ' + JSON.stringify(mc.next));
+const p3 = payload('IC.RB.Main', [event(2, '300', 4, 'A', 5), event(2, '90', 4, 'B', 2)]);
+ok(decode.first(decode.fromValue(p3).events).next.gap === 90, 'a second distance smaller than the first counts from the first');
+
 /* ---- the kit's object, member names not known in advance ---- */
 const obj = { screens: [{ name: 'CID.WidgetRB.Big', events: [{ type: 2, value: { distance: '9', unit: 4, text: 'x', direction: 2 } }] },
     { name: 'IC.RB.Main', events: [{ type: 2, value: { distanceText: '150', distanceUnit: 4, roadName: 'Shevchenka', guidingType: 3 } }, { type: 7 }] }] };
@@ -68,6 +75,23 @@ const b = new scene.Bender(90);
 b.reset(0); b.step(90, 1000);
 ok(b.step(90, 1500) === 45, 'the bend eases at 90°/s');
 ok(scene.depth(400) > scene.depth(100) && scene.depth(0) === 6.5, 'the junction comes closer');
+
+/* ---- complex junctions and roundabouts ---- */
+const near = Object.assign({ dist: 40 }, mc);
+ok(scene.chainOf(near, 200, 45) && scene.chainOf(near, 200, 45).gap === 80, 'two manoeuvres 80 m apart: drawn as one way');
+ok(scene.chainOf(near, 50, 45) === null, 'not when the gap is over the setting');
+ok(scene.chainOf({ type: 'turn', angle: 90 }, 200, 45) === null, 'no next: no chain');
+const plain = scene.centerline({ type: 'turn', angle: 90 }, 90, 8), chained = scene.centerline(near, 90, 8, scene.chainOf(near, 200, 90));
+const endH = (pts) => { const a = pts[pts.length - 2], b2 = pts[pts.length - 1]; return Math.round(Math.atan2(b2[0] - a[0], b2[1] - a[1]) * 180 / Math.PI); };
+ok(endH(plain) === 90 && endH(chained) === 0, 'right then left ends heading straight on: ' + endH(chained));
+const ex = scene.ringExits({ type: 'roundabout', exit: 270, exitNumber: 3 });
+ok(ex.length === 3 && ex[2].take && ex[2].travel === 270 && ex[0].travel === 90 && ex[0].number === 1, 'roundabout: three exits up to the third, the third taken');
+ok(scene.ringExits({ type: 'roundabout', exit: 90, exitNumber: 0 }).length === 1, 'no number: only the exit to take');
+// the badge: the picture has the colour's disc with the number where the exit is
+const rb = { type: 'roundabout', exit: 90, exitNumber: 1, angle: 90 };
+const off = picture({ m: rb, dist: 40, bend: 0 }, { style: 'minimal', complex: 'off' }), on = picture({ m: rb, dist: 40, bend: 0 }, { style: 'minimal' });
+const litOf = (cv) => { let k = 0; for (let i = 0; i < cv.d.length; i += 4) if (cv.d[i + 1] > 100) k++; return k; };
+ok(litOf(on) > litOf(off) + 1000, 'automatic draws the ring, the exits and the badge (' + litOf(on) + ' vs ' + litOf(off) + ')');
 
 /* ---- every style and manoeuvre draws, inside the picture ---- */
 for (const style of scene.STYLES) {

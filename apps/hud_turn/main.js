@@ -27,6 +27,12 @@ const BUTTONS = { BTN_TEST: 'Тест: наступний маневр', BTN_DEM
 const STYLE_NAMES = { ribbon: 'Неонова стрічка', chevrons: 'Шеврони', solid: 'Обʼємна 3D-стрілка', street: 'Вулиця в 3D', minimal: 'Тонка лінія' };
 const FRAME_MS = 150;
 
+/** The picture's settings. */
+function look(settings) {
+    return { style: settings.get('style') || 'ribbon', color: settings.get('color') || 'cyan', text: settings.get('text') !== false,
+        complex: settings.get('complex') || 'auto', maxGap: settings.get('maxGap') || 200 };
+}
+
 function background(bg) {
     const { settings, signals, log } = bg;
     const st = { speed: null, speedT: 0, view: null, test: new Demo(), testIndex: -1, frames: 0, drawMs: 0, saved: null };
@@ -65,14 +71,14 @@ function background(bg) {
             const flow = style === 'chevrons' && settings.get('flow') !== false;
             const phase = flow ? (now % 1000) / 1000 : 0;
             st.view = m ? { m, dist: m.dist, bend, phase, test: testName, target } : null;
-            const key = m ? [m.type, m.angle, m.exit, m.road, fmtDist(m.dist), Math.round(bend * 2), flow ? Math.round(phase * 8) : 0, style,
+            const key = m ? [m.type, m.angle, m.exit, m.exitNumber, m.road, m.next ? [m.next.type, m.next.angle, m.next.gap].join(',') : '', settings.get('complex'), settings.get('maxGap'), fmtDist(m.dist), Math.round(bend * 2), flow ? Math.round(phase * 8) : 0, style,
                 settings.get('color'), settings.get('text'), settings.get('hudBright')].join('|') : 'off';
             if (key === lastKey || now - lastPaint < FRAME_MS) return;
             lastKey = key;
             lastPaint = now;
             if (!m || settings.get('showHud') === false) { hud.show(null); return; }
             const t0 = Date.now();
-            const cv = picture(st.view, { style, color: settings.get('color') || 'cyan', text: settings.get('text') !== false, bright: (settings.get('hudBright') || 100) / 100 });
+            const cv = picture(st.view, Object.assign(look(settings), { bright: (settings.get('hudBright') || 100) / 100 }));
             st.drawMs = Date.now() - t0;
             st.frames++;
             hud.show(cv);
@@ -131,7 +137,7 @@ mgu.run({
             const pw = 720, k = pw / scene.SIZE[0], ph = Math.round(scene.SIZE[1] * k);
             cv.roundRect(36, 80, pw + 8, ph + 8, 12, [0, 0, 0, 255]);
             if (cv.clip) cv.clip(40, 84, pw, ph);
-            drawPicture(placed(cv, 40, 84, k), view, { style, color: settings.get('color') || 'cyan', text: settings.get('text') !== false });
+            drawPicture(placed(cv, 40, 84, k), view, look(settings));
             if (cv.noclip) cv.noclip();
             if (!st.view) L('приклад (немає маршруту)', 56, 84 + ph - 12, 18, dim);
             chart(cv, 790, 80, 770, 330, st.view, mode, L);
