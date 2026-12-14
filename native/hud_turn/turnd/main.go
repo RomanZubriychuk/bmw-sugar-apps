@@ -19,6 +19,7 @@
 //	               {"ev":"phone","state":"searching|auth|connecting|connected|error","msg":"..","via":".."}
 //	               {"ev":"link","state":"searching|connected","msg":"..","via":"ip:47123"} (HUD Turn Link on the phone)
 //	               {"ev":"nav","list":[{"pkg":"com.google.android.apps.maps","texts":{"android.title":"..",..},"raw":".."}]}
+//	               {"ev":"inside","procs":[..],"dlt":"..","journal":"..","lines":N,"found":[{"src":"dlt APID/CTID","text":"..","n":N}]}
 //	               {"ev":"stat","frames":N,"someip":N,"matched":N,"top":[["0x..",N],..],"offers":{"0x..":"ip"},"error":".."}
 package main
 
@@ -40,7 +41,7 @@ import (
 )
 
 // Version is the tool's version (component.json).
-const Version = "0.3.1"
+const Version = "0.4.0"
 
 const maxHex = 8192
 
@@ -67,6 +68,7 @@ type daemon struct {
 	group    int
 	phoneSt  map[string]interface{}
 	linkSt   map[string]interface{}
+	insideEv map[string]interface{}
 }
 
 type client struct {
@@ -289,6 +291,12 @@ func (d *daemon) serve(c *client) {
 	if ls != nil {
 		c.send(ls)
 	}
+	d.mu.Lock()
+	ie := d.insideEv
+	d.mu.Unlock()
+	if ie != nil {
+		c.send(ie)
+	}
 	for _, m := range lasts {
 		c.send(m)
 	}
@@ -370,6 +378,7 @@ func main() {
 		go d.phoneLoop(*state)
 		go d.linkLoop(*state)
 	}
+	go d.insideLoop()
 	for range time.Tick(5 * time.Second) {
 		d.broadcast(d.stat())
 	}

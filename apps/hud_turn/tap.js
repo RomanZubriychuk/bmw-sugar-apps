@@ -70,6 +70,15 @@ class Tap extends EventEmitter {
         if (m.ev === 'stat') { this.stat = m; return; }
         if (m.ev === 'link') { this.linkSt = m; this.log.info('hud-turn-d: link ' + m.state + ' ' + (m.msg || '') + ' ' + (m.via || '')); return; }
         if (m.ev === 'phone') { this.phoneSt = m; this.log.info('hud-turn-d: phone ' + m.state + ' ' + (m.msg || '') + ' ' + (m.via || '')); return; }
+        if (m.ev === 'inside') {
+            this.inside = m;
+            const f = m.found || [];
+            if (f.length && this.dataDir && f.length !== this.insideSaved) {
+                this.insideSaved = f.length;
+                try { fs.writeFileSync(path.join(this.dataDir, 'tap_inside.json'), JSON.stringify(m, null, 1)); } catch (err) { /* read-only */ }
+            }
+            return;
+        }
         if (m.ev === 'nav') {
             this.nav = m.list || [];
             this.nav.forEach((n) => {
@@ -103,6 +112,13 @@ class Tap extends EventEmitter {
         if (!this.up) return ['hud-turn-d: ' + (this.lastErr === 'ENOENT' ? 'служба не встановлена (Store → компонент hud-turn-d)' : 'немає звʼязку (' + (this.lastErr || '…') + ')')];
         const out = [];
         const p = this.phoneSt || {}, lk = this.linkSt || {};
+        const ins = this.inside;
+        if (ins) {
+            const f = ins.found || [];
+            out.push('ВСЕРЕДИНІ БЛОКУ: DLT ' + (ins.dlt || '…') + ' · journal ' + (ins.journal || '…') + ' · рядків ' + (ins.lines || 0) + ' · знайдено ' + f.length);
+            if ((ins.procs || []).length) out.push('   процеси: ' + ins.procs.join(' ').slice(0, 200));
+            f.slice(0, 4).forEach((x) => out.push('B ' + x.src + ' ×' + x.n + ': ' + String(x.text || '').slice(0, 160)));
+        }
         out.push('HUD TURN LINK: ' + (lk.state === 'connected' ? 'підключено ' + (lk.msg || '') + ' (' + (lk.via || '') + ')'
             : 'не знайдено (постав HUD Turn Link і дай доступ до сповіщень)'));
         if (lk.state !== 'connected' && lk.msg) out.push('   ' + lk.msg.slice(0, 300));

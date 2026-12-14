@@ -28,6 +28,7 @@ const srv = net.createServer((c) => {
     const line = JSON.stringify({ ev: 'msg', short: 'RICServiceGuidance', member: 'ric_setManeuverListData', len: 99, hex: box('200', 5, 'Naukova').toString('hex'), n: 1, proto: 'udp', src: 'a', dst: 'b' }) + '\n';
     send({ ev: 'link', state: 'connected', msg: 'HUD Turn Link 0.1.0', via: '172.16.222.50:47123' });
     send({ ev: 'phone', state: 'connected', msg: 'SM-S928B', via: 'tcp 172.16.222.50:5555' });
+    send({ ev: 'inside', procs: ['aaproxy/812'], dlt: 'connected', journal: 'following', lines: 5000, found: [{ src: 'dlt AAPS/NAV', text: 'onNavigationStatus maneuver TURN_RIGHT 200m', n: 3, t: 1 }] });
     send({ ev: 'nav', list: [{ pkg: 'com.waze', texts: { 'android.title': 'Turn left', 'android.text': 'in 300 m onto Main St' } },
         { pkg: 'com.google.android.apps.maps', texts: { 'android.title': '200 m', 'android.text': 'Поверніть праворуч на вул. Наукова' } }] });
     c.write(line.slice(0, 50));
@@ -50,11 +51,12 @@ srv.listen(sock, async () => {
     assert(ph && ph.type === 'turn' && ph.angle === 90 && ph.dist === 200 && ph.road === 'вул. Наукова' && ph.app === 'com.google.android.apps.maps', 'Google Maps first: ' + JSON.stringify(ph));
     assert(/ТЕЛЕФОН \(ADB\): підключено SM-S928B/.test(L) && /HUD TURN LINK: підключено HUD Turn Link 0.1.0/.test(L) && /N maps: title=«200 m» text=«Поверніть праворуч/.test(L) && /→ turn 90° 200 m вул. Наукова · РОЗІБРАНО/.test(L), 'the phone and its notifications on the page');
     assert(fs.existsSync(path.join(dir, 'tap_nav_com.waze.json')), 'each app\'s notification saved');
+    assert(/ВСЕРЕДИНІ БЛОКУ: DLT connected · journal following · рядків 5000 · знайдено 1/.test(L) && /процеси: aaproxy\/812/.test(L) && /B dlt AAPS\/NAV ×3: onNavigationStatus maneuver TURN_RIGHT/.test(L) && fs.existsSync(path.join(dir, 'tap_inside.json')), 'what the unit\'s own logs say on the page');
     t.close();
     srv.close();
     const none = new Tap(log, dir, path.join(dir, 'nope.sock')).connect();
     await new Promise((r) => setTimeout(r, 100));
     assert(/не встановлена/.test(none.lines()[0]), 'no service: the page says so');
     none.close();
-    console.log('hud_turn tap: 9 checks passed');
+    console.log('hud_turn tap: 10 checks passed');
 });
