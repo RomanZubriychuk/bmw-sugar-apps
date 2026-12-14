@@ -257,33 +257,68 @@ def guidance_members(db):
     return out[:80]
 
 
-def type_kind(db, ref, depth=0):
-    """A datatype in a word for building a call's arguments: string, int, float, bool, enum, struct, array, union."""
+def skeleton(db, ref, depth=0):
+    """A value of a catalog datatype to call with: "$VIEW" for a string (the app puts a view's name there), 0, true,
+    [one element] for an array, {members} for a struct."""
     types = db.get('datatypes') or {}
-    if not isinstance(ref, str):
-        return '?'
-    low = ref.lower()
-    if low in ('string', 'bytebuffer') or 'string' in low and ref not in types:
-        return 'string'
-    if ref not in types:
-        if re.match(r'^(u?int\d*|uint|int)$', low):
-            return 'int'
-        if low in ('float', 'double'):
-            return 'float'
+    if not isinstance(ref, str) or depth > 8:
+        return {}
+    d = types.get(ref)
+    if not isinstance(d, dict):
+        low = ref.lower()
+        if 'string' in low or 'utf' in low or 'char' in low:
+            return '$VIEW'
         if low in ('boolean', 'bool'):
-            return 'bool'
-        return low
-    d = types[ref]
+            return True
+        if re.match(r'^(u?int\d*|uint|int|float|double|byte|u?short|u?long)$', low):
+            return 0
+        return 0 if re.search(r'int|num|count|id$', low) else '$VIEW'
     t = (d.get('type') or '').lower()
-    if t == 'typedef' and depth < 6:
-        return type_kind(db, d.get('dataRef') or d.get('baseType'), depth + 1)
-    if t == 'enumeration' or t == 'enum':
-        return 'enum'
-    return t or '?'
+    if t == 'typedef':
+        return skeleton(db, d.get('dataRef') or d.get('baseType'), depth + 1)
+    if t in ('enum', 'enumeration'):
+        items = d.get('items')
+        if isinstance(items, dict) and items:
+            v = list(items.values())[0]
+            return v if isinstance(v, int) else 0
+        return 0
+    if t == 'array':
+        return [skeleton(db, d.get('elementDataRef'), depth + 1)]
+    if t in ('struct', 'union'):
+        members, dd, guard = [], d, 0
+        while isinstance(dd, dict) and guard < 8:
+            members = list(dd.get('members') or []) + members
+            dd = types.get(dd.get('extends')) if dd.get('extends') else None
+            guard += 1
+        out = {}
+        for m in members:
+            if isinstance(m, dict) and m.get('name'):
+                out[m['name']] = arg_value(db, m, depth + 1)
+        return out
+    if t in ('string', 'bytebuffer'):
+        return '$VIEW'
+    if t in ('boolean', 'bool'):
+        return True
+    return 0
+
+
+def arg_value(db, a, depth=0):
+    """An argument's (or a struct member's) value: its datatype's skeleton, in an array when it is declared one."""
+    if a.get('elementDataRef'):
+        return [skeleton(db, a['elementDataRef'], depth + 1)]
+    v = skeleton(db, a.get('dataRef') or a.get('type'), depth)
+    if any(re.search(r'array', str(k), re.I) and a[k] for k in a if k not in ('dataRef', 'name')):
+        v = [v]
+    return v
+
+
+def type_name(db, a):
+    t = a.get('dataRef') or a.get('elementDataRef') or a.get('type') or '?'
+    return str(t) + ('[]' if a.get('elementDataRef') or any(re.search(r'array', str(k), re.I) and a[k] for k in a if k not in ('dataRef', 'name')) else '')
 
 
 def method_args(db, m):
-    """(in, out) argument lists [{name, type}] of a catalog method, whatever the keys are called."""
+    """(in, out) argument lists [{name, type, value}] of a catalog method, whatever the keys are called."""
     res = {'in': [], 'out': []}
     for k, v in (m.items() if isinstance(m, dict) else []):
         if not isinstance(v, list):
@@ -293,7 +328,7 @@ def method_args(db, m):
             continue
         for a in v:
             if isinstance(a, dict) and a.get('name'):
-                res[side].append({'name': a['name'], 'type': type_kind(db, a.get('dataRef'))})
+                res[side].append({'name': a['name'], 'type': type_name(db, a), 'value': arg_value(db, a)})
     return res
 
 
@@ -314,6 +349,55 @@ def guidance_methods(db):
         # the views' names: registeredViews' type, for the call's string argument
         return {'iface': iface, 'inst': inst, 'methods': out}
     return None
+
+
+# Where else the turns may come from when the route box stays empty: the phone's navigation (Android Auto / CarPlay
+# guiding, the BMW's own guidance INACTIVE, seen in the car 2026-12-14) still reaches the BMW HUD, so some other
+# service carries it. Members named like a turn, in services named like projection, the HUD, the cluster or navigation.
+TURN_IFACE = re.compile(r'android|carplay|car ?play|projection|smartphone|mirror|head ?up|hud|kombi|cluster|instrument|'
+                        r'navi|guidance|route|maneuver|manoeuvre|turn|arrow|pfeil', re.I)
+TURN_MEMBER = re.compile(r'maneuver|manoeuvre|turn|arrow|pfeil|guidance|next ?(street|road|intersection|junction)|'
+                         r'distance ?to ?(next|maneuver|turn)|nav(igation)? ?(info|status|event|data|state)|route ?info|lane', re.I)
+TURN_BAD = re.compile(r'voice|speech|announce|tts|setting|config|enabled|popup|simulat|demo|tile|poi|search|history|charg|'
+                      r'speed ?cam|traffic ?(sign|light)', re.I)
+MAX_PROBES = 12
+
+
+def scan_turn_sources(db):
+    """(watched candidates, every match's name for the page): members named like a turn outside 0xFB1B / 0xFB1A."""
+    found, names = [], []
+    inst_ids = db.get('instanceIDs') or {}
+    for iface, d in (db.get('interfaces') or {}).items():
+        if not isinstance(d, dict) or service_id(d) in GUIDE_IDS:
+            continue
+        iw = words(iface.split('.')[-1])
+        whole = words(iface)
+        in_iface = bool(TURN_IFACE.search(iw))
+        insts = inst_ids.get(iface)
+        inst = guide_instance(insts) if isinstance(insts, dict) else None
+        for kind, part in (('F', 'fields'), ('E', 'events'), ('E', 'broadcasts'), ('M', 'methods')):
+            for name, e in entries(d.get(part)):
+                nw = words(name)
+                if not TURN_MEMBER.search(nw) or TURN_BAD.search(nw):
+                    continue
+                score = 50 + (30 if in_iface else 0) + (40 if re.search(r'android|carplay|car play|projection|smartphone', whole) else 0) \
+                    + (25 if re.search(r'maneuver|manoeuvre|turn|arrow|pfeil', nw) else 0) + (15 if re.search(r'hud|head up|kombi|cluster', whole) else 0)
+                names.append((score, '%s.%s:%s' % (iface.split('.')[-1], name, kind)))
+                if kind == 'M' or not inst:
+                    continue
+                if kind == 'F':
+                    notif, getter = has_id(e.get('notifier')), has_id(e.get('getter'))
+                    if not notif and not getter:
+                        continue
+                    mode = ('r' if getter else '') + ('s' if notif else '')
+                    found.append({'iface': iface, 'inst': inst, 'name': name, 'kind': 'field', 'path': '.', 'role': 'probe',
+                                  'poll': not notif, 'mode': mode, 'score': score})
+                else:
+                    found.append({'iface': iface, 'inst': inst, 'name': name, 'kind': 'event', 'path': '.', 'role': 'probe',
+                                  'poll': False, 'mode': '', 'score': score})
+    found.sort(key=lambda c: -c['score'])
+    names.sort(key=lambda x: -x[0])
+    return found, [n for _, n in names][:60]
 
 
 LIMIT = re.compile(r'speed ?limit(?!er)|speedlim(?!iter)|tempo ?limit|v ?max\b|max(imum)? ?speed|legal ?speed|allowed ?speed|permitted ?speed|'
@@ -427,6 +511,10 @@ def main():
             sys.exit('no catalog at ' + (args[1] if len(args) > 1 else CATALOG))
         for c in scan_guidance(db)[:30]:
             print('%4d  %-5s %s.%s  [%s %s] inst %s' % (c['score'], c['role'], c['iface'], c['name'], c['kind'], c['mode'] or 'event', c['inst']))
+        print('other turn-like members:')
+        for n in scan_turn_sources(db)[1]:
+            print('  ' + n)
+        print(json.dumps(guidance_methods(db), indent=1))
         return
     if args and args[0] == '--scan':
         db = load_catalog(args[1] if len(args) > 1 else CATALOG)
@@ -482,12 +570,13 @@ def main():
             found = scan_guidance(db)
             lists = [c for c in found if c['role'] == 'list'][:MAX_GUIDANCE]
             states = [c for c in found if c['role'] == 'state'][:2]
-            cands = lists + states
-            note = '%d of %d candidates on this unit' % (len(cands), len(found)) if found else 'no route box in this unit\'s catalog'
+            probes, probe_names = scan_turn_sources(db)
+            cands = lists + states + probes[:MAX_PROBES]
+            note = '%d of %d candidates on this unit' % (len(cands), len(found) + len(probes)) if found or probes else 'no route box in this unit\'s catalog'
             gm = guidance_methods(db)
             apply(app_id, cands, note, 'guidance_candidates.js',
                   'the navigation\'s next manoeuvre for the HUD arrow (found on this unit by tools/store_build.py)',
-                  'the navigation\'s route box (next manoeuvres) and guidance state', {'members': guidance_members(db), 'calls': gm})
+                  'the navigation\'s route box (next manoeuvres) and guidance state', {'members': guidance_members(db), 'calls': gm, 'probes': probe_names})
             if gm and gm['methods'] and gm['inst']:
                 # the route box's content is read by a call on some firmware (getViewContent), not sent: allow the calls
                 spec_path = os.path.join(ROOT, 'apps', app_id, 'app.json')

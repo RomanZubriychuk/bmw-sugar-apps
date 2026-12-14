@@ -1,5 +1,10 @@
 # HUD Turn — changes
 
+## 0.5.1 (2026-12-14)
+
+- Photo from 0.5.0 on an Android Auto route: guidingProvider = ANDROID_AUTO, guidanceState = INACTIVE, nextIntersection and viewsContent empty. So AA's turns do not go through the route box, though BMW's own arrows show on the HUD. The build in the car now searches the whole catalog for members named like a turn / arrow / manoeuvre in projection (Android Auto, CarPlay), HUD, cluster and navigation services. The app listens to up to 12 of them ("P" rows with the value's shape, only once something came) and lists the rest at the bottom of the diagnostics page.
+- getViewContent / queryContent answered "viewId: Not an array / Not a string". Arguments are now built from the catalog's types (arrays, structs). When the unit says which type an argument should be, the next call sends it that way. The page shows what was sent (→) and what came back (←).
+
 ## 0.5.0 (2026-12-14)
 
 - Diagnostics photo from the car: the route box service (GuidanceEventList, 0xFB1B) has no event with the turn list, only registeredViews, viewsChanged and the methods getViewContent, queryContent, getViewConfig, getViewportConfig. So the route box's content is read by a call there, not sent.
