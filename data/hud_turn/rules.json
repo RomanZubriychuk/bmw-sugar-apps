@@ -1,6 +1,6 @@
 {
- "version": 2,
- "note": "What HUD Turn reads inside the head unit (see native/hud_turn/turnd/rules.go and apps/hud_turn/aa.js). The app fetches this file from main every 30 minutes; raise version with every change. v2: 'return' no longer matches (aapd's audio log, AAPD/SXP '... return 1024', filled the 50 lines a second).",
+ "version": 3,
+ "note": "What HUD Turn reads inside the head unit (see native/hud_turn/turnd/rules.go and apps/hud_turn/aa.js). The app fetches this file from main every 30 minutes; raise version with every change. v2: 'return' no longer matches (aapd's audio log, AAPD/SXP '... return 1024', filled the 50 lines a second). v3 (QR report 2026-12-14): aapd hands each manoeuvre to BMW's navigation as AAPD/CNAV 'GuidingDataHandler::onProjectedCurrentPosition: Now calling updateEventsOnRoute() with event = [ Intersection { uid = 94 , description = <Google Maps' instruction> , formattedDistance = { rawDistance = <m> , ...} , direction = ...'; the kind and side come from the instruction's words, the distance from rawDistance; the destination line's distance is no longer taken for the turn's (the arrow came and went).",
  "dlt": {
   "levels": {
    "AAPD": 6
@@ -13,8 +13,202 @@
  },
  "uprobes": [],
  "parseFrom": [
-  "AAPD/*",
+  "AAPD/CNAV",
   "uprobe/*"
  ],
- "parse": []
+ "parse": [
+  {
+   "note": "aapd's destination line has the distance to the destination, not the turn's",
+   "src": "AAPD/CNAV",
+   "re": "DestinationInfo|updateDestinationInfo"
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:розверн|u-turn|make a u)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "U_TURN",
+    "side": "LEFT"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:кільц|кругов|roundabout)[^{]*?(\\d)\\s*-?\\S*\\s*(?:з['’ʼ]?їзд|exit)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "ROUNDABOUT_ENTER_AND_EXIT_CCW"
+   },
+   "fields": {
+    "exit": 1,
+    "dist": 2
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:кільц|кругов|roundabout)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "ROUNDABOUT_ENTER_AND_EXIT_CCW"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:пункт призначення|прибуд|прибули|destination|arrive)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "DESTINATION"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:різко|sharp)[^{]*?(?:праворуч|right)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "SHARP_TURN",
+    "side": "RIGHT"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:різко|sharp)[^{]*?(?:ліворуч|left)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "SHARP_TURN",
+    "side": "LEFT"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:злегка|трохи|плавно|slight)[^{]*?(?:праворуч|right)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "SLIGHT_TURN",
+    "side": "RIGHT"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:злегка|трохи|плавно|slight)[^{]*?(?:ліворуч|left)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "SLIGHT_TURN",
+    "side": "LEFT"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:тримайт|залишайт|keep)[^{]*?(?:прав|right)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "KEEP_RIGHT",
+    "side": "RIGHT"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:тримайт|залишайт|keep)[^{]*?(?:лів|left)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "KEEP_LEFT",
+    "side": "LEFT"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:з['’ʼ]?їдьте|з['’ʼ]?їзд|exit|ramp)[^{]*?(?:праворуч|right)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "OFF_RAMP",
+    "side": "RIGHT"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:з['’ʼ]?їдьте|з['’ʼ]?їзд|exit|ramp)[^{]*?(?:ліворуч|left)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "OFF_RAMP",
+    "side": "LEFT"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:поверн|turn)[^{]*?(?:праворуч|right)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "TURN",
+    "side": "RIGHT"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:поверн|turn)[^{]*?(?:ліворуч|left)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "TURN",
+    "side": "LEFT"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "src": "AAPD/CNAV",
+   "re": "description = [^{]*?(?:прямуйте|продовжуйте|рухайтеся|приєднайтеся|head|continue|merge)[^{]*? , formattedDistance = \\{ rawDistance = (\\d+)",
+   "flags": "i",
+   "set": {
+    "type": "STRAIGHT"
+   },
+   "fields": {
+    "dist": 1
+   }
+  },
+  {
+   "note": "an instruction not known yet: no arrow rather than the last one with this distance",
+   "src": "AAPD/CNAV",
+   "re": "Intersection \\{",
+   "reset": true
+  },
+  {
+   "note": "aapd's other CNAV lines ('Maneuver: DEPART' and the like) say nothing the Intersection line does not",
+   "src": "AAPD/CNAV",
+   "re": "."
+  }
+ ]
 }
