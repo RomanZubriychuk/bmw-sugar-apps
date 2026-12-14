@@ -161,7 +161,7 @@ def scan(db):
 
 
 GUIDE_IFACE = re.compile(r'guidance ?event ?list|route ?box|(^|\s)guidance$|guidance ?info|maneuver|manoeuvre|next ?turn|turn ?by ?turn', re.I)
-GUIDE_LIST = re.compile(r'event ?list|guidance ?events?|route ?box|maneuver|manoeuvre|next ?turn|turn ?list|events$', re.I)
+GUIDE_LIST = re.compile(r'event ?list|guidance ?events?|route ?box|maneuver|manoeuvre|next ?turn|turn ?list|events$|next ?intersection', re.I)
 GUIDE_STATE = re.compile(r'guidance ?state|guiding ?provider', re.I)
 GUIDE_BAD = re.compile(r'voice|speech|announce|tts|setting|config|request|simulat|demo|tile|poi|search|history|lane ?guid|charg', re.I)
 GUIDE_IDS = (0xFB1B, 0xFB1A)
@@ -255,6 +255,65 @@ def guidance_members(db):
             for name, e in entries(d.get(part)):
                 out.append('%s.%s:%s' % (short, name, kind))
     return out[:80]
+
+
+def type_kind(db, ref, depth=0):
+    """A datatype in a word for building a call's arguments: string, int, float, bool, enum, struct, array, union."""
+    types = db.get('datatypes') or {}
+    if not isinstance(ref, str):
+        return '?'
+    low = ref.lower()
+    if low in ('string', 'bytebuffer') or 'string' in low and ref not in types:
+        return 'string'
+    if ref not in types:
+        if re.match(r'^(u?int\d*|uint|int)$', low):
+            return 'int'
+        if low in ('float', 'double'):
+            return 'float'
+        if low in ('boolean', 'bool'):
+            return 'bool'
+        return low
+    d = types[ref]
+    t = (d.get('type') or '').lower()
+    if t == 'typedef' and depth < 6:
+        return type_kind(db, d.get('dataRef') or d.get('baseType'), depth + 1)
+    if t == 'enumeration' or t == 'enum':
+        return 'enum'
+    return t or '?'
+
+
+def method_args(db, m):
+    """(in, out) argument lists [{name, type}] of a catalog method, whatever the keys are called."""
+    res = {'in': [], 'out': []}
+    for k, v in (m.items() if isinstance(m, dict) else []):
+        if not isinstance(v, list):
+            continue
+        side = 'out' if re.search(r'out|ret|resp|reply', k, re.I) else 'in' if re.search(r'in|arg|param|req', k, re.I) else None
+        if not side:
+            continue
+        for a in v:
+            if isinstance(a, dict) and a.get('name'):
+                res[side].append({'name': a['name'], 'type': type_kind(db, a.get('dataRef'))})
+    return res
+
+
+def guidance_methods(db):
+    """The read-like methods of the route box's service (getViewContent, queryContent ...): {iface, inst, methods}."""
+    inst_ids = db.get('instanceIDs') or {}
+    for iface, d in (db.get('interfaces') or {}).items():
+        if not isinstance(d, dict) or service_id(d) != 0xFB1B:
+            continue
+        insts = inst_ids.get(iface)
+        inst = guide_instance(insts) if isinstance(insts, dict) else None
+        out = {}
+        for name, m in entries(d.get('methods')):
+            if re.match(r'(get|query)', name, re.I):
+                a = method_args(db, m)
+                a['raw'] = json.dumps(m, separators=(',', ':'))[:300]
+                out[name] = a
+        # the views' names: registeredViews' type, for the call's string argument
+        return {'iface': iface, 'inst': inst, 'methods': out}
+    return None
 
 
 LIMIT = re.compile(r'speed ?limit(?!er)|speedlim(?!iter)|tempo ?limit|v ?max\b|max(imum)? ?speed|legal ?speed|allowed ?speed|permitted ?speed|'
@@ -425,9 +484,26 @@ def main():
             states = [c for c in found if c['role'] == 'state'][:2]
             cands = lists + states
             note = '%d of %d candidates on this unit' % (len(cands), len(found)) if found else 'no route box in this unit\'s catalog'
+            gm = guidance_methods(db)
             apply(app_id, cands, note, 'guidance_candidates.js',
                   'the navigation\'s next manoeuvre for the HUD arrow (found on this unit by tools/store_build.py)',
-                  'the navigation\'s route box (next manoeuvres) and guidance state', {'members': guidance_members(db)})
+                  'the navigation\'s route box (next manoeuvres) and guidance state', {'members': guidance_members(db), 'calls': gm})
+            if gm and gm['methods'] and gm['inst']:
+                # the route box's content is read by a call on some firmware (getViewContent), not sent: allow the calls
+                spec_path = os.path.join(ROOT, 'apps', app_id, 'app.json')
+                spec = json.load(open(spec_path, encoding='utf-8'))
+                e = spec.setdefault('signals', {}).setdefault(gm['iface'], {})
+                e.setdefault('_optional', 'the navigation\'s route box, read by a call')
+                if gm['inst'] != '1':
+                    e['_instances'] = gm['inst']
+                ms = e.setdefault('_methods', [])
+                for n in gm['methods']:
+                    if n not in ms:
+                        ms.append(n)
+                with open(spec_path, 'w', encoding='utf-8', newline='\n') as f:
+                    json.dump(spec, f, ensure_ascii=False, indent=2)
+                    f.write('\n')
+                print('store_build: %s: route box calls: %s' % (app_id, ', '.join(gm['methods'])))
             print('store_build: %s: guidance: %s' % (app_id, note))
             for c in cands:
                 print('  %4d %s %s.%s (%s, %s)' % (c['score'], c['role'], c['iface'], c['name'], c['kind'], c['inst']))

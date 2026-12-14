@@ -7,7 +7,7 @@ const decode = require('../../apps/hud_turn/decode');
 const scene = require('../../apps/hud_turn/scene');
 const { picture, fmtDist } = require('../../apps/hud_turn/picture');
 const { Demo, CASES } = require('../../apps/hud_turn/demo');
-const { Guidance } = require('../../apps/hud_turn/guidance');
+const { Guidance, rankViews, callArgs, strings } = require('../../apps/hud_turn/guidance');
 
 let n = 0;
 const ok = (c, m) => { assert(c, m); n++; };
@@ -229,5 +229,35 @@ ok(cellsAround(49.98, 24.5, 25)[0] === '49_24' && cellsAround(49.98, 24.5, 25).i
     const bad = new RoadsUpdater({ dir: dir + '2', url: 'https://x/roads', fix: () => ({ lat: 49.5, lon: 24.5 }), get: async (url) => (/index/.test(url) ? Buffer.from(JSON.stringify(idx)) : Buffer.from('evil')) });
     await bad.tick();
     ok(/checksum/.test(bad.state.error) && !bad.state.have.length, 'a wrong checksum is not kept');
+    /* ---- 0.5.0: the route box read by a call (getViewContent), cycling the registered views ---- */
+    ok(rankViews(['CID.Map', 'IC.RB.Main', 'HUD.X']).join() === 'IC.RB.Main,CID.Map,HUD.X', 'views: the cluster\'s route box first');
+    ok(JSON.stringify(callArgs({ in: [{ name: 'viewName', type: 'string' }, { name: 'n', type: 'int' }] }, 'IC.RB.Main')) === '{"viewName":"IC.RB.Main","n":0}', 'a call\'s arguments from the catalog');
+    ok(strings([{ a: 'IC.RB.Main' }, 'HUD.Main', 3]).join() === 'IC.RB.Main,HUD.Main', 'the strings in a value');
+    {
+        const asked = [], subs = {};
+        const sig = {
+            watch: async (iface, inst, h) => { Object.assign(subs, h); return { available: true }; },
+            proxy: async () => ({ fake: 1 }),
+            call: async (p, m, a) => {
+                asked.push(m + ':' + a.viewName);
+                if (m !== 'getViewContent') throw new Error('not that one');
+                if (a.viewName !== 'IC.RB.Main') return { content: [] };
+                return { content: payload('IC.RB.Main', [event(2, '300', 4, 'Horodotska', 5)]) };
+            },
+        };
+        const IF = 'x.GuidanceEventList';
+        const gc = new Guidance(sig, log, [{ iface: IF, inst: 'IC', name: 'registeredViews', role: 'list', kind: 'field' }], os.tmpdir())
+            .start().startCalls({ iface: IF, inst: 'IC', methods: {
+                getViewConfig: { in: [{ name: 'viewName', type: 'string' }], out: [] },
+                getViewContent: { in: [{ name: 'viewName', type: 'string' }], out: [] } } });
+        await new Promise((r) => setTimeout(r, 50));
+        subs.registeredViews(['HUD.Main', 'CID.Map', 'IC.RB.Main']);
+        for (let i = 0; i < 40 && !gc.m; i++) await new Promise((r) => setTimeout(r, 100));
+        clearTimeout(gc.callTimer);
+        gc.callTimer = { unref() {} };
+        const st = gc.status().find((c) => /getViewContent/.test(c.name));
+        ok(gc.m && gc.m.type === 'turn' && gc.m.dist === 300 && /getViewContent/.test(gc.m.src), 'a turn read by getViewContent: ' + JSON.stringify(gc.m && gc.m.type) + ' ' + asked.slice(0, 4));
+        ok(asked[0] === 'getViewContent:IC.RB.Main' && st.hits > 0 && st.view === 'IC.RB.Main' && /viewName:string/.test(st.sig), 'the content call first, the route box view; on the page with its view and arguments');
+    }
     console.log('hud_turn unit: ' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

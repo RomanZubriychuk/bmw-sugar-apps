@@ -49,7 +49,7 @@ function background(bg) {
     };
     if (signals && signals.watch) Promise.resolve(signals.watch(SPEED.iface, '1', handlers, log)).catch((e) => log.warn('speed: ' + e));
 
-    const guide = new Guidance(signals, log, CANDS.list, bg.dataDir).start();
+    const guide = new Guidance(signals, log, CANDS.list, bg.dataDir).start().startCalls(CANDS.calls);
     const hud = new Hud(bg.spec.id, log, () => ({
         size: settings.get('size') || 100, hudX: settings.get('hudX') || 0, hudY: settings.get('hudY') || 0,
         socketPath: bg.spec.config && bg.spec.config.socketPath,
@@ -143,7 +143,7 @@ function diagnostics(cv, L, core, auto) {
     let y = 62;
     core.guide.status().forEach((c) => {
         const col = c.error ? bad : c.hits ? ok : c.count ? warn : '#ffffff';
-        L((c.role === 'state' ? 'S ' : 'L ') + c.name + ' (' + (c.kind || '?') + ') · ' + c.hits + '/' + c.count + ' розібрано'
+        L((c.role === 'state' ? 'S ' : c.kind === 'method' ? 'M ' : 'L ') + c.name + (c.sig !== null && c.sig !== undefined ? '(' + c.sig + ')' : '') + (c.view ? ' [' + c.view + ']' : '') + ' (' + (c.kind || '?') + ') · ' + c.hits + '/' + c.count + ' розібрано'
             + (c.age !== null ? ' · ' + c.age + ' с тому' : ' · нічого') + (c.error ? ' · ' + c.error.slice(0, 50) : ''), 40, y, 19, col);
         y += 22;
         // the last value's shape over up to 4 lines of 150 characters

@@ -1,5 +1,12 @@
 # HUD Turn — changes
 
+## 0.5.0 (2026-12-14)
+
+- Diagnostics photo from the car: the route box service (GuidanceEventList, 0xFB1B) has no event with the turn list, only registeredViews, viewsChanged and the methods getViewContent, queryContent, getViewConfig, getViewportConfig. So the route box's content is read by a call there, not sent.
+- The build in the car now records these methods with their arguments and allows them in the manifest; the app calls getViewContent / queryContent every second (first for the cluster's route box view, then the other registered views) until the answer decodes as a route box.
+- The diagnostics page shows "M getViewContent(arguments) [view]" rows with the answer's shape or the call's error.
+- A guidanceState sent as a string is accepted too.
+
 ## 0.4.4 (2026-12-14)
 
 - Chevron pulse: "A wave of light along the arrow" (default), "Blinking" or none. On the GPU the shader works out the brightness, the same as the CPU.

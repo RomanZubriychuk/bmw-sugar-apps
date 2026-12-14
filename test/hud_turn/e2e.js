@@ -22,7 +22,10 @@ const catalog = {
     interfaces: {
         // as in the car (2026-12-14): the box's service also has registeredViews and viewsChanged, listed first
         [LIST_IFACE]: { serviceId: 0xFB1B, version: 5, fields: { registeredViews: { dataRef: 'Screens', getter: { id: 9 }, notifier: { id: 10 } } },
-            events: { viewsChanged: { arguments: [{ dataRef: 'Screens' }] }, guidanceEventList: { arguments: [{ dataRef: 'Screens' }] } } },
+            events: { viewsChanged: { arguments: [{ dataRef: 'Screens' }] }, guidanceEventList: { arguments: [{ dataRef: 'Screens' }] } },
+            // the content read by a call on that firmware
+            methods: { getViewContent: { id: 11, inArgs: [{ name: 'viewName', dataRef: 'String' }], outArgs: [{ name: 'content', dataRef: 'Screens' }] },
+                setViewConfig: { id: 12, inArgs: [{ name: 'viewName', dataRef: 'String' }] } } },
         [GUIDE_IFACE]: { serviceId: 0xFB1A, version: 7, fields: {
             guidanceState: { dataRef: 'UInt32', getter: { id: 1 }, notifier: { id: 2 } },
             guidingProvider: { dataRef: 'UInt32', getter: { id: 3 }, notifier: { id: 4 } },
@@ -66,6 +69,8 @@ async function main() {
     check(cands.findIndex((c) => c.name === 'registeredViews') > cands.findIndex((c) => c.name === 'guidanceEventList'), 'registeredViews / viewsChanged after the event list');
     check((gc.members || []).indexOf('GuidanceEventList.registeredViews:F') >= 0 && gc.members.indexOf('GuidanceEventList.guidanceEventList:E') >= 0, 'the services\' members listed for the page');
     const spec = JSON.parse(fs.readFileSync(path.join(TMP, 'apps', 'hud_turn', 'app.json'), 'utf8'));
+    check(gc.calls && gc.calls.inst === 'IC' && gc.calls.methods.getViewContent && gc.calls.methods.getViewContent.in[0].type === 'string' && !gc.calls.methods.setViewConfig, 'the read calls listed with their arguments, not the setters');
+    check(spec.signals[LIST_IFACE] && (spec.signals[LIST_IFACE]._methods || []).join() === 'getViewContent', 'app.json allows the read call');
     check(spec.signals[LIST_IFACE] && spec.signals[LIST_IFACE]._broadcasts.indexOf('guidanceEventList') >= 0 && spec.signals[LIST_IFACE]._instances === 'IC', 'app.json gets the event, optional');
 
     const stage = path.join(TMP, 'dist', 'hud_turn');
