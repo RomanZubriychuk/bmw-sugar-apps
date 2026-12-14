@@ -1,5 +1,11 @@
 # HUD Turn — changes
 
+## 0.9.1 (2026-12-14)
+
+- 0.9.0 in the car: Android Auto's receiver in the unit is the process **aapd**. There is no DLT daemon on port 3490 and the journal has no turns (the one line found came from the Store's build of HUD Turn itself; those are skipped now).
+- **hud-turn-d 0.5.0** looks, read-only and every 2 minutes, into aapd (and NavController, cluster-control, carplay): its program, libraries, the symbols and strings that name a turn (NavigationNextTurnEvent, maneuver…), its vsomeip unix sockets and TCP ports. It also shows what the kernel allows (ptrace, uprobe/tracefs) and where DLT is. It attaches to nothing and changes nothing.
+- The diagnostics page shows "СИСТЕМА…" and "A aapd/…" rows (sockets, symbols, strings); all of it is saved to `tap_probe.json`. That decides how to read the turns out of aapd.
+
 ## 0.9.0 (2026-12-14)
 
 - The search for Android Auto's turns inside the unit itself, without the phone. **hud-turn-d 0.4.0** only reads the unit's own logs (DLT on 127.0.0.1:3490 and the journal) and looks for lines that name a manoeuvre (maneuver, next turn, roundabout, distance to, ric_set…). It also lists the projection, navigation and cluster processes. It sends nothing and changes nothing.

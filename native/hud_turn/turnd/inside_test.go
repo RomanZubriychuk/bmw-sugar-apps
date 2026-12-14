@@ -3,6 +3,7 @@ package main
 
 import (
 	"encoding/binary"
+	"os"
 	"testing"
 )
 
@@ -40,5 +41,23 @@ func TestDLT(t *testing.T) {
 	f := ev["found"].([]*Finding)
 	if len(f) != 1 || f[0].Src != "dlt GAL/NAV" || in.lines != 2 {
 		t.Fatalf("%+v", ev)
+	}
+}
+
+func TestProbe(t *testing.T) {
+	if hexAddr("0100007F:0DA2") != "127.0.0.1:3490" {
+		t.Fatal(hexAddr("0100007F:0DA2"))
+	}
+	// this test binary itself: its ELF opens, its own process is listed with sockets
+	exe, _ := os.Executable()
+	syms, _ := elfMatches(exe)
+	_ = syms
+	p := probeUnit()
+	sys := p["sys"].(map[string]string)
+	if sys["kernel"] == "" || sys["dlt"] == "" {
+		t.Fatal(sys)
+	}
+	if !probeSyms.MatchString("_ZN3gal23NavigationNextTurnEvent4initEv") || !probeSyms.MatchString("ric_setManeuverData") {
+		t.Fatal("symbol words")
 	}
 }

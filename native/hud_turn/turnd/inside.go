@@ -42,6 +42,7 @@ type inside struct {
 	dltState string
 	jrnState string
 	lines    int
+	probe    map[string]interface{}
 	found    map[string]*Finding // by source: the latest line of each
 	order    []string
 }
@@ -83,7 +84,7 @@ func (in *inside) event() map[string]interface{} {
 		list = append(list, &c)
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].T > list[j].T })
-	return map[string]interface{}{"ev": "inside", "procs": in.procs, "dlt": in.dltState, "journal": in.jrnState, "lines": in.lines, "found": list}
+	return map[string]interface{}{"ev": "inside", "procs": in.procs, "dlt": in.dltState, "journal": in.jrnState, "lines": in.lines, "found": list, "probe": in.probe}
 }
 
 // scanProcs: the names (and pids) of the processes that look like projection, navigation or the cluster.
@@ -246,7 +247,8 @@ func (in *inside) journalLoop() {
 			if m := jrnLine.FindStringSubmatch(l); m != nil {
 				src, l = "journal "+strings.TrimSpace(m[1]), m[2]
 			}
-			if strings.HasPrefix(src, "journal hud-turn-d") {
+			// our own service and the Store's build of this app (its catalog probe names "paManeuverDetails")
+			if strings.HasPrefix(src, "journal hud-turn-d") || strings.Contains(l, "hud_turn") || strings.Contains(l, "hud-turn") {
 				continue
 			}
 			in.add(src, l)
@@ -264,6 +266,15 @@ func (d *daemon) insideLoop() {
 	in.procs = scanProcs()
 	go in.dltLoop()
 	go in.journalLoop()
+	go func() {
+		for {
+			p := probeUnit()
+			in.mu.Lock()
+			in.probe = p
+			in.mu.Unlock()
+			time.Sleep(2 * time.Minute)
+		}
+	}()
 	for range time.Tick(3 * time.Second) {
 		d.broadcast(in.event())
 		d.mu.Lock()
