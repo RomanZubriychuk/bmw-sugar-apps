@@ -109,8 +109,8 @@ class Guidance extends EventEmitter {
             return;
         }
         this.seenT = now;
-        const key = [m.type, m.angle, m.exit, m.road].join('|');
-        const was = this.m ? [this.m.type, this.m.angle, this.m.exit, this.m.road].join('|') : null;
+        const key = [m.type, m.angle, m.exit, m.road, m.next ? m.next.type + m.next.angle : ''].join('|');
+        const was = this.m ? [this.m.type, this.m.angle, this.m.exit, this.m.road, this.m.next ? this.m.next.type + this.m.next.angle : ''].join('|') : null;
         if (key !== was) this.log.info('guidance: ' + m.type + ' ' + (m.angle || 0) + '° in ' + (m.distText || '?') + ' (' + src + ')');
         if (!this.anchor || this.anchor.key !== key || this.anchor.text !== m.distText) this.anchor = { d: m.dist, t: now, key, text: m.distText };
         this.m = Object.assign({ src }, m);

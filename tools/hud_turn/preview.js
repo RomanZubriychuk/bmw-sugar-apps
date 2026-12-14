@@ -12,7 +12,7 @@ const { picture } = require('../../apps/hud_turn/picture');
 const { CASES } = require('../../apps/hud_turn/demo');
 
 const OUT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'preview', 'hud_turn', 'frames'));
-const PICK = [0, 1, 3, 5, 7];       // right, left, sharp left, roundabout, U-turn
+const PICK = [0, 1, 5, 7, 8, 9, 10];    // right, left, roundabouts (3rd, 2nd), right-then-left, fork-then-right, roundabout-then-left
 const FPS = 10;
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -27,7 +27,9 @@ scene.STYLES.forEach((style) => {
         for (let i = 0; i <= 65; i++) {
             const d = Math.max(0, 450 - i * 450 / 60), t = i * 1000 / FPS;
             const bend = bender.step(scene.targetBend(d, c.m, 'steps'), 1 + t);
-            const cv = picture({ m: Object.assign({}, c.m), dist: d, bend, phase: (i % 10) / 10 }, { style, color: 'cyan' });
+            const m = Object.assign({ dist: d }, c.m);
+            if (m.next) m.next = Object.assign({ dist: d + m.next.gap }, m.next);
+            const cv = picture({ m, dist: d, bend, phase: (i % 10) / 10 }, { style, color: 'cyan' });
             fs.writeFileSync(path.join(dir, String(f++).padStart(4, '0') + '.png'), cv.png());
         }
     });

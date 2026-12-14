@@ -1,13 +1,13 @@
 {
   "id": "hud_turn",
   "title": "HUD Turn",
-  "description": "The navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on far away, then bending 15, 25, 35, 45 degrees as the junction comes closer, and to the turn's own angle at the junction. From BMW's navigation and from CarPlay / Android Auto (Google Maps, Waze, Apple Maps) through the car's route box. Five styles: neon band, chevrons, raised 3D arrow, 3D street, thin line. Test mode on the page.\n\nWhat's new in 0.1.0:\n• first version",
+  "description": "The navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on far away, then bending 15, 25, 35, 45 degrees as the junction comes closer, and to the turn's own angle at the junction. From BMW's navigation and from CarPlay / Android Auto (Google Maps, Waze, Apple Maps) through the car's route box. Five styles: neon band, chevrons, raised 3D arrow, 3D street, thin line. Test mode on the page.\n\nWhat's new in 0.2.0:\n• roundabouts: every exit up to yours on the ring, the number of yours highlighted\n• complex junctions, automatically: two manoeuvres close together drawn as one way with \"then ...\", a fork with the branch not taken dimmed\n• 0.1.0: first version",
   "texts": {
     "uk": {
-      "description": "Наступний поворот навігації на HUD стрілкою в перспективі, ніби на дорозі попереду: здалеку прямо, ближче до перехрестя вигинається на 15, 25, 35, 45° і на самому перехресті на кут повороту. З навігації BMW і з CarPlay / Android Auto (Google Maps, Waze, Apple Maps) через route box машини. П'ять стилів: неонова стрічка, шеврони, об'ємна 3D-стрілка, вулиця в 3D, тонка лінія. Тестовий режим на сторінці.\n\nНове у 0.1.0:\n• перша версія"
+      "description": "Наступний поворот навігації на HUD стрілкою в перспективі, ніби на дорозі попереду: здалеку прямо, ближче до перехрестя вигинається на 15, 25, 35, 45° і на самому перехресті на кут повороту. З навігації BMW і з CarPlay / Android Auto (Google Maps, Waze, Apple Maps) через route box машини. П'ять стилів: неонова стрічка, шеврони, об'ємна 3D-стрілка, вулиця в 3D, тонка лінія. Тестовий режим на сторінці.\n\nНове у 0.2.0:\n• кільця: усі з'їзди до потрібного на кільці, номер потрібного підсвічений\n• складні розв'язки автоматично: два маневри поспіль одним шляхом із «потім …», розвилка з приглушеною зайвою гілкою\n• 0.1.0: перша версія"
     }
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "vendor": "custom",
   "loggingId": "OAHT",
   "iconGlyph": "AR",
@@ -138,6 +138,37 @@
           "smooth",
           "Плавно"
         ]
+      ]
+    },
+    {
+      "key": "complex",
+      "label": "Кільця і складні розв'язки",
+      "type": "choice",
+      "default": "auto",
+      "options": [
+        [
+          "auto",
+          "Автоматично: номер з'їзду, два маневри поспіль, обидві гілки розвилки"
+        ],
+        [
+          "off",
+          "Завжди проста стрілка"
+        ]
+      ]
+    },
+    {
+      "key": "maxGap",
+      "label": "Два маневри разом, якщо між ними до",
+      "type": "number",
+      "unit": "м",
+      "default": 200,
+      "markDefault": true,
+      "steps": [
+        100,
+        150,
+        200,
+        300,
+        400
       ]
     },
     {

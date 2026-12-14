@@ -85,43 +85,99 @@ class Bender {
 
 /* ---------- geometry on the road ---------- */
 
-/** The way to go as points on the road [[x, z], ...]. */
-function centerline(m, bend, zj) {
-    const pts = [];
+const RING = { R: 2.8 };
+
+/** The roundabout's way round: how far anticlockwise (degrees) from the entry at the ring's bottom to the exit. */
+function ringTravel(m) {
+    let t = ((180 - ((m && m.exit) || 360)) % 360 + 360) % 360;
+    return t === 0 ? 360 : t;
+}
+
+/**
+ * The exits of a roundabout on the ring, as how far round each one is: the route box names only the one to take
+ * (its angle and number), so the ones before it are spread evenly between the entry and it.
+ * [{ travel, number, take }]
+ */
+function ringExits(m) {
+    const T = ringTravel(m), n = Math.max(1, Math.min(8, (m && m.exitNumber) || 1)), out = [];
+    for (let k = 1; k <= n; k++) out.push({ travel: T * k / n, number: m && m.exitNumber ? k : 0, take: k === n });
+    return out;
+}
+function ringPoint(zj, travel, r) {
+    const phi = (-90 + travel) * RAD, R = r === undefined ? RING.R : r;
+    return [R * Math.cos(phi), zj + RING.R + R * Math.sin(phi), Math.cos(phi), Math.sin(phi)];
+}
+
+/** An arc from p at heading h0 (degrees from straight ahead, right +) turning by delta, radius r: points after p. */
+function arc(p, h0, delta, r) {
+    const s = delta > 0 ? 1 : -1, rn = (h) => [Math.cos(h * RAD), -Math.sin(h * RAD)];
+    const n0 = rn(h0), c = [p[0] + s * r * n0[0], p[1] + s * r * n0[1]], out = [];
+    const n = Math.max(3, Math.ceil(Math.abs(delta) / 6));
+    for (let i = 1; i <= n; i++) {
+        const q = rn(h0 + delta * i / n);
+        out.push([c[0] - s * r * q[0], c[1] - s * r * q[1]]);
+    }
+    return out;
+}
+function straight(p, h, len, step) {
+    const out = [], hx = Math.sin(h * RAD), hz = Math.cos(h * RAD);
+    for (let l = step; l <= len + 1e-6; l += step) out.push([p[0] + hx * l, p[1] + hz * l]);
+    return out;
+}
+const radiusFor = (deg) => (Math.abs(deg) > 100 ? 1.9 : ARROW.r);
+
+/**
+ * The way to go as points on the road [[x, z], ...]. chain: the manoeuvre after this one, close behind it
+ * ({ m, gap } metres between them, see chainOf): drawn on from the first one's way out, as one path.
+ */
+function centerline(m, bend, zj, chain) {
     const step = 0.4;
+    let pts = [];
     for (let z = ARROW.z0; z < zj; z += step) pts.push([0, z]);
     pts.push([0, zj]);
+    let h = 0;
     if (m && m.type === 'roundabout') {
-        const R = 2.8, cz = zj + R, bearing = m.exit || 360;
-        let travel = ((180 - bearing) % 360 + 360) % 360;
-        if (travel === 0) travel = 360;
-        // anticlockwise round the ring (traffic keeps right), from its bottom
-        for (let a = 0; a <= travel; a += 6) {
-            const phi = (-90 + a) * RAD;
-            pts.push([R * Math.cos(phi), cz + R * Math.sin(phi)]);
-        }
-        const phi = (-90 + travel) * RAD, ex = R * Math.cos(phi), ez = cz + R * Math.sin(phi);
-        const ux = Math.cos(phi), uz = Math.sin(phi);
-        for (let l = step; l <= ARROW.leg; l += step) pts.push([ex + ux * l, ez + uz * l]);
+        const T = ringTravel(m);
+        for (let a = 6; a <= T; a += 6) { const q = ringPoint(zj, a); pts.push([q[0], q[1]]); }
+        const e = ringPoint(zj, T);
+        h = 90 - (-90 + T);         // the heading straight out of the ring at the exit
+        pts = pts.concat(straight([e[0], e[1]], h, chain ? 1.2 : ARROW.leg, step));
+    } else if (m && m.type === 'arrive') {
+        pts.push([0, zj + 1.5]);
         return pts;
+    } else if (Math.abs(bend) < 0.5) {
+        pts = pts.concat(straight([0, zj], 0, chain ? 1.2 : 6, step));
+    } else {
+        pts = pts.concat(arc([0, zj], 0, bend, radiusFor(bend)));
+        h = bend;
+        pts = pts.concat(straight(pts[pts.length - 1], h, chain ? 1.2 : ARROW.leg, step));
     }
-    if (m && m.type === 'arrive') { pts.push([0, zj + 1.5]); return pts; }
-    const b = bend * RAD;
-    if (Math.abs(bend) < 0.5) {
-        for (let z = zj + step; z <= zj + 6; z += step) pts.push([0, z]);
-        return pts;
+    if (chain) {
+        // the gap to the next manoeuvre, shortened: 30 m of road to 1 unit, 1.5 to 6 units
+        const gap = clamp((chain.gap || 60) / 30, 1.5, 6);
+        pts = pts.concat(straight(pts[pts.length - 1], h, gap, step));
+        const m2 = chain.m, d2 = m2.type === 'uturn' ? -180 : m2.type === 'roundabout' ? (m2.angle || 0) : finalAngle(m2);
+        const k = chain.progress === undefined ? 1 : chain.progress;
+        const turn = d2 * k;
+        if (Math.abs(turn) >= 0.5) pts = pts.concat(arc(pts[pts.length - 1], h, turn, radiusFor(turn)));
+        pts = pts.concat(straight(pts[pts.length - 1], h + turn, ARROW.leg * 0.85, step));
     }
-    const r = Math.abs(bend) > 100 ? 1.9 : ARROW.r, s = bend > 0 ? 1 : -1;
-    // an arc from heading 0 to the bend, its centre to the side
-    const n = Math.max(3, Math.ceil(Math.abs(bend) / 6));
-    for (let i = 1; i <= n; i++) {
-        const th = b * i / n;
-        pts.push([s * r * (1 - Math.cos(th)), zj + r * Math.sin(Math.abs(th))]);
-    }
-    const last = pts[pts.length - 1], hx = Math.sin(b), hz = Math.cos(b);
-    const leg = ARROW.leg;
-    for (let l = step; l <= leg; l += step) pts.push([last[0] + hx * l, last[1] + hz * l]);
     return pts;
+}
+
+/**
+ * The manoeuvre after m when it comes close behind it, so the two are drawn as one way (a complex junction):
+ * { m, gap, progress } or null. m.next comes from decode.first (the route box's second event). Its distance is
+ * taken from the car when it is more than m's, otherwise from m. maxGap: metres (the setting).
+ */
+function chainOf(m, maxGap, bend) {
+    const n = m && m.next;
+    if (!n || n.type === 'other' || n.type === 'arrive' || n.type === 'straight') return null;
+    const gap = typeof n.gap === 'number' ? n.gap : n.dist !== null && n.dist !== undefined && m.dist !== null && m.dist !== undefined ? (n.dist > m.dist ? n.dist - m.dist : n.dist) : null;
+    if (gap === null || gap > (maxGap || 200)) return null;
+    // the second turn bends as much as the first has so far
+    const full = Math.abs(finalAngle(m)), progress = full ? clamp(Math.abs(bend || 0) / full, 0, 1) : m.type === 'roundabout' ? 1 : 0.5;
+    return { m: n, gap, progress };
 }
 
 /** The arrow's outline on the road: the band of width w along pts, then a head. */
@@ -190,10 +246,10 @@ function drawStreet(cv, m, zj, col) {
         for (let a = 0; a <= 360; a += 8) island.push([(R - 1.6) * Math.cos(a * RAD), cz + (R - 1.6) * Math.sin(a * RAD)]);
         cv.fill(proj(island).map((p) => [p[0], p[1]]), [0, 0, 0, 255]);
         cv.stroke(proj(island).map((p) => [p[0], p[1]]), 2, edge);
-        // the exits: the one to take and straight on
-        [m.exit || 360, 360, 90, 270].forEach((b, i) => {
-            const phi = (90 - b) * RAD;
-            polys.push(strip((R + 1.2) * Math.cos(phi), cz + (R + 1.2) * Math.sin(phi), b, 6, i ? 5 : 6));
+        // a road out at every exit up to the one to take
+        ringExits(m).forEach((e) => {
+            const q = ringPoint(zj, e.travel, R + 1.2);
+            polys.push(strip(q[0], q[1], 90 - (-90 + e.travel), 6, e.take ? 5 : 4));
         });
     } else if (m && m.type !== 'straight' && m.type !== 'arrive' && m.type !== 'uturn' && Math.abs(full) > 1) {
         // the cross street: the one to take at its angle, and the other way when it is a plain turn
@@ -264,6 +320,35 @@ function solid(cv, ring, col) {
     cv.stroke(high.concat([high[0]]).map((p) => [p[0], p[1]]), 1.5, [255, 255, 255, 255]);
 }
 
+/** The ring and every exit up to the one to take: the others grey and numbered, the one to take in the colour. */
+function ringDecor(cv, m, zj, col, street) {
+    const grey = [92, 100, 112, 255], P = (q) => proj(q).map((p) => [p[0], p[1]]);
+    if (!street) {
+        const ring = [];
+        for (let a = 0; a <= 360; a += 6) { const q = ringPoint(zj, a); ring.push([q[0], q[1]]); }
+        cv.stroke(P(ring), 3, grey);
+    }
+    ringExits(m).forEach((e) => {
+        const a = ringPoint(zj, e.travel), b = ringPoint(zj, e.travel, RING.R + 2.4);
+        const pa = project(a[0], a[1]), pb = project(b[0], b[1]);
+        cv.line(pa[0], pa[1], pb[0], pb[1], e.take ? 6 : 4, e.take ? rgba(col, 1) : grey);
+        if (e.number && !e.take) {
+            const l = ringPoint(zj, e.travel, RING.R + 3.3), t = project(l[0], l[1]);
+            cv.text(String(e.number), t[0], t[1] + 8, 22, [150, 158, 170, 255], { font: 'bold', align: 'center', literal: true });
+        }
+    });
+}
+
+/** The number of the exit to take, big, in a disc of the colour at the end of its road. */
+function ringBadge(cv, m, zj, col) {
+    if (!m.exitNumber) return;
+    const e = ringExits(m).filter((x) => x.take)[0], q = ringPoint(zj, e.travel, RING.R + 3.6), t = project(q[0], q[1]);
+    const x = clamp(t[0], 34, SIZE[0] - 34), y = clamp(t[1] - 26, 30, SIZE[1] - 30);
+    cv.circle(x, y, 27, [0, 0, 0, 255]);
+    cv.circle(x, y, 24, rgba(col, 1));
+    cv.text(String(m.exitNumber), x, y + 12, 34, [0, 0, 0, 255], { font: 'bold', align: 'center', literal: true });
+}
+
 /**
  * The picture. view = { m, dist, bend, phase }; opts = { style, color, bright (0..1) }.
  * Returns cv. The distance and road are drawn by the caller (text, the kit's fonts).
@@ -272,10 +357,19 @@ function draw(cv, view, opts) {
     opts = opts || {};
     const style = opts.style || 'ribbon', col = COLORS[opts.color] || COLORS.cyan;
     const m = view.m, zj = depth(view.dist), bend = view.bend || 0;
-    const pts = centerline(m, bend, zj);
+    const auto = opts.complex !== 'off';
+    const chain = auto ? (view.chain === undefined ? chainOf(m, opts.maxGap, bend) : view.chain) : null;
+    const pts = centerline(m, bend, zj, chain);
     const ring = outline(pts, ARROW.w, ARROW.headW, ARROW.headL);
     const P = (q) => proj(q).map((p) => [p[0], p[1]]);
     if (style === 'street') drawStreet(cv, m, zj, rgba(col, 1));
+    const round = m && m.type === 'roundabout';
+    if (round && auto) ringDecor(cv, m, zj, col, style === 'street');
+    // a fork: the branch not taken too, dim, so the way to keep to stands out
+    if (auto && m && m.type === 'fork' && Math.abs(bend) >= 0.5) {
+        const other = outline(centerline({ type: 'turn' }, -bend, zj), ARROW.w * 0.8, ARROW.headW * 0.7, ARROW.headL * 0.8);
+        cv.fill(P(other), rgba([120, 128, 140], 1, 0.75));
+    }
     if (style === 'ribbon' || style === 'street') {
         const glow = outline(pts, ARROW.w * 1.55, ARROW.headW * 1.25, ARROW.headL * 1.15);
         cv.fill(P(glow), rgba(col, 1, 0.33));
@@ -290,6 +384,7 @@ function draw(cv, view, opts) {
         cv.stroke(line, 5, rgba(col, 1));
         cv.fill(P(headOf(ring)), rgba(col, 1));
     }
+    if (round && auto) ringBadge(cv, m, zj, col);
     if (opts.bright !== undefined && opts.bright < 0.995) dim(cv, opts.bright);
     return cv;
 }
@@ -301,4 +396,4 @@ function dim(cv, k) {
     return cv;
 }
 
-module.exports = { SIZE, STEPS, COLORS, STYLES: ['ribbon', 'chevrons', 'solid', 'street', 'minimal'], depth, finalAngle, targetBend, Bender, centerline, outline, project, draw, dim };
+module.exports = { SIZE, STEPS, COLORS, STYLES: ['ribbon', 'chevrons', 'solid', 'street', 'minimal'], depth, finalAngle, targetBend, Bender, centerline, chainOf, ringExits, ringTravel, outline, project, draw, dim };

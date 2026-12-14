@@ -18,6 +18,15 @@ function fmtDist(m) {
     return Math.round(m / 10) * 10 + ' м';
 }
 
+/** A manoeuvre in a word or two. */
+function what(m) {
+    if (m.type === 'roundabout') return 'кільце' + (m.exitNumber ? ', ' + m.exitNumber + '-й' : '');
+    if (m.type === 'uturn') return 'розворот';
+    if (m.type === 'fork') return m.angle < 0 ? 'лівіше' : 'правіше';
+    const a = m.angle || 0, side = a < 0 ? 'ліворуч' : 'праворуч';
+    return Math.abs(a) < 60 ? 'плавно ' + side : Math.abs(a) > 110 ? 'різко ' + side : side;
+}
+
 function fit(cv, s, size, w, font) {
     s = String(s || '');
     while (s.length > 3 && cv.textWidth(s, size, { font, literal: true }) > w) s = s.slice(0, -2) + '…';
@@ -28,7 +37,7 @@ function fit(cv, s, size, w, font) {
 function drawPicture(cv, view, opts) {
     opts = opts || {};
     const H = scene.SIZE[1];
-    scene.draw(cv, view, { style: opts.style, color: opts.color });
+    scene.draw(cv, view, { style: opts.style, color: opts.color, complex: opts.complex, maxGap: opts.maxGap });
     if (opts.text !== false && view.m) {
         // the distance big at the bottom left, the road under it; a dark plate so the arrow does not run through them
         const d = fmtDist(view.dist), col = scene.COLORS[opts.color] || scene.COLORS.cyan;
@@ -38,6 +47,14 @@ function drawPicture(cv, view, opts) {
             cv.text(d, 14, H - 44, 40, [255, 255, 255, 255], { font: 'bold', literal: true });
         }
         if (road) cv.text(fit(cv, road, 20, 240, 'label'), 14, H - 14, 20, [col[0], col[1], col[2], 255], { font: 'label', literal: true });
+        // a complex junction: what comes right after, at the bottom right
+        const ch = opts.complex !== 'off' ? scene.chainOf(view.m, opts.maxGap, view.bend) : null;
+        if (ch) {
+            const W = scene.SIZE[0];
+            cv.roundRect(W - 206, H - 62, 200, 56, 10, [0, 0, 0, 255]);
+            cv.text('потім ' + what(ch.m), W - 14, H - 36, 22, [255, 255, 255, 255], { font: 'bold', align: 'right', literal: true });
+            cv.text('через ' + fmtDist(ch.gap), W - 14, H - 12, 18, [col[0], col[1], col[2], 255], { font: 'label', align: 'right', literal: true });
+        }
     }
     return cv;
 }
@@ -68,4 +85,4 @@ function placed(cv, ox, oy, k) {
     };
 }
 
-module.exports = { picture, drawPicture, placed, fmtDist };
+module.exports = { picture, drawPicture, placed, fmtDist, what };

@@ -20,6 +20,13 @@ BMW's navigation fills the **route box** (the next turns on the cluster) with it
 
 Neon band (default) · Chevrons (running towards the turn) · Raised 3D arrow · 3D street (the street ahead and the one to take at the turn's angle, a roundabout as a ring) · Thin line. Black is see-through on the HUD, so the street is drawn dark grey with lighter kerbs.
 
+## Roundabouts and complex junctions (automatic)
+
+- **Roundabout**: every exit up to yours on the ring, the earlier ones grey and numbered, yours in the colour with its number big in a disc. The route box sends only your exit's angle and number, so the earlier exits are spread evenly between the entry and it.
+- **Two manoeuvres close together** (up to 200 m apart, a setting): one way through both, "then left · in 80 m" at the bottom right; the second comes from the route box's next event.
+- **Fork / exit**: both branches, yours in the colour, the other dimmed.
+- Setting "Roundabouts and complex junctions" → "Always a plain arrow" turns this off.
+
 ## The app's page
 
 ![Page](img/page.png)
