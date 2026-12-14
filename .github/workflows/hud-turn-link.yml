@@ -56,21 +56,43 @@ jobs:
         run: |
           set -o pipefail
           gradle -p native/hud_turn/android --no-daemon --stacktrace assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
-      - name: Log on failure
-        # the build's log on the branch actions/hud-turn-link-log, readable without the Actions UI
-        if: failure()
+      - name: Check
         run: |
-          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout --orphan log-tmp && git rm -rfq . && cp "$RUNNER_TEMP/build.log" build.log 2>/dev/null || echo "no build log (an earlier step failed)" > build.log
-          git add build.log && git commit -qm "hud-turn-link build log $GITHUB_RUN_ID" && git push -f origin HEAD:actions/hud-turn-link-log
+          cp native/hud_turn/android/app/build/outputs/apk/release/app-release.apk hud-turn-link.apk
+          # an unsigned APK does not install: refuse to publish one
+          BT="$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)"
+          { echo "== apksigner"; "$BT/apksigner" verify --verbose --print-certs hud-turn-link.apk; echo "== aapt2 badging";
+            "$BT/aapt2" dump badging hud-turn-link.apk; echo "== zipalign"; "$BT/zipalign" -c -v 4 hud-turn-link.apk | tail -3; } 2>&1 | tee "$RUNNER_TEMP/report.txt"
+          "$BT/apksigner" verify hud-turn-link.apk
+          sha256sum hud-turn-link.apk | tee -a "$RUNNER_TEMP/report.txt"
+      # installs it on an emulator (Android 15) as the phone would: no publish if that fails
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install -r hud-turn-link.apk 2>&1 | tee -a "$RUNNER_TEMP/report.txt"
+            adb shell pm list packages ua.hudturn.link | tee -a "$RUNNER_TEMP/report.txt"
+            adb shell pm list packages ua.hudturn.link | grep -q ua.hudturn.link
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp native/hud_turn/android/app/build/outputs/apk/release/app-release.apk hud-turn-link.apk
-          # an unsigned APK does not install: refuse to publish one
-          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose --print-certs hud-turn-link.apk
-          sha256sum hud-turn-link.apk
           gh release view hud-turn-link >/dev/null 2>&1 || gh release create hud-turn-link --latest=false --title "HUD Turn Link (Android)" \
             --notes "The phone's half of HUD Turn under Android Auto: install hud-turn-link.apk on the phone, allow its notification access. See docs/hud_turn/README.md."
           gh release upload hud-turn-link hud-turn-link.apk --clobber
+      - name: Report
+        # the build's log and the APK checks on the branch actions/hud-turn-link-log, readable without the Actions UI
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp "$RUNNER_TEMP/build.log" /tmp/build.log 2>/dev/null || echo "no build log" > /tmp/build.log
+          cp "$RUNNER_TEMP/report.txt" /tmp/report.txt 2>/dev/null || echo "no report" > /tmp/report.txt
+          git checkout -q --orphan log-tmp && git rm -rfq . && cp /tmp/build.log /tmp/report.txt .
+          git add build.log report.txt && git commit -qm "hud-turn-link run $GITHUB_RUN_ID: ${{ job.status }}" && git push -qf origin HEAD:actions/hud-turn-link-log
