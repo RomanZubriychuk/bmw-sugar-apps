@@ -1,5 +1,10 @@
 # HUD Turn — changes
 
+## 0.5.2 (2026-12-14)
+
+- Photo from 0.5.1 on an AA route: getViewContent now answers (NO_ERROR), but viewContent is empty; guidingProvider = ANDROID_AUTO. The manoeuvres go to the cluster as RICServiceGuidance.ric_setManeuverData / ric_setManeuverListData calls (and RICServiceGuidanceEnh.ric_trans…). The navigation or the projection makes these calls itself, so the app cannot subscribe to them.
+- The diagnostics page lists every member of AndroidAutoProjectedManager, CarPlayManager and RICServiceGuidance* with argument types. projectedGuidanceActive / …MetadataAvailable are read as state.
+
 ## 0.5.1 (2026-12-14)
 
 - Photo from 0.5.0 on an Android Auto route: guidingProvider = ANDROID_AUTO, guidanceState = INACTIVE, nextIntersection and viewsContent empty. So AA's turns do not go through the route box, though BMW's own arrows show on the HUD. The build in the car now searches the whole catalog for members named like a turn / arrow / manoeuvre in projection (Android Auto, CarPlay), HUD, cluster and navigation services. The app listens to up to 12 of them ("P" rows with the value's shape, only once something came) and lists the rest at the bottom of the diagnostics page.

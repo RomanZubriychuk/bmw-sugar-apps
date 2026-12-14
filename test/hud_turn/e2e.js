@@ -35,12 +35,17 @@ const catalog = {
         // the phone's guidance elsewhere (0.5.1 looks for it)
         'de.bmw.infotainment.connectivity.AndroidAutoNavigation': { serviceId: 0x5A01, version: 1, fields: {
             nextTurnEvent: { dataRef: 'UInt32', getter: { id: 1 }, notifier: { id: 2 } }, voiceGuidanceEnabled: { dataRef: 'UInt32', getter: { id: 3 } } } },
+        'de.bmw.infotainment.connectivity.AndroidAutoProjectedManager': { serviceId: 0x5A02, version: 1, fields: {
+            projectedGuidanceActive: { dataRef: 'Boolean', getter: { id: 1 }, notifier: { id: 2 } } } },
+        'de.bmw.infotainment.hmi.RICServiceGuidance': { serviceId: 0x5A03, version: 1, methods: {
+            ric_setManeuverData: { id: 1, inArgs: [{ name: 'data', dataRef: 'ViewConfig' }] } } },
         'de.bmw.infotainment.navigation.poi.PoiSearch': { serviceId: 2, version: 1, fields: { results: { dataRef: 'UInt32', getter: { id: 6 } } } },
         'de.bmw.infotainment.vehicle.Vehicle2': { serviceId: 4, version: 1, fields: { statusCarSpeed2: { dataRef: 'Spd', getter: { id: 7 }, notifier: { id: 8 } } } },
     },
     instanceIDs: {
         [LIST_IFACE]: { IC: 128, CID: 129 }, [GUIDE_IFACE]: { Main_Instance: 128 },
-        'de.bmw.infotainment.navigation.poi.PoiSearch': { Main_Instance: 1 }, 'de.bmw.infotainment.connectivity.AndroidAutoNavigation': { 1: 1 }, 'de.bmw.infotainment.vehicle.Vehicle2': { 1: 1 },
+        'de.bmw.infotainment.navigation.poi.PoiSearch': { Main_Instance: 1 }, 'de.bmw.infotainment.connectivity.AndroidAutoNavigation': { 1: 1 },
+        'de.bmw.infotainment.connectivity.AndroidAutoProjectedManager': { 1: 1 }, 'de.bmw.infotainment.hmi.RICServiceGuidance': { 1: 1 }, 'de.bmw.infotainment.vehicle.Vehicle2': { 1: 1 },
     },
     datatypes: {
         Screens: { type: 'array', elementDataRef: 'UInt8' },
@@ -80,6 +85,8 @@ async function main() {
     check(JSON.stringify(gc.calls.methods.queryContent.in[0].value) === '[{"viewId":"$VIEW","width":0}]', 'a call\'s argument skeleton from the datatypes');
     check(cands.some((c) => c.role === 'probe' && c.name === 'nextTurnEvent') && !cands.some((c) => c.name === 'voiceGuidanceEnabled')
         && (gc.probes || []).indexOf('AndroidAutoNavigation.nextTurnEvent:F') >= 0, 'other turn-like members watched and listed (the phone\'s guidance)');
+    check(cands.some((c) => c.role === 'state' && c.name === 'projectedGuidanceActive')
+        && (gc.projection || []).some((n) => /^RICServiceGuidance#5A03\.ric_setManeuverData:M\(ViewConfig\)$/.test(n)), 'the projection\'s state watched; the cluster\'s guidance calls listed with their types ' + JSON.stringify(gc.projection));
     check(spec.signals[LIST_IFACE] && spec.signals[LIST_IFACE]._broadcasts.indexOf('guidanceEventList') >= 0 && spec.signals[LIST_IFACE]._instances === 'IC', 'app.json gets the event, optional');
 
     const stage = path.join(TMP, 'dist', 'hud_turn');

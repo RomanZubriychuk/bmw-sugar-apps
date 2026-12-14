@@ -244,6 +244,31 @@ def scan_guidance(db):
     return found
 
 
+PROJ_IFACE = re.compile(r'android ?auto ?projected|car ?play ?manager|ric ?service ?guidance', re.I)
+
+
+def projection_members(db):
+    """Every member of the phone projection managers and of the cluster's guidance service (RICServiceGuidance*,
+    where the navigation sends its manoeuvres by a call: ric_setManeuverData, seen in the car 2026-12-14), with a
+    method's argument types, for the diagnostics page."""
+    out = []
+    for iface, d in (db.get('interfaces') or {}).items():
+        short = iface.split('.')[-1]
+        if not isinstance(d, dict) or not PROJ_IFACE.search(words(short)):
+            continue
+        sid = service_id(d)
+        for kind, part in (('F', 'fields'), ('E', 'events'), ('E', 'broadcasts'), ('M', 'methods')):
+            for name, e in entries(d.get(part)):
+                extra = ''
+                if kind == 'M':
+                    a = method_args(db, e)
+                    extra = '(' + ','.join(x['type'] for x in a['in']) + ')'
+                elif kind == 'F':
+                    extra = '=' + str(e.get('dataRef') or '?')
+                out.append('%s%s.%s:%s%s' % (short, '' if sid is None else '#%X' % sid, name, kind, extra))
+    return out[:90]
+
+
 def guidance_members(db):
     """Every member of the route box's and the guidance's services (0xFB1B, 0xFB1A), for the app's diagnostics page."""
     out = []
@@ -385,12 +410,13 @@ def scan_turn_sources(db):
                 names.append((score, '%s.%s:%s' % (iface.split('.')[-1], name, kind)))
                 if kind == 'M' or not inst:
                     continue
+                role = 'state' if re.search(r'active|available', nw) else 'probe'
                 if kind == 'F':
                     notif, getter = has_id(e.get('notifier')), has_id(e.get('getter'))
                     if not notif and not getter:
                         continue
                     mode = ('r' if getter else '') + ('s' if notif else '')
-                    found.append({'iface': iface, 'inst': inst, 'name': name, 'kind': 'field', 'path': '.', 'role': 'probe',
+                    found.append({'iface': iface, 'inst': inst, 'name': name, 'kind': 'field', 'path': '.', 'role': role,
                                   'poll': not notif, 'mode': mode, 'score': score})
                 else:
                     found.append({'iface': iface, 'inst': inst, 'name': name, 'kind': 'event', 'path': '.', 'role': 'probe',
@@ -511,6 +537,9 @@ def main():
             sys.exit('no catalog at ' + (args[1] if len(args) > 1 else CATALOG))
         for c in scan_guidance(db)[:30]:
             print('%4d  %-5s %s.%s  [%s %s] inst %s' % (c['score'], c['role'], c['iface'], c['name'], c['kind'], c['mode'] or 'event', c['inst']))
+        print('projection / cluster guidance members:')
+        for n in projection_members(db):
+            print('  ' + n)
         print('other turn-like members:')
         for n in scan_turn_sources(db)[1]:
             print('  ' + n)
@@ -576,7 +605,7 @@ def main():
             gm = guidance_methods(db)
             apply(app_id, cands, note, 'guidance_candidates.js',
                   'the navigation\'s next manoeuvre for the HUD arrow (found on this unit by tools/store_build.py)',
-                  'the navigation\'s route box (next manoeuvres) and guidance state', {'members': guidance_members(db), 'calls': gm, 'probes': probe_names})
+                  'the navigation\'s route box (next manoeuvres) and guidance state', {'members': guidance_members(db), 'calls': gm, 'probes': probe_names, 'projection': projection_members(db)})
             if gm and gm['methods'] and gm['inst']:
                 # the route box's content is read by a call on some firmware (getViewContent), not sent: allow the calls
                 spec_path = os.path.join(ROOT, 'apps', app_id, 'app.json')

@@ -1,5 +1,10 @@
 # HUD Turn — зміни
 
+## 0.5.2 (14.12.2026)
+
+- Фото з 0.5.1 з маршрутом в AA: getViewContent тепер відповідає (NO_ERROR), але viewContent порожній; guidingProvider = ANDROID_AUTO. Маневри йдуть на щиток викликами RICServiceGuidance.ric_setManeuverData / ric_setManeuverListData (і RICServiceGuidanceEnh.ric_trans…). Ці виклики робить сама навігація чи проєкція, тож додаток не може на них підписатися.
+- Сторінка діагностики показує всі члени AndroidAutoProjectedManager, CarPlayManager і RICServiceGuidance* з типами аргументів. projectedGuidanceActive / …MetadataAvailable читаються як стан.
+
 ## 0.5.1 (14.12.2026)
 
 - Фото з 0.5.0 під час маршруту в Android Auto: guidingProvider = ANDROID_AUTO, guidanceState = INACTIVE, nextIntersection і viewsContent порожні. Тобто повороти AA не йдуть через route box, хоча на HUD видно штатні стрілки BMW. Збірка в машині тепер шукає по всьому каталогу члени, названі як поворот/стрілка/маневр, у сервісах проєкції (Android Auto, CarPlay), HUD, щитка й навігації. До 12 з них додаток слухає (рядки «P» з формою значення, лише коли щось прийшло), а решту перелічує внизу сторінки діагностики.
