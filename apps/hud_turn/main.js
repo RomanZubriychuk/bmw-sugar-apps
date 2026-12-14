@@ -35,7 +35,7 @@ const FRAME_MS = 150;
 /** The picture's settings. */
 function look(settings) {
     scene.setTilt(settings.get('tilt') || 28, settings.get('textSide') === 'below' && settings.get('text') !== false ? scene.BELOW : 8);
-    return { chevronSize: (settings.get('chevronSize') || 100) / 100, textSide: settings.get('textSide') || 'right', style: settings.get('style') || 'ribbon', color: settings.get('color') || 'cyan', text: settings.get('text') !== false,
+    return { chevronSize: (settings.get('chevronSize') || 100) / 100, pulse: settings.get('pulse') || 'off', textSide: settings.get('textSide') || 'right', style: settings.get('style') || 'ribbon', color: settings.get('color') || 'cyan', text: settings.get('text') !== false,
         complex: settings.get('complex') || 'auto', maxGap: settings.get('maxGap') || 200 };
 }
 
@@ -87,14 +87,14 @@ function background(bg) {
             const style = settings.get('style') || 'ribbon';
             const flow = style === 'chevrons' && settings.get('flow') !== false;
             const phase = flow ? (now % 1000) / 1000 : 0;
-            st.view = m ? { m, dist: m.dist, bend, phase, test: testName, target } : null;
+            st.view = m ? { m, dist: m.dist, bend, phase, time: now / 1000 % 1000, test: testName, target } : null;
             const lk = Object.assign(look(settings), { bright: (settings.get('hudBright') || 100) / 100 });
             const gpu = hud.useGpu(settings.get('render') !== 'cpu');
             st.gpu = gpu;
             // on the GPU the arrow follows every tick (only changed uniforms go); the image under it far less often
             if (gpu && m && settings.get('showHud') !== false) hud.arrow(st.view, lk);
             const key = m ? [m.type, m.angle, m.precise, m.exit, m.exitNumber, m.road, m.next ? [m.next.type, m.next.angle, m.next.gap].join(',') : '', settings.get('complex'), settings.get('maxGap'), fmtDist(m.dist),
-                gpu ? 'g' + Math.round(bend / 5) : Math.round(bend * 2), flow && !gpu ? Math.round(phase * 8) : 0, style,
+                gpu ? 'g' + Math.round(bend / 5) : Math.round(bend * 2), flow && !gpu ? Math.round(phase * 8) : 0, style === 'chevrons' && !gpu && settings.get('pulse') && settings.get('pulse') !== 'off' ? Math.round(now / 100) : 0, settings.get('pulse'),
                 settings.get('color'), settings.get('text'), settings.get('hudBright'), settings.get('tilt'), settings.get('chevronSize'), settings.get('textSide'), m.geo ? 'geo' : ''].join('|') : 'off';
             if (key === lastKey || now - lastPaint < (gpu ? FRAME_MS * 3 : FRAME_MS)) return;
             lastKey = key;

@@ -1,5 +1,9 @@
 # HUD Turn — changes
 
+## 0.4.4 (2026-12-14)
+
+- Chevron pulse: "A wave of light along the arrow" (default), "Blinking" or none. On the GPU the shader works out the brightness, the same as the CPU.
+
 ## 0.4.3 (2026-12-14)
 
 - In the car on 0.4.2 the sources were the same (registeredViews, viewsChanged: 19 values, none decoded). Now the page shows the diagnostics by itself in that case: each value's shape (numbers with their values, strings by length only, bytes as their first 40 in hex) and the route box services' members, so the decoder can be written from a photo.

@@ -23,7 +23,8 @@ const scene = require('./scene');
 const N = 96;
 const MODES = { ribbon: 0, street: 0, chevrons: 1, solid: 2, minimal: 3 };
 const PART = { glow: 1, band: 2, head: 3, chev: 4 };
-const MAXC = 40;     // chevrons on the way at most
+const MAXC = 40;
+const PULSE = { wave: 1, blink: 2 };     // chevrons on the way at most
 
 const CAMERA = `
 uniform vec4 u_cam;     // f, cx, cy, camera height
@@ -139,12 +140,19 @@ attribute vec3 a_position;  // x: the chevron's number, y: side -1..1, z: metres
 uniform vec4 u_path[${N}];
 uniform vec4 u_chev;        // size k, the way's length, on (1 / 0), half width at size 1
 uniform float u_phase;
+uniform vec4 u_pulse;       // mode (0 none, 1 a wave running along, 2 all blinking), seconds
 varying float v_fade;
 ${CAMERA}
+/* the pulse's brightness, 0.35..1: as scene.pulseAt */
+float pulseAt(float mode, float t, float along) {
+    if (mode < 0.5) return 1.0;
+    float w = mode < 1.5 ? 0.5 + 0.5 * cos(6.2831853 * (t * 1.2 - along)) : 0.5 + 0.5 * cos(6.2831853 * t * 1.5);
+    return 0.35 + 0.65 * w * w;
+}
 void main() {
     float k = u_chev.x, len = u_chev.y, gap = 2.0 * k;
     float s = (a_position.x + u_phase) * gap;
-    v_fade = (s < len - 0.9 * k && u_chev.z > 0.5) ? 1.0 - 0.45 * clamp(s / max(len, 0.1), 0.0, 1.0) : 0.0;
+    v_fade = (s < len - 0.9 * k && u_chev.z > 0.5) ? (1.0 - 0.45 * clamp(s / max(len, 0.1), 0.0, 1.0)) * pulseAt(u_pulse.x, u_pulse.y, s / max(len, 0.1)) : 0.0;
     float fi = clamp(s / max(len, 0.001) * ${N - 1}.0, 0.0, ${N - 1}.0);
     int i0 = int(floor(fi));
     int i1 = int(min(float(i0) + 1.0, ${N - 1}.0));
@@ -307,6 +315,8 @@ class GpuArrow {
         // the chevrons' run: sent by the app every tick (a renderer animation of a mesh part's uniform did not play
         // in the car, 0.4.0); "Шеврони рухаються" off holds them
         if (chev) this._u(PART.chev, 'u_phase', [+(view.phase || 0).toFixed(3)]);
+        const pm = PULSE[look.pulse] || 0;
+        if (chev) this._u(PART.chev, 'u_pulse', [pm, pm ? +((view.time || 0) % 100).toFixed(2) : 0, 0, 0]);
         this._u(PART.chev, 'u_color', col);
         this._u(PART.band, 'u_band', chev ? [0, 0, 1, sh.band[3]] : sh.band);
         this._u(PART.band, 'u_look', [mode, sh.k, bright, sh.band[2]]);

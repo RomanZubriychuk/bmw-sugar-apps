@@ -1,13 +1,13 @@
 {
   "id": "hud_turn",
   "title": "HUD Turn",
-  "description": "The navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on far away, then bending 15, 25, 35, 45 degrees as the junction comes closer, and to the turn's own angle at the junction. From BMW's navigation and from CarPlay / Android Auto (Google Maps, Waze, Apple Maps) through the car's route box. Five styles: neon band, chevrons, raised 3D arrow, 3D street, thin line. Test mode on the page.\n\nWhat's new in 0.4.3:\n• the diagnostics show by themselves when the route box sends data the app cannot read yet (photo it); \"Source diagnostics\" is the first button\n0.4.2:\n• the route box's event list watched first\n• \"Source diagnostics\" button: every source, what came, the shape of the data, for a photo\n• the page's buttons keep their labels when the app is opened again\n• 0.4.1: chevrons move on straight parts, text under the arrow; 0.4.0: tilt; 0.3.0: OSM angles, GPU",
+  "description": "The navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on far away, then bending 15, 25, 35, 45 degrees as the junction comes closer, and to the turn's own angle at the junction. From BMW's navigation and from CarPlay / Android Auto (Google Maps, Waze, Apple Maps) through the car's route box. Five styles: neon band, chevrons, raised 3D arrow, 3D street, thin line. Test mode on the page.\n\nWhat's new in 0.4.4:\n• chevrons pulse: a wave of light along the arrow, or blinking (setting \"Chevron pulse\")\n0.4.3:\n• the diagnostics show by themselves when the route box sends data the app cannot read yet (photo it); \"Source diagnostics\" is the first button\n0.4.2: the route box's event list first, source diagnostics, button labels kept\n• 0.4.1: chevrons move on straight parts, text under the arrow; 0.4.0: tilt; 0.3.0: OSM angles, GPU",
   "texts": {
     "uk": {
-      "description": "Наступний поворот навігації на HUD стрілкою в перспективі, ніби на дорозі попереду: здалеку прямо, ближче до перехрестя вигинається на 15, 25, 35, 45° і на самому перехресті на кут повороту. З навігації BMW і з CarPlay / Android Auto (Google Maps, Waze, Apple Maps) через route box машини. П'ять стилів: неонова стрічка, шеврони, об'ємна 3D-стрілка, вулиця в 3D, тонка лінія. Тестовий режим на сторінці.\n\nНове у 0.4.3:\n• діагностика відкривається сама, коли route box надсилає дані, які додаток ще не розбирає (сфотографуй її); «Діагностика джерел» — перша кнопка\n0.4.2:\n• першим слухаємо список подій route box (у машині замість нього брались registeredViews / viewsChanged)\n• кнопка «Діагностика джерел»: усі джерела, що прийшло, форма даних, для фото\n• кнопки на сторінці не зникають при повторному відкритті\n• 0.4.1: шеврони рухаються і на прямих, текст під стрілкою; 0.4.0: нахил; 0.3.0: кути з OSM, GPU"
+      "description": "Наступний поворот навігації на HUD стрілкою в перспективі, ніби на дорозі попереду: здалеку прямо, ближче до перехрестя вигинається на 15, 25, 35, 45° і на самому перехресті на кут повороту. З навігації BMW і з CarPlay / Android Auto (Google Maps, Waze, Apple Maps) через route box машини. П'ять стилів: неонова стрічка, шеврони, об'ємна 3D-стрілка, вулиця в 3D, тонка лінія. Тестовий режим на сторінці.\n\nНове у 0.4.4:\n• пульсування шевронів: хвиля світла вздовж стрілки або блимання (налаштування «Пульсування шевронів»)\n0.4.3:\n• діагностика відкривається сама, коли route box надсилає дані, які додаток ще не розбирає (сфотографуй її); «Діагностика джерел» — перша кнопка\n0.4.2: список подій route box першим, діагностика джерел, кнопки не зникають\n• 0.4.1: шеврони рухаються і на прямих, текст під стрілкою; 0.4.0: нахил; 0.3.0: кути з OSM, GPU"
     }
   },
-  "version": "0.4.3",
+  "version": "0.4.4",
   "vendor": "custom",
   "loggingId": "OAHT",
   "iconGlyph": "AR",
@@ -281,6 +281,26 @@
         130,
         160,
         200
+      ]
+    },
+    {
+      "key": "pulse",
+      "label": "Пульсування шевронів",
+      "type": "choice",
+      "default": "wave",
+      "options": [
+        [
+          "wave",
+          "Хвиля світла вздовж стрілки"
+        ],
+        [
+          "blink",
+          "Блимання"
+        ],
+        [
+          "off",
+          "Без пульсування"
+        ]
       ]
     },
     {

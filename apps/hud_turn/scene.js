@@ -344,7 +344,14 @@ function drawStreet(cv, m, zj, col) {
     }
 }
 
-function chevrons(cv, pts, col, phase, size) {
+/** A chevron's brightness for the pulse setting, 0.35..1 (as the GPU's pulseAt): along = 0..1 of the way. */
+function pulseAt(mode, t, along) {
+    if (mode !== 'wave' && mode !== 'blink') return 1;
+    const w = mode === 'wave' ? 0.5 + 0.5 * Math.cos(2 * Math.PI * (t * 1.2 - along)) : 0.5 + 0.5 * Math.cos(2 * Math.PI * t * 1.5);
+    return 0.35 + 0.65 * w * w;
+}
+
+function chevrons(cv, pts, col, phase, size, pulse, time) {
     // a chevron every 2 m along the way (k times it, the setting "chevron size"), moving forward with the phase,
     // the far ones dimmer; no arrow head at the end (the chevrons point the way themselves)
     const k = clamp(size || 1, 0.6, 2);
@@ -363,7 +370,7 @@ function chevrons(cv, pts, col, phase, size) {
         const tip = [p[0] + dx * len, p[1] + dz * len];
         const shape = [[p[0] - nx * w, p[1] - nz * w], tip, [p[0] + nx * w, p[1] + nz * w],
             [p[0] + nx * w - dx * th, p[1] + nz * w - dz * th], [tip[0] - dx * th, tip[1] - dz * th], [p[0] - nx * w - dx * th, p[1] - nz * w - dz * th]];
-        const fade = 1 - 0.45 * clamp(s / (acc || 1), 0, 1);
+        const fade = (1 - 0.45 * clamp(s / (acc || 1), 0, 1)) * pulseAt(pulse, time || 0, s / (acc || 1));
         cv.fill(proj(shape).map((q) => [q[0], q[1]]), rgba(col, 1, fade));
     }
 }
@@ -450,7 +457,7 @@ function draw(cv, view, opts) {
         // a bright spine
         const spine = P(pts.slice(0, Math.max(2, pts.length - Math.ceil(ARROW.headL / 0.4))));
         cv.stroke(spine, 2, [255, 255, 255, 230]);
-    } else if (style === 'chevrons') chevrons(cv, pts, col, view.phase || 0, opts.chevronSize);
+    } else if (style === 'chevrons') chevrons(cv, pts, col, view.phase || 0, opts.chevronSize, opts.pulse, view.time);
     else if (style === 'solid') solid(cv, ring, col);
     else {
         const line = P(pts.slice(0, Math.max(2, pts.length - Math.ceil(ARROW.headL / 0.4) + 1)));
@@ -469,4 +476,4 @@ function dim(cv, k) {
     return cv;
 }
 
-module.exports = { SIZE, CAM, ARROW, BELOW, setTilt, wayOf, STEPS, COLORS, STYLES: ['ribbon', 'chevrons', 'solid', 'street', 'minimal'], depth, finalAngle, targetBend, Bender, centerline, chainOf, ringExits, ringTravel, outline, project, draw, dim };
+module.exports = { SIZE, CAM, ARROW, BELOW, setTilt, pulseAt, wayOf, STEPS, COLORS, STYLES: ['ribbon', 'chevrons', 'solid', 'street', 'minimal'], depth, finalAngle, targetBend, Bender, centerline, chainOf, ringExits, ringTravel, outline, project, draw, dim };

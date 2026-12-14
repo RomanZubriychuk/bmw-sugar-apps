@@ -42,7 +42,7 @@ function frames(style, n) {
             const bend = bender.step(scene.targetBend(d, c.m, 'steps'), 1 + t * (60 / n));
             const m = Object.assign({ dist: d }, c.m);
             if (m.next) m.next = Object.assign({ dist: d + m.next.gap }, m.next);
-            const view = { m, dist: d, bend, phase: (i % 10) / 10 }, look = { style, color: 'cyan', chevronSize: CHEV, textSide: TEXT };
+            const view = { m, dist: d, bend, phase: (i % 10) / 10, time: i * 0.1 }, look = { style, color: 'cyan', chevronSize: CHEV, textSide: TEXT, pulse: process.env.PULSE || 'off' };
             rec.g.show(view, look);
             out.push({
                 parts: JSON.parse(JSON.stringify(rec.parts)),

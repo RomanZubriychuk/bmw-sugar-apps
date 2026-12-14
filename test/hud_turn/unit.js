@@ -193,6 +193,17 @@ const EventEmitter = require('events');
     g2.show({ m: { type: 'turn', angle: 0 }, dist: 300, bend: 0, phase: 0.45 }, { style: 'chevrons' });
     ok(us.filter((u) => u[0] === 'u_phase').map((u) => u[1]).join() === '0.2,0.45', 'chevrons on a straight way move: u_phase each tick');
 }
+ok(scene.pulseAt('off', 3, 0.5) === 1 && Math.abs(scene.pulseAt('wave', 0, 0) - 1) < 1e-9 && scene.pulseAt('wave', 0, 0.5) < 0.4
+    && scene.pulseAt('blink', 1 / 3, 0) < 0.4 && scene.pulseAt('blink', 1 / 3, 0.9) === scene.pulseAt('blink', 1 / 3, 0.1), 'chevron pulse: a wave along, or all blinking');
+{
+    const cr3 = new EventEmitter(), u3 = [];
+    Object.assign(cr3, { mesh: () => 3, part() {}, geometry: () => true, animate: () => 1, set() {}, uniform: (r, name, v) => u3.push([name, v]) });
+    const g3 = new gpu.GpuArrow(cr3);
+    g3.place({ x: 0, y: 0, w: 640, h: 280 });
+    g3.show({ m: { type: 'turn', angle: 0 }, dist: 300, bend: 0, phase: 0.2, time: 12.34 }, { style: 'chevrons', pulse: 'wave' });
+    const pu = u3.filter((u) => u[0] === 'u_pulse')[0];
+    ok(pu && pu[1][0] === 1 && pu[1][1] === 12.34 && /u_pulse/.test(gpu.CHEV_VS), 'GPU: the pulse mode and time to the chevrons');
+}
 ok(hudSize('map:1088x480,panel:1920x720,hud:480x240').w === 480 && hudSize('map:1x1') === null, 'the HUD size from the hello');
 {
     const { Hud } = require('../../apps/hud_turn/hud');

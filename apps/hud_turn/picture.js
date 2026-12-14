@@ -37,7 +37,7 @@ function fit(cv, s, size, w, font) {
 function drawPicture(cv, view, opts) {
     opts = opts || {};
     const H = scene.SIZE[1];
-    scene.draw(cv, view, { style: opts.style, color: opts.color, complex: opts.complex, maxGap: opts.maxGap, arrow: opts.arrow, chevronSize: opts.chevronSize });
+    scene.draw(cv, view, { style: opts.style, color: opts.color, complex: opts.complex, maxGap: opts.maxGap, arrow: opts.arrow, chevronSize: opts.chevronSize, pulse: opts.pulse });
     if (opts.text !== false && view.m) {
         // the distance big at the bottom, the road under it; a dark plate so the arrow does not run through them
         const d = fmtDist(view.dist), col = scene.COLORS[opts.color] || scene.COLORS.cyan;
