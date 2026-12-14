@@ -23,13 +23,18 @@ const SAMPLE_MAX = 6000;
 
 function mono() { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; }
 
-/** A value's keys and types, short, for the log (never the values: they hold road names and places). */
+/**
+ * A value's keys and types, short, for the log and the diagnostics page: numbers with their values (directions,
+ * distances, counts), strings only by length, bytes by length and their first 40 as hex.
+ */
 function shape(v, depth) {
     depth = depth || 0;
     if (v === null || v === undefined) return String(v);
-    if (Buffer.isBuffer(v) || v instanceof Uint8Array) return 'bytes(' + v.length + ')';
-    if (Array.isArray(v)) return '[' + v.length + ': ' + (v.length && depth < 4 ? shape(v[0], depth + 1) : '') + ']';
-    if (typeof v === 'object') return depth > 4 ? '{…}' : '{' + Object.keys(v).slice(0, 12).map((k) => k + ':' + shape(v[k], depth + 1)).join(',') + '}';
+    if (Buffer.isBuffer(v) || v instanceof Uint8Array) return 'bytes(' + v.length + ':' + Buffer.from(v).slice(0, 40).toString('hex') + ')';
+    if (Array.isArray(v)) return '[' + v.length + ': ' + (v.length && depth < 5 ? v.slice(0, 2).map((x) => shape(x, depth + 1)).join(' | ') : '') + ']';
+    if (typeof v === 'object') return depth > 5 ? '{…}' : '{' + Object.keys(v).slice(0, 14).map((k) => k + ':' + shape(v[k], depth + 1)).join(',') + '}';
+    if (typeof v === 'number') return String(Math.round(v * 1000) / 1000);
+    if (typeof v === 'string') return 's' + v.length;
     return typeof v;
 }
 
@@ -76,7 +81,7 @@ class Guidance extends EventEmitter {
     _value(c, v) {
         c.count++;
         c.last = mono();
-        try { c.shape = shape(v).slice(0, 220); } catch (e) { c.shape = '?'; }
+        try { c.shape = shape(v).slice(0, 900); } catch (e) { c.shape = '?'; }
         try {
             if (c.role === 'state') {
                 const n = typeof v === 'number' ? v : v && typeof v === 'object' ? Object.keys(v).map((k) => v[k]).find((x) => typeof x === 'number') : null;

@@ -1,5 +1,10 @@
 # HUD Turn — changes
 
+## 0.4.3 (2026-12-14)
+
+- In the car on 0.4.2 the sources were the same (registeredViews, viewsChanged: 19 values, none decoded). Now the page shows the diagnostics by itself in that case: each value's shape (numbers with their values, strings by length only, bytes as their first 40 in hex) and the route box services' members, so the decoder can be written from a photo.
+- "Source diagnostics" is the first button at the bottom (only two show on screen).
+
 ## 0.4.2 (2026-12-14)
 
 - First drive with the navigation: no arrow, because the build in the car put registeredViews and viewsChanged (other members of the route box's service) first. Now the event list (guidanceEventList) goes first, the other members of 0xFB1B after it.

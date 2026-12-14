@@ -137,20 +137,22 @@ function chart(cv, x, y, w, h, view, mode, L) {
  * values came and how many were read as a route box, the shape of the last value (its keys and types, never the
  * values), and what the route box's services offer on this unit (store_build.py lists them at install).
  */
-function diagnostics(cv, L, core) {
+function diagnostics(cv, L, core, auto) {
     const dim = '#8a93a0', ok = '#2fd27a', warn = '#ffb31a', bad = '#ff4040';
-    L('ДІАГНОСТИКА ДЖЕРЕЛ · ' + (CANDS.built || '') + ' · ' + (CANDS.note || ''), 40, 40, 22, dim);
-    let y = 74;
+    L('ДІАГНОСТИКА ДЖЕРЕЛ · ' + (CANDS.built || '') + ' · ' + (CANDS.note || '') + (auto ? ' · дані є, але не розібрані: сфотографуй цей екран' : ''), 40, 34, 20, auto ? warn : dim);
+    let y = 62;
     core.guide.status().forEach((c) => {
         const col = c.error ? bad : c.hits ? ok : c.count ? warn : '#ffffff';
         L((c.role === 'state' ? 'S ' : 'L ') + c.name + ' (' + (c.kind || '?') + ') · ' + c.hits + '/' + c.count + ' розібрано'
-            + (c.age !== null ? ' · ' + c.age + ' с тому' : ' · нічого') + (c.error ? ' · ' + c.error.slice(0, 50) : ''), 40, y, 20, col);
-        y += 24;
-        if (c.shape) { L('   ' + c.shape.slice(0, 150), 40, y, 16, dim); y += 20; }
+            + (c.age !== null ? ' · ' + c.age + ' с тому' : ' · нічого') + (c.error ? ' · ' + c.error.slice(0, 50) : ''), 40, y, 19, col);
+        y += 22;
+        // the last value's shape over up to 4 lines of 150 characters
+        const sh = c.shape || '';
+        for (let i = 0; i < sh.length && i < 600 && y < 470; i += 150) { L('   ' + sh.slice(i, i + 150), 40, y, 15, dim); y += 18; }
     });
     const mem = CANDS.members || [];
-    L('У СЕРВІСАХ 0xFB1B / 0xFB1A: ' + (mem.length ? '' : 'немає списку (перевстанови з Store)'), 40, y + 8, 18, dim);
-    y += 32;
+    L('У СЕРВІСАХ 0xFB1B / 0xFB1A: ' + (mem.length ? '' : 'немає списку (перевстанови з Store)'), 40, y + 6, 17, dim);
+    y += 26;
     for (let i = 0; i < mem.length && y < 512; i += 4) { L(mem.slice(i, i + 4).join('   '), 40, y, 16, '#ffffff'); y += 20; }
 }
 
@@ -175,7 +177,9 @@ mgu.run({
         const render = async () => {
             const t = ctx.theme(), cv = ctx.canvas(W, H).clear(t.bg);
             const L = (s, x, y, size, c) => cv.text(String(s), x, y, size, c || '#ffffff', { literal: true });
-            if (st.diag) { diagnostics(cv, L, core); await ui.image('MAIN_GFX', cv); return; }
+            // values come from the route box but none reads as one: the diagnostics by themselves (for a photo)
+            const stuck = !st.test.active && core.guide.status().some((c) => c.role === 'list' && c.count > 0) && !core.guide.status().some((c) => c.hits > 0 && c.role === 'list');
+            if (st.diag || stuck) { diagnostics(cv, L, core, stuck && !st.diag); await ui.image('MAIN_GFX', cv); return; }
             const dim = '#8a93a0', ok = '#2fd27a', warn = '#ffb31a', bad = '#ff4040';
             const style = settings.get('style') || 'ribbon', mode = settings.get('bendMode') || 'steps';
             L('HUD Turn', 40, 56, 44);
