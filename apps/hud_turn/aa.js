@@ -255,9 +255,10 @@ function fromIntersection(text) {
  */
 function stepDistance(text) {
     const s = String(text);
-    const i = s.search(/stepDistance\s*[=:]/i);
+    // not CIEV's "hasStepDistance = 1": the step's own block or value
+    const i = s.search(/(^|[^A-Za-z])stepDistance\s*[=:]/);
     if (i < 0) return null;
-    let body = s.slice(i + 12);
+    let body = s.slice(s.indexOf('stepDistance', i) + 12);
     const e = body.search(/destination\w*\s*[=:]|currentRoad\s*[=:]|currentLanes?\s*[=:]/i);
     if (e >= 0) body = body.slice(0, e);
     const kv = {};
