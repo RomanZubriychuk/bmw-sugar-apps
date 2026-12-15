@@ -1,5 +1,14 @@
 # HUD Turn — changes
 
+## 0.10.3 (2026-12-15)
+
+- The QR report from the road (0.10.2) showed aapd's lines whole: the manoeuvre line's description is only the road ("вул. Шевченка"), so 0.10.2 did not know the turn and showed no arrow. aapd writes the turn's kind in a line of its own just before: `Impl::convertToGuidanceEvent: Maneuver: NORMAL_RIGHT`. The arrow now comes from that type (NORMAL/SLIGHT/SHARP, U_TURN, KEEP/FORK, ROUNDABOUT…, STRAIGHT, NAME_CHANGE, DEPART, DESTINATION) with the side from it or the event's `direction = RIGHT`; the description is the road. The instruction's words stay the fallback when there is no type.
+- Distance: the position line's metres (`meters= 64`) win over the manoeuvre line's rounded number (`distance = 60 , distanceUnit = METER`; `rawDistance` there is no distance), so the arrow bends 15/25/35/45° as the turn nears instead of standing at the full angle.
+- The `addEventsOnRouteAsync()` line (a new manoeuvre) is read too, not only `updateEventsOnRoute()`.
+- CIEV's `hasStepDistance = 1` is no longer taken for a distance.
+- HUD height and shift in steps of 10 px (−150 to +150).
+- The report shows the car has no DNS for apps (`EAI_AGAIN`), so the rules from GitHub and the OSM road map never reach the car.
+
 ## 0.10.2 (2026-12-15)
 
 - While driving the arrow always showed 0 m: in the `updateEventsOnRoute()` line aapd gives BMW's navigation `rawDistance = 1 , distance = 0` for every manoeuvre, so the real distance is not there. The distance now comes from the position line aapd writes about once a second (`onProjectedCurrentPosition … stepDistance= …`, `aa.stepDistance`: metres, the shown value with its unit, or seconds to the step), and between those lines it is run down at the car's speed. 1 m or less means no distance: the arrow stands without a number rather than at "0 m".
