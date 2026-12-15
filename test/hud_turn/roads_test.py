@@ -48,6 +48,18 @@ def fixture():
         k = min(range(len(ring_deg)), key=lambda i: abs(((ring_deg[i] - deg + 180) % 360) - 180))
         out = [ring[k], node(*polar(rc[0], rc[1], R + 40, ring_deg[k])), node(*polar(rc[0], rc[1], R + 120, ring_deg[k]))]
         ways.append((wid, out, {'highway': 'tertiary', 'name': 'Exit %d' % wid}))
+    # a curvy road 1.5 km west: north, a bend of 60 degrees right (radius 150 m), 200 m on to Side St (crossing at
+    # right angles: K), 150 m more to its end, where only Stub Rd goes on, 90 degrees right (a T: the road ahead stops)
+    cs = [node(-1500, -600), node(-1500, -400)]
+    for d in range(10, 61, 10):
+        cs.append(node(-1350 - 150 * math.cos(math.radians(d)), -400 + 150 * math.sin(math.radians(d))))
+    kx, ky = -1425 + 200 * math.sin(math.radians(60)), -400 + 150 * math.sin(math.radians(60)) + 200 * math.cos(math.radians(60))
+    K = node(kx, ky)
+    ex, ey = kx + 150 * math.sin(math.radians(60)), ky + 150 * math.cos(math.radians(60))
+    E = node(ex, ey)
+    ways.append((11, cs + [K, E], {'highway': 'secondary', 'name': 'Curvy Rd'}))
+    ways.append((12, [node(*polar(kx, ky, 150, -30)), K, node(*polar(kx, ky, 150, 150))], {'highway': 'residential', 'name': 'Side St'}))
+    ways.append((13, [E, node(*polar(ex, ey, 100, 150))], {'highway': 'residential', 'name': 'Stub Rd'}))
     # decoys: a footpath and a private road (left out)
     ways.append((9, [node(-50, -50), node(50, -50)], {'highway': 'footway'}))
     ways.append((10, [node(-50, 50), node(50, 60)], {'highway': 'service', 'access': 'private', 'name': 'Private'}))
@@ -69,7 +81,7 @@ def main():
     index = build_roads.build(src, out)
     n = 0
     assert list(index) == ['49_24'], index
-    assert index['49_24']['ways'] == 8, index        # the footway and the private road left out
+    assert index['49_24']['ways'] == 11, index       # the footway and the private road left out
     n += 2
     idx = json.load(open(os.path.join(out, 'index.json')))
     assert idx['cells']['49_24']['sha256'] and 'OpenStreetMap' in idx['source']

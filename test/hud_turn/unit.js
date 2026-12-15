@@ -293,5 +293,75 @@ ok(cellsAround(49.98, 24.5, 25)[0] === '49_24' && cellsAround(49.98, 24.5, 25).i
         ok(k(f('150 m', 'At the roundabout, take the 3rd exit onto X')) === 'roundabout|-90|150|X' && k(f('0.5 mi', 'Поверните налево')) === 'turn|-90|805|', 'roundabout 3rd exit; miles, ru');
         ok(f('Navigating', '') === null, 'no turn: nothing');
     }
+    /* ---- 0.12.0: the arrow along the real road (m.path from the map) and the road ahead between turns ---- */
+    {
+        const { road, caseAt } = require('../../apps/hud_turn/demo');
+        scene.setTilt(28);
+        const lenOf = (pts) => pts.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
+        const dirAt = (pts, back) => { const a = pts[pts.length - 1 - back], b = pts[pts.length - 1]; return Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI; };
+        const inside = (pts) => pts.every((p) => Math.abs(scene.project(p[0], p[1])[0] - scene.CAM.cx) <= scene.SIZE[0] / 2 - 23);
+        // a straight road: the same arrow as with no map
+        const P0 = road([['s', 200]]);
+        const plain = scene.wayOf({ m: { type: 'turn', angle: 90 }, dist: 120, bend: 25 }, {});
+        const w0 = scene.wayInfo({ m: { type: 'turn', angle: 90, path: P0 }, dist: 120, bend: 25, advance: 80 }, {});
+        const lp = plain[plain.length - 1], lr = w0.pts[w0.pts.length - 1];
+        ok(w0.real && Math.hypot(lp[0] - lr[0], lp[1] - lr[1]) < 0.05, 'a straight road: the same arrow as without the map ' + lr.map((v) => v.toFixed(2)));
+        // a bend right of 45° before the junction: the junction to the right, the turn on from there
+        const P1 = road([['s', 50], ['a', 45, 60], ['s', 100]]);
+        const w1 = scene.wayInfo({ m: { type: 'turn', angle: 90, path: P1 }, dist: P1.len, bend: 25 }, {});
+        const e1 = w1.approach[w1.approach.length - 1];
+        ok(e1[0] > 2 && w1.pts[w1.pts.length - 1][0] > e1[0] + 1, 'the arrow bends right with the road; the turn goes on from the junction ' + e1.map((v) => v.toFixed(2)));
+        ok(Math.abs(lenOf(w1.approach) - (scene.depth(P1.len) - scene.ARROW.z0)) < 0.3, 'the way to the junction as long as a straight one: ' + lenOf(w1.approach).toFixed(2));
+        ok(Math.abs(dirAt(w1.approach, 2) - 45) < 6, 'into the junction at the road\'s 45°: ' + dirAt(w1.approach, 2).toFixed(1));
+        const P2 = road([['s', 50], ['a', -45, 60], ['s', 100]]);
+        const e2 = scene.wayInfo({ m: { type: 'turn', angle: 90, path: P2 }, dist: P2.len, bend: 25 }, {}).approach;
+        ok(e2[e2.length - 1][0] < -2, 'a left bend: to the left');
+        // the car has gone on (advance): past the bend, straight up the picture to the junction
+        const w3 = scene.wayInfo({ m: { type: 'turn', angle: 90, path: P1 }, dist: 60, bend: 45, advance: P1.len - 60 }, {});
+        ok(Math.abs(w3.approach[w3.approach.length - 1][0]) < 0.1 && Math.abs(w3.approach[w3.approach.length - 1][1] - scene.depth(60)) < 0.05, 'past the bend: straight on to the junction at depth(60)');
+        ok(!scene.wayInfo({ m: { type: 'turn', angle: 90, path: P1 }, dist: 60, bend: 45 }, { shape: false }).real, 'the setting off: the plain way');
+        // the street taken, from the map: at full bend its own direction, half bent half of it
+        const P5 = road([['s', 100]], [70, 16]);
+        const w5 = scene.wayOf({ m: { type: 'turn', angle: 90, precise: 70, path: P5 }, dist: 100, bend: 70, advance: 0 }, {});
+        const w6 = scene.wayOf({ m: { type: 'turn', angle: 90, precise: 70, path: P5 }, dist: 100, bend: 35, advance: 0 }, {});
+        ok(Math.abs(dirAt(w5, 3) - 70) < 3 && Math.abs(dirAt(w6, 3) - 35) < 3, 'the street taken at its 70°, half bent 35°: ' + dirAt(w5, 3).toFixed(1) + ', ' + dirAt(w6, 3).toFixed(1));
+        // far away a road turning hard: squeezed sideways into the picture
+        const P7 = road([['s', 100], ['a', 90, 30], ['s', 300]]);
+        const w7 = scene.wayInfo({ m: { type: 'turn', angle: 90, path: P7 }, dist: P7.len, bend: 0 }, {});
+        ok(w7.squeeze < 1 && inside(w7.pts), 'a far hard bend squeezed into the picture: ' + w7.squeeze.toFixed(2));
+        // the road ahead with no manoeuvre: the road alone, its look metres
+        const ac = CASES.filter((c) => c.look)[0], am = caseAt(ac, null, 0.5);
+        const wa = scene.wayInfo({ m: am, dist: null, bend: 0, advance: am.advance }, {});
+        ok(am.type === 'ahead' && wa.real && wa.pts.length === wa.approach.length && Math.abs(lenOf(wa.pts) - (scene.depth(ac.look) - scene.ARROW.z0)) < 0.4, 'the road ahead: the road alone, ' + ac.look + ' m of it');
+        ok(scene.targetBend(100, am, 'steps') === 0 && scene.finalAngle(am) === 0, 'no bend of its own');
+        const dm = new Demo().start(CASES.indexOf(ac), 0).at(3000);
+        ok(dm.m.type === 'ahead' && dm.m.dist === null && dm.m.path && dm.m.advance > 0, 'the test mode has it');
+        // every style draws along the road; the ring, the fork and the 3D street turned to the road's direction
+        const rc = CASES.filter((c) => c.road && !c.look)[0];
+        ['ribbon', 'chevrons', 'solid', 'street', 'minimal'].forEach((st) => {
+            const m = caseAt(rc, 200), cv = picture({ m, dist: 200, bend: 25, advance: m.advance }, { style: st, text: false });
+            let lit = 0;
+            for (let i = 0; i < cv.d.length; i += 4) if (cv.d[i] + cv.d[i + 1] + cv.d[i + 2] > 60) lit++;
+            ok(lit > 800, st + ' along the road: ' + lit + ' px');
+        });
+        const draws = [];
+        const rec = { fill: (p) => draws.push(p), stroke: (p) => draws.push(p), line() {}, circle() {}, roundRect() {}, fillRect() {}, text() { return 0; }, textWidth() { return 10; } };
+        [{ type: 'roundabout', angle: -90, exit: 270, exitNumber: 3 }, { type: 'fork', angle: 20 }, { type: 'arrive', side: 'right' }, { type: 'turn', angle: 90, next: { type: 'turn', angle: -90, gap: 80 } }].forEach((mm) => {
+            const m = Object.assign({ path: P1 }, mm);
+            scene.draw(rec, { m, dist: 80, bend: scene.targetBend(80, m, 'steps'), advance: P1.len - 80 }, { style: 'street' });
+        });
+        ok(draws.length > 20 && draws.every((p) => p.every((q) => isFinite(q[0]) && isFinite(q[1]))), 'ring, fork, arrival, two turns along the road: drawn (' + draws.length + ')');
+        // the GPU takes the same way
+        const gm = caseAt(rc, 150), gs = gpu.shape(scene.wayOf({ m: gm, dist: 150, bend: 35, advance: gm.advance }, {}), 'chevrons', 1);
+        ok(gs.path.length === gpu.N * 4 && gs.path.every((x) => isFinite(x)) && gs.band[3] > 5, 'GPU: the road\'s way, ' + gs.band[3] + ' units');
+        // roadpath: resample / smooth / bendAhead
+        const RP = require('../../apps/hud_turn/roadpath');
+        const rs = RP.resample([[0, 0], [0, 10], [10, 10]], 2, 15);
+        ok(rs.length === 9 && Math.abs(rs[8][0] - 5) < 1e-9 && rs[8][1] === 10, 'resample every 2 m up to 15 m: ' + JSON.stringify(rs[8]));
+        const sm = RP.smooth([[0, 0], [0, 1], [5, 1], [5, 2]], 1);
+        ok(sm[0][0] === 0 && sm[3][0] === 5 && sm[1][0] > 0, 'smooth: the ends stay');
+        ok(Math.abs(RP.bendAhead(RP.make(P1.pts), 0, 300).deg - 45) < 2, 'bendAhead: 45°');
+        scene.setTilt(42);
+    }
     console.log('hud_turn unit: ' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

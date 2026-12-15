@@ -3,7 +3,8 @@
  * HUD Turn - the navigation's next turn on the HUD as an arrow in perspective, lying on the road ahead: straight on
  * far away, bending 15, 25, 35, 45 degrees as the junction comes closer and to the turn's own angle (90 for a
  * plain turn) at the junction. Styles: a glowing band, chevrons, a raised 3D arrow, the streets as a small 3D map,
- * a thin line.
+ * a thin line. With the road map and the car's GPS the arrow runs along the real road (its bends) into the turn, and
+ * between turns it can show the road ahead's bends alone (setting "Дорога попереду між маневрами").
  *
  * Runs in the background from start-up (app.json "autostart"): the manoeuvre from the car's navigation route box
  * (guidance.js: BMW's own route and a phone's through CarPlay / Android Auto), the car's speed to run the distance
@@ -40,12 +41,15 @@ const FRAME_MS = 150;
 function look(settings) {
     scene.setTilt(settings.get('tilt') || 28, settings.get('textSide') === 'below' && settings.get('text') !== false ? scene.BELOW : 8);
     return { chevronSize: (settings.get('chevronSize') || 100) / 100, pulse: settings.get('pulse') || 'wave', textSide: settings.get('textSide') || 'right', style: settings.get('style') || 'chevrons', color: settings.get('color') || 'green', text: settings.get('text') !== false,
-        complex: settings.get('complex') || 'auto', maxGap: settings.get('maxGap') || 200 };
+        complex: settings.get('complex') || 'auto', maxGap: settings.get('maxGap') || 200, shape: settings.get('roadShape') !== false };
 }
+
+/** How far ahead the road is shown between manoeuvres: about 10 s of driving, 120..300 m. */
+const aheadLook = (kmh) => Math.max(120, Math.min(300, Math.round(kmh / 3.6 * 10 / 20) * 20));
 
 function background(bg) {
     const { settings, signals, log } = bg;
-    const st = { diag: false, speed: null, speedT: 0, view: null, test: new Demo(), testIndex: -1, frames: 0, drawMs: 0, saved: null, fix: null, fixT: 0, gpu: false };
+    const st = { diag: false, speed: null, speedT: 0, view: null, test: new Demo(), testIndex: -1, frames: 0, drawMs: 0, saved: null, fix: null, fixT: 0, gpu: false, aheadUntil: 0, aheadOn: false };
     const handlers = {};
     handlers[SPEED.field] = (v) => {
         const raw = v && v.speedVehicleCentreOfGravity;
@@ -103,7 +107,18 @@ function background(bg) {
             // only near the junction: far away the arrow would only say "straight on"
             if (m && !t && m.dist !== null && m.dist !== undefined && m.dist > (settings.get('showFrom') || 800)) m = null;
             if (m && m.type === 'other' && !t) m = null;
-            if (m && !t && settings.get('osm') !== false && st.fix && mono() - st.fixT < 5000) m = precise.resolve(m);
+            const fixOk = settings.get('osm') !== false && st.fix && mono() - st.fixT < 5000;
+            if (m && !t && fixOk) m = precise.resolve(m);
+            // between manoeuvres: the road ahead from the map, when it bends (or always, the setting), on the move
+            const aheadMode = settings.get('roadAhead') || 'bends';
+            if (!m && !t && fixOk && aheadMode !== 'off' && settings.get('roadShape') !== false && speed >= 15) {
+                const a = precise.ahead(aheadLook(speed));
+                // shown from a bend of 20° on, kept while it is still 10° or for 2 s after
+                const want = a && (aheadMode === 'always' || Math.abs(a.bend.deg) >= (st.aheadOn ? 10 : 20));
+                if (want) st.aheadUntil = now + 2000;
+                st.aheadOn = !!a && now < st.aheadUntil;
+                if (st.aheadOn) m = { type: 'ahead', angle: 0, dist: null, road: '', path: a.path, src: 'map', bendAhead: Math.round(a.bend.deg) };
+            } else st.aheadOn = false;
             const sameTurn = m && lastM && m.type === lastM.type && m.angle === lastM.angle && m.exit === lastM.exit;
             if (!sameTurn) bender.reset(m ? scene.targetBend(m.dist, m, settings.get('bendMode') || 'steps') : 0);
             lastM = m;
@@ -112,15 +127,19 @@ function background(bg) {
             const style = settings.get('style') || 'chevrons';
             const flow = style === 'chevrons' && settings.get('flow') !== false;
             const phase = flow ? (now % 1000) / 1000 : 0;
-            st.view = m ? { m, dist: m.dist, bend, phase, time: now / 1000 % 1000, test: testName, target } : null;
-            const lk = Object.assign(look(settings), { bright: (settings.get('hudBright') || 100) / 100 });
+            // how far the car has gone along the map's road since it was worked out (its GPS fix): by the speed
+            const advance = m && m.path ? (typeof m.path.t === 'number' ? Math.min(60, speed / 3.6 * Math.max(0, mono() - m.path.t) / 1000) : m.advance || 0) : 0;
+            st.view = m ? { m, dist: m.dist, bend, phase, time: now / 1000 % 1000, test: testName, target, advance } : null;
+            // the road ahead with no manoeuvre a little dimmer: it shows the road, it does not say "turn"
+            const lk = Object.assign(look(settings), { bright: (settings.get('hudBright') || 100) / 100 * (m && m.type === 'ahead' ? 0.75 : 1) });
             const gpu = hud.useGpu(settings.get('render') !== 'cpu');
             st.gpu = gpu;
             // on the GPU the arrow follows every tick (only changed uniforms go); the image under it far less often
             if (gpu && m && settings.get('showHud') !== false) hud.arrow(st.view, lk);
             const key = m ? [m.type, m.angle, m.precise, m.exit, m.exitNumber, m.road, m.next ? [m.next.type, m.next.angle, m.next.gap].join(',') : '', settings.get('complex'), settings.get('maxGap'), fmtDist(m.dist),
                 gpu ? 'g' + Math.round(bend / 5) : Math.round(bend * 2), flow && !gpu ? Math.round(phase * 8) : 0, style === 'chevrons' && !gpu && settings.get('pulse') && settings.get('pulse') !== 'off' ? Math.round(now / 100) : 0, settings.get('pulse'),
-                settings.get('color'), settings.get('text'), settings.get('hudBright'), settings.get('tilt'), settings.get('chevronSize'), settings.get('textSide'), m.geo ? 'geo' : ''].join('|') : 'off';
+                settings.get('color'), settings.get('text'), settings.get('hudBright'), settings.get('tilt'), settings.get('chevronSize'), settings.get('textSide'), m.geo ? 'geo' : '',
+                m.path && settings.get('roadShape') !== false ? Math.round(advance) + ':' + Math.round(m.path.len) : ''].join('|') : 'off';
             if (key === lastKey || now - lastPaint < (gpu ? FRAME_MS * 3 : FRAME_MS)) return;
             lastKey = key;
             lastPaint = now;
@@ -276,7 +295,7 @@ mgu.run({
             let y = 84 + ph + 46;
             const v = st.view;
             L('ЗАРАЗ', 40, y, 20, dim);
-            L(v ? (v.test ? 'Тест: ' + v.test : v.m.type + ' ' + (v.m.angle || 0) + '°') + ' · ' + fmtDist(v.dist) + ' · вигин ' + Math.round(v.bend) + '°' + (v.m.road ? ' · ' + v.m.road : '')
+            L(v ? (v.test ? 'Тест: ' + v.test : v.m.type === 'ahead' ? 'дорога попереду, вигин ' + v.m.bendAhead + '°' : v.m.type + ' ' + (v.m.angle || 0) + '°') + (v.dist !== null && v.dist !== undefined ? ' · ' + fmtDist(v.dist) + ' · вигин ' + Math.round(v.bend) + '°' : '') + (v.m.road ? ' · ' + v.m.road : '') + (v.m.path ? ' · за формою дороги' : '')
                 : 'маневру немає' + (st.speed !== null ? ' · ' + Math.round(st.speed) + ' км/год' : ''), 180, y, 26, v ? (v.test ? warn : ok) : '#ffffff');
             y += 36;
             const hs = core.hud.status();
@@ -295,7 +314,9 @@ mgu.run({
             L('МАПА OSM', 40, y, 20, dim);
             const bi = core.map && core.map.builtin;
             L((fixOk ? 'GPS є' : 'немає GPS') + ' · тайлів ' + us.have.length + (bi ? ' + вбудовано ' + bi.count + ' (' + (bi.info.region || '') + ')' : '') + (us.getting ? ' · завантажую ' + us.getting : '') + (us.error ? ' · ' + us.error.slice(0, 30) : '')
-                + (ps.matched ? ' · дорога: ' + ps.matched : '') + (ps.angle !== null ? ' · точний кут ' + ps.angle + '°' : '') + (ps.ms ? ' · ' + ps.ms + ' мс' : ''),
+                + (ps.matched ? ' · дорога: ' + ps.matched : '') + (ps.angle !== null ? ' · точний кут ' + ps.angle + '°' : '')
+                + (ps.path ? ' · форма до повороту ' + ps.path.m + ' м, вигин ' + ps.path.bend + '°' : '') + (ps.ahead ? ' · попереду ' + ps.ahead.m + ' м, вигин ' + ps.ahead.bend + '° за ' + ps.ahead.at + ' м' : '')
+                + (ps.ms ? ' · ' + ps.ms + ' мс' : ''),
                 180, y, 22, settings.get('osm') === false ? dim : ps.angle !== null ? ok : fixOk && (us.have.length || bi) ? warn : '#ffffff');
             if (st.saved) L('Збережено: ' + st.saved, 790, 446, 20, warn);
             await ui.image('MAIN_GFX', cv);

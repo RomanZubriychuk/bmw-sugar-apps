@@ -8,7 +8,10 @@
  *                                              for a cell not downloaded (the car's apps often have no internet)
  *   map.near(lat, lon, radius)                 -> [{ id, cls, flags, name, pts: [[lat, lon], ...] }]
  *   map.match(fix, heading)                    -> { way, i, t, d, lat, lon, bearing } | null   (the road the car is on)
- *   map.junctionAhead(match, dist, heading)    -> { lat, lon, inBearing, branches: [...], ring } | null
+ *   map.junctionAhead(match, dist, heading)    -> { lat, lon, inBearing, branches: [...], ring, walk } | null
+ *   map.roadAhead(match, look)                 -> the road ahead as the car goes on it (walk), look metres
+ *   carPath(walk, bearing, end)                -> that road from the car: x right, y ahead, metres (roadpath.make)
+ *   branchLocal(junction, branch, len)         -> a way out of a junction in its frame, metres
  *   pickBranch(junction, m)                    -> the branch the manoeuvre m takes, with its exact angle
  *   localGeometry(junction, radius)            -> streets and the ring in the junction's frame (metres)
  *
@@ -18,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const RP = require('./roadpath');
 
 const R = 6371008.8, RAD = Math.PI / 180;
 const ONEWAY = 1, ONEWAY_REV = 2, ROUND = 4, LINK = 8;
@@ -195,11 +199,7 @@ class RoadMap {
     }
 
     /** The ways at a point, keyed by its exact coordinates (where OSM ways share a node). */
-    _at(lat, lon, ways) {
-        const out = [];
-        ways.forEach((w) => w.pts.forEach((p, i) => { if (p[0] === lat && p[1] === lon) out.push({ way: w, i }); }));
-        return out;
-    }
+    _at(lat, lon, ways) { return (nodeIndex(ways)[lat + ',' + lon] || []).slice(); }
 
     /** Ways out of a node: each way's direction(s) away from it that traffic may take. */
     _branches(lat, lon, ways, F) {
@@ -219,39 +219,17 @@ class RoadMap {
     }
 
     /**
-     * The junction about dist metres ahead along the road from the match: the path follows the road (at a node, the
-     * way that goes on most straight), and the junction is the node with three or more ways out nearest to dist
-     * (within 30 % or 60 m). Its branches: { angle (right +, at 20 m out), bearing, way, xy, roundabout }.
+     * The junction about dist metres ahead along the road from the match: the path follows the road (_walk: at a
+     * way's end the way of the same name, else the one that goes on most straight), and the junction is the node
+     * with three or more ways out nearest to dist (within 30 % or 60 m). Its branches: { angle (right +, at 20 m
+     * out), bearing, way, xy, roundabout }; walk: the road there (carPath draws it).
      */
     junctionAhead(match, dist, heading) {
         if (!match || !(dist >= 0)) return null;
-        const w0 = match.way, start = w0.pts[match.i];
-        const F = frame(start[0], start[1]);
+        const start = match.way.pts[match.i];
         const ways = this.near(start[0], start[1], dist + 300);
-        // the path: from the car's point along the way, then on and on
-        let cur = { way: w0, idx: match.dir > 0 ? match.i + 1 : match.i, dir: match.dir };
-        const car = F.xy(w0.pts[match.i][0], w0.pts[match.i][1]), nx = F.xy(w0.pts[match.i + 1][0], w0.pts[match.i + 1][1]);
-        let pos = [car[0] + (nx[0] - car[0]) * match.t, car[1] + (nx[1] - car[1]) * match.t];
-        let along = 0, inB = match.bearing, guard = 0;
-        const nodes = [];
-        const limit = dist + Math.max(60, dist * 0.3);
-        while (along < limit && guard++ < 2000) {
-            const p = cur.way.pts[cur.idx];
-            if (!p) break;
-            const q = F.xy(p[0], p[1]);
-            along += Math.hypot(q[0] - pos[0], q[1] - pos[1]);
-            if (Math.hypot(q[0] - pos[0], q[1] - pos[1]) > 0.5) inB = bearingXY(pos, q);
-            pos = q;
-            const br = this._branches(p[0], p[1], ways, F);
-            const outs = br.filter((b) => b.xy.length > 1 && Math.abs(wrap(bearingXY(b.xy[0], b.xy[1]) - inB - 180)) > 20);
-            nodes.push({ lat: p[0], lon: p[1], along, inBearing: inB, outs, inRound: !!(cur.way.flags & ROUND) });
-            // on: the next point of this way, or at its end the branch that goes most straight on
-            const nextIdx = cur.idx + cur.dir;
-            if (nextIdx >= 0 && nextIdx < cur.way.pts.length) { cur = { way: cur.way, idx: nextIdx, dir: cur.dir }; continue; }
-            const ahead = outs.filter((b) => b.way !== cur.way).sort((a, b) => Math.abs(wrap(bearingXY(a.xy[0], a.xy[1]) - inB)) - Math.abs(wrap(bearingXY(b.xy[0], b.xy[1]) - inB)))[0];
-            if (!ahead) break;
-            cur = { way: ahead.way, idx: ahead.from + ahead.dir, dir: ahead.dir };
-        }
+        const walk = this._walk(match, dist + Math.max(60, dist * 0.3), ways, 180);
+        const nodes = walk.nodes;
         const tol = Math.max(60, dist * 0.3);
         // a junction: two ways out or more, or the way onto a roundabout (one way out: round it)
         const isJ = (n) => n.outs.length >= 2 || (!n.inRound && n.outs.some((b) => b.way.flags & ROUND));
@@ -265,9 +243,56 @@ class RoadMap {
             const bearing = bearingXY([0, 0], p);
             return { angle: wrap(bearing - j.inBearing), bearing, way: b.way, name: b.way.name, roundabout: !!(b.way.flags & ROUND), xy: b.xy, dir: b.dir, from: b.from };
         }).filter((b) => Math.abs(b.angle) < 170);
-        const out = { lat: j.lat, lon: j.lon, along: j.along, inBearing: j.inBearing, branches, ways, frame: JF };
+        const out = { lat: j.lat, lon: j.lon, along: j.along, inBearing: j.inBearing, branches, ways, frame: JF, walk };
         if (branches.some((b) => b.roundabout)) out.ring = this._ring(j, branches.filter((b) => b.roundabout)[0], ways, JF);
         return out;
+    }
+
+    /**
+     * The road ahead from the match as the car would drive it: along its way, and at the way's end on the way that
+     * keeps the road's name (turning less than 100°), else on the one that goes most straight on. sharp: the most
+     * it turns onto a way of another name (the road ahead: 60, it stops there at a T; the junction search: 180).
+     * -> { nodes: [{ lat, lon, along, inBearing, outs, inRound }], pts: [[x, y] metres east / north in F, from the
+     *    car's place on the road], F, end (why it stopped: 'far', 'junction' or 'end') }
+     */
+    _walk(match, limit, ways, sharp) {
+        const w0 = match.way, start = w0.pts[match.i];
+        const F = frame(start[0], start[1]);
+        let cur = { way: w0, idx: match.dir > 0 ? match.i + 1 : match.i, dir: match.dir };
+        const car = F.xy(w0.pts[match.i][0], w0.pts[match.i][1]), nx = F.xy(w0.pts[match.i + 1][0], w0.pts[match.i + 1][1]);
+        let pos = [car[0] + (nx[0] - car[0]) * match.t, car[1] + (nx[1] - car[1]) * match.t];
+        let along = 0, inB = match.bearing, guard = 0, end = 'far';
+        const nodes = [], pts = [pos];
+        while (along < limit && guard++ < 2000) {
+            const p = cur.way.pts[cur.idx];
+            if (!p) { end = 'end'; break; }
+            const q = F.xy(p[0], p[1]), step = Math.hypot(q[0] - pos[0], q[1] - pos[1]);
+            along += step;
+            if (step > 0.5) inB = bearingXY(pos, q);
+            if (step > 0.01) pts.push(q);
+            pos = q;
+            const br = this._branches(p[0], p[1], ways, F);
+            const outs = br.filter((b) => b.xy.length > 1 && Math.abs(wrap(bearingXY(b.xy[0], b.xy[1]) - inB - 180)) > 20);
+            nodes.push({ lat: p[0], lon: p[1], along, inBearing: inB, outs, inRound: !!(cur.way.flags & ROUND) });
+            // on: the next point of this way, or at its end the way that carries the road on
+            const nextIdx = cur.idx + cur.dir;
+            if (nextIdx >= 0 && nextIdx < cur.way.pts.length) { cur = { way: cur.way, idx: nextIdx, dir: cur.dir }; continue; }
+            const turn = (b) => Math.abs(wrap(bearingXY(b.xy[0], b.xy[1]) - inB));
+            const others = outs.filter((b) => b.way !== cur.way).sort((a, b) => turn(a) - turn(b));
+            const same = cur.way.name ? others.filter((b) => b.way.name === cur.way.name && turn(b) < 100)[0] : null;
+            const ahead = same || others[0];
+            if (!ahead) { end = 'end'; break; }
+            if (!same && turn(ahead) > sharp) { end = 'junction'; break; }
+            cur = { way: ahead.way, idx: ahead.from + ahead.dir, dir: ahead.dir };
+        }
+        return { nodes, pts, F, end, bearing: match.bearing };
+    }
+
+    /** The road ahead of the match for look metres (less where it ends or meets a T): a walk, or null. */
+    roadAhead(match, look) {
+        if (!match) return null;
+        const start = match.way.pts[match.i];
+        return this._walk(match, look, this.near(start[0], start[1], look + 100), 60);
     }
 
     /** A roundabout from its entry node: round it in its direction, the exits on the way. */
@@ -316,6 +341,33 @@ function pointAt(xy, dist) {
     return xy[xy.length - 1];
 }
 
+/** The ways' points by their exact coordinates (where ways share a node), made once for a list of ways. */
+function nodeIndex(ways) {
+    if (ways._idx) return ways._idx;
+    const idx = {};
+    ways.forEach((w) => w.pts.forEach((p, i) => { const k = p[0] + ',' + p[1]; (idx[k] || (idx[k] = [])).push({ way: w, i }); }));
+    Object.defineProperty(ways, '_idx', { value: idx, enumerable: false });
+    return idx;
+}
+
+/**
+ * A walk (roadAhead, junctionAhead's .walk) as the car sees it: from its place, x to the right and y ahead of the
+ * bearing, metres; a point every 2 m, smoothed over 8 m each side (a road's corner at a node rounded as a car takes
+ * it), up to end metres along. -> roadpath.make: { pts, s, len }
+ */
+function carPath(walk, bearing, end) {
+    const th = (bearing === undefined ? walk.bearing : bearing) * RAD, c = Math.cos(th), s = Math.sin(th), o = walk.pts[0];
+    const pts = walk.pts.map((p) => { const x = p[0] - o[0], y = p[1] - o[1]; return [x * c - y * s, x * s + y * c]; });
+    return RP.make(RP.smooth(RP.resample(pts, 2, end), 4));
+}
+
+/** A way out of the junction (a branch) in the junction's frame: x right, y ahead along the way in; a point a metre. */
+function branchLocal(j, b, len) {
+    if (!j || !b || !b.xy) return null;
+    const th = j.inBearing * RAD, c = Math.cos(th), s = Math.sin(th);
+    return RP.resample(b.xy.map((p) => [p[0] * c - p[1] * s, p[0] * s + p[1] * c]), 1, len);
+}
+
 /**
  * The branch the manoeuvre takes, with its exact angle: the branch on the manoeuvre's side nearest to its usual
  * angle (a turn 90, slight 40, sharp 135; a fork the one more to its side). null: none fits.
@@ -358,4 +410,4 @@ function localGeometry(j, radius, take, m) {
     return { streets, ring };
 }
 
-module.exports = { RoadMap, Cell, openBuiltin, pickBranch, localGeometry, pointAt, frame, cellKey, wrap, ROUND, ONEWAY, LINK };
+module.exports = { RoadMap, Cell, openBuiltin, pickBranch, localGeometry, carPath, branchLocal, nodeIndex, pointAt, frame, cellKey, wrap, ROUND, ONEWAY, LINK };

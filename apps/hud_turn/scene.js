@@ -13,6 +13,11 @@
  * The HUD is a picture floating a few metres ahead, not laid onto the road: the scene says where to go, it does not
  * line up with the real street.
  *
+ * The road's shape (m.path from the map, osm.js): the way runs along the real road from the car to the junction,
+ * every bend of it, shrunk as the straight way is (the junction still at depth(dist)), and the junction's part (the
+ * turn, the ring, the next manoeuvre) is turned to the road's direction there. With no manoeuvre near, m.type
+ * 'ahead' is the road ahead alone (its bends). Without a map or GPS the way is straight to the junction, as before.
+ *
  * Styles (opts.style):
  *   ribbon    a glowing flat band with a head (default)
  *   chevrons  chevrons running along the way, moving towards the turn
@@ -21,6 +26,8 @@
  *   minimal   a thin line with a head
  * Plain Node 8.
  */
+const RP = require('./roadpath');
+
 const SIZE = [640, 280];
 const CAM = { h: 7, z: 0, pitch: 42 * Math.PI / 180, f: 300, cx: 320, cy: 0 };
 const ARROW = { w: 1.3, headW: 2.9, headL: 1.8, z0: 3.2, r: 2.2, leg: 4.2 };
@@ -44,7 +51,7 @@ function finalAngle(m) {
     // the exact angle of the street to take, from the road map (osm.js)
     if (typeof m.precise === 'number' && (m.type === 'turn' || m.type === 'fork')) return m.precise;
     if (m.type === 'uturn') return -180;
-    if (m.type === 'roundabout' || m.type === 'arrive' || m.type === 'straight' || m.type === 'other') return 0;
+    if (m.type === 'roundabout' || m.type === 'arrive' || m.type === 'straight' || m.type === 'other' || m.type === 'ahead') return 0;
     return m.angle || 0;
 }
 
@@ -153,11 +160,19 @@ const radiusFor = (deg) => (Math.abs(deg) > 100 ? 1.9 : ARROW.r);
  * The way to go as points on the road [[x, z], ...]. chain: the manoeuvre after this one, close behind it
  * ({ m, gap } metres between them, see chainOf): drawn on from the first one's way out, as one path.
  */
-function centerline(m, bend, zj, chain) {
+function centerline(m, bend, zj, chain, leg) {
+    const pts = [];
+    for (let z = ARROW.z0; z < zj; z += 0.4) pts.push([0, z]);
+    return pts.concat(junctionPart(m, bend, zj, chain, leg));
+}
+
+/**
+ * The way from the junction on: from [0, zj] (going straight ahead into it) the turn, the ring, the way out and the
+ * next manoeuvre. leg: the street taken after the junction from the map (m.path.leg, metres in the junction's frame).
+ */
+function junctionPart(m, bend, zj, chain, leg) {
     const step = 0.4;
-    let pts = [];
-    for (let z = ARROW.z0; z < zj; z += step) pts.push([0, z]);
-    pts.push([0, zj]);
+    let pts = [[0, zj]];
     let h = 0;
     if (m && m.type === 'roundabout') {
         const T = ringTravel(m);
@@ -168,6 +183,10 @@ function centerline(m, bend, zj, chain) {
     } else if (m && m.type === 'arrive') {
         pts.push([0, zj + 1.5]);
         return pts;
+    } else if (m && m.type === 'ahead') {
+        return pts;
+    } else if (leg && leg.length > 2 && !chain && (m.type === 'turn' || m.type === 'fork' || m.type === 'straight')) {
+        return pts.concat(realLeg(m, bend, zj, leg));
     } else if (Math.abs(bend) < 0.5) {
         pts = pts.concat(straight([0, zj], 0, chain ? 1.2 : 6, step));
     } else {
@@ -186,6 +205,92 @@ function centerline(m, bend, zj, chain) {
         pts = pts.concat(straight(pts[pts.length - 1], h + turn, ARROW.leg * 0.85, step));
     }
     return pts;
+}
+
+/**
+ * The street taken after the junction as it really goes (leg: a point a metre, x right, y ahead of the way in),
+ * at U metres a unit as the "3D street" map: the turn into it as an arc, then its own bends. Turned only as far as
+ * the arrow has bent so far (bend of the full angle), so it still comes round bit by bit as the junction nears.
+ */
+function realLeg(m, bend, zj, leg) {
+    const full = finalAngle(m), p = Math.abs(full) > 0.5 ? clamp(bend / full, 0, 1) : 1;
+    const raw = [];
+    for (let i = 1; i < leg.length; i++) raw.push(Math.atan2(leg[i][0] - leg[i - 1][0], leg[i][1] - leg[i - 1][1]) / RAD);
+    // a street's first metres at the node are rough: its direction over 2 m each side
+    const hs = raw.map((h, i) => {
+        let a = 0, n = 0;
+        for (let j = Math.max(0, i - 2); j <= Math.min(raw.length - 1, i + 2); j++) { a += raw[0] + RP.wrap(raw[j] - raw[0]); n++; }
+        return (a / n) * p;
+    });
+    const h0 = hs[Math.min(hs.length - 1, 3)];
+    let pts = Math.abs(h0) >= 0.5 ? arc([0, zj], 0, h0, radiusFor(h0)) : [[0, zj + 0.4]];
+    // the street's metres the arc stands for are behind; then a unit of the scene is U metres of it
+    let i = Math.min(hs.length - 1, Math.round(radiusFor(h0) * Math.abs(h0) * RAD * U)), len = 0;
+    while (len < ARROW.leg && i < hs.length) {
+        const q = pts[pts.length - 1], h = hs[i];
+        pts.push([q[0] + Math.sin(h * RAD) / U, q[1] + Math.cos(h * RAD) / U]);
+        len += 1 / U;
+        i++;
+    }
+    if (len < ARROW.leg) pts = pts.concat(straight(pts[pts.length - 1], hs[hs.length - 1], ARROW.leg - len, 0.4));
+    return pts;
+}
+
+/** A point of the plain picture (the junction at [0, zj], the way in straight ahead) moved to (x, z) turned by h. */
+function poseT(x, z, h, zj, squeeze) {
+    const c = Math.cos(h * RAD), s = Math.sin(h * RAD), k = squeeze || 1;
+    return (q) => { const dx = q[0], dz = q[1] - zj; return [(x + dx * c + dz * s) * k, z - dx * s + dz * c]; };
+}
+
+/** How much the way is squeezed sideways (1: not) so that it stays inside the picture's sides. */
+function squeezeOf(pts) {
+    let k = 1;
+    pts.forEach((p) => {
+        const q = project(p[0], p[1]), off = Math.abs(q[0] - CAM.cx);
+        if (p[1] >= ARROW.z0 - 0.5 && off > SIZE[0] / 2 - 24) k = Math.min(k, (SIZE[0] / 2 - 24) / off);
+    });
+    return Math.max(0.3, k);
+}
+
+/**
+ * The way along the real road (view.m.path, osm.js; opts.shape false: not): from where the car is now (view.advance
+ * metres on since the path was worked out) to the junction, every bend as it is, shrunk to the scene as the plain way
+ * (its length depth(distance) - z0), smoothed a little; then the junction's part turned to the road's direction
+ * there; squeezed sideways when a far bend would leave the picture. 'ahead': the road alone, path.look metres of it.
+ * -> { pts, T (junctionPart's points -> the picture), zj (junctionPart's), real: true } | null
+ */
+function realWay(view, opts, chain) {
+    const m = view.m, P = m && m.path;
+    if (!P || !P.pts || P.pts.length < 2 || !(P.len > 1) || opts.shape === false) return null;
+    const ahead = m.type === 'ahead';
+    const total = !ahead && typeof P.sJ === 'number' ? P.sJ : P.len;
+    const o = clamp(view.advance || 0, 0, Math.max(0, total - (ahead ? 30 : 5)));
+    const end = ahead && P.look ? Math.min(total, o + P.look) : total;
+    const D = Math.max(5, end - o), zEnd = depth(D), k = (zEnd - ARROW.z0) / D;
+    // the car's place and direction on the road now: straight up the picture from z0
+    const a = RP.at(P, o), h0 = RP.headingAt(P, o) * RAD, c = Math.cos(h0), s = Math.sin(h0);
+    const toScene = (q) => { const x = q[0] - a[0], y = q[1] - a[1]; return [(x * c - y * s) * k, ARROW.z0 + (x * s + y * c) * k]; };
+    const step = Math.max(0.5, 0.3 / k);
+    let pts = [];
+    for (let d = o; d < end - step * 0.3; d += step) pts.push(toScene(RP.at(P, d)));
+    pts.push(toScene(RP.at(P, end)));
+    if (pts.length < 2) pts.push([pts[0][0], pts[0][1] + 0.4]);
+    pts = RP.smooth(pts, 2);
+    // the junction's place and the road's direction into it (over its last 0.8 units)
+    const pj = pts[pts.length - 1];
+    let b = pts.length - 2;
+    while (b > 0 && Math.hypot(pj[0] - pts[b][0], pj[1] - pts[b][1]) < 0.8) b--;
+    const hj = Math.atan2(pj[0] - pts[b][0], pj[1] - pts[b][1]) / RAD;
+    const ZL = 10;
+    let T = poseT(pj[0], pj[1], hj, ZL);
+    let way = pts;
+    if (!ahead) way = pts.concat(junctionPart(m, view.bend || 0, ZL, chain, P.leg).slice(1).map(T));
+    const sq = squeezeOf(way);
+    if (sq < 1) {
+        way = way.map((q) => [q[0] * sq, q[1]]);
+        T = poseT(pj[0], pj[1], hj, ZL, sq);
+    }
+    return { pts: way, T, zj: ZL, real: true, approach: pts.map((q) => [q[0] * sq, q[1]]), squeeze: sq };
 }
 
 /**
@@ -261,6 +366,7 @@ function setTilt(deg, bottom) {
 const BELOW = 72;
 setTilt(42);
 const proj = (pts, y) => pts.map((p) => project(p[0], p[1], y));
+const projectRaw = project;
 
 /* ---------- drawing ---------- */
 
@@ -280,11 +386,15 @@ const RW = 4.6;     // a street's width
 const U = 2.5;      // metres of the real map to a unit of the scene
 const WIDTH = { 1: 5, 2: 4.6, 3: 4.4, 4: 4, 5: 3.6, 6: 3.2, 7: 3, 8: 2.6, 9: 2.2 };
 
-/** The real streets around the junction (m.geo from osm.js) on the road, in grey, the ring as a ring. */
-function drawRealStreets(cv, m, zj) {
-    const surface = [34, 40, 50, 255], edge = [120, 130, 142, 255], P = (q) => proj(q).map((p) => [p[0], p[1]]);
+/**
+ * The real streets around the junction (m.geo from osm.js) on the road, in grey, the ring as a ring. T: the plain
+ * picture's points to this one's (wayInfo); along the real road only the streets near the junction (the road to it
+ * is drawn along the way, roadBand).
+ */
+function drawRealStreets(cv, m, zj, T, real) {
+    const surface = [34, 40, 50, 255], edge = [120, 130, 142, 255], P = (q) => proj(q.map(T)).map((p) => [p[0], p[1]]);
     const toScene = (p) => [p[0] / U, zj + p[1] / U];
-    const keep = (p) => p[1] > ARROW.z0 - 2 && p[1] < zj + 40 && Math.abs(p[0]) < 30;
+    const keep = real ? (p) => p[1] > zj - 4 && p[1] < zj + 40 && Math.abs(p[0]) < 30 : (p) => p[1] > ARROW.z0 - 2 && p[1] < zj + 40 && Math.abs(p[0]) < 30;
     m.geo.streets.forEach((st) => {
         const pts = st.pts.map(toScene).filter(keep);
         if (pts.length < 2) return;
@@ -298,20 +408,42 @@ function drawRealStreets(cv, m, zj) {
     });
 }
 
-function drawStreet(cv, m, zj, col) {
-    if (m && m.geo && m.geo.streets && m.geo.streets.length) return drawRealStreets(cv, m, zj);
+/** The road along the way (the real road's bends), grey with its kerbs: the "3D street" style's road to the junction. */
+function roadBand(cv, pts, w) {
+    if (pts.length < 2) return;
+    const band = outline(pts, w, w, 0.01), P = (q) => proj(q).map((p) => [p[0], p[1]]);
+    cv.fill(P(band.slice(0, (band.length - 3) / 2 + 1).concat(band.slice((band.length - 3) / 2 + 2))), [34, 40, 50, 255]);
+    const edge = rgba([150, 160, 172], 1), side = (sg) => {
+        const out = [];
+        for (let i = 0; i < pts.length; i++) {
+            const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+            out.push([pts[i][0] + sg * (b[1] - a[1]) / l * w / 2, pts[i][1] - sg * (b[0] - a[0]) / l * w / 2]);
+        }
+        return out;
+    };
+    cv.stroke(P(side(1)), 2, edge);
+    cv.stroke(P(side(-1)), 2, edge);
+}
+
+function drawStreet(cv, m, zj, col, info) {
+    const T = info && info.T || ((q) => q), real = !!(info && info.real), PT = (q) => proj(q.map(T)).map((p) => [p[0], p[1]]);
+    const pT = (x, z, y) => { const q = T([x, z]); return project(q[0], q[1], y); };
+    // along the real road: the road band follows its bends, the junction's streets turned to its direction there
+    if (real) roadBand(cv, info.approach, RW * 0.7);
+    if (m && m.type === 'ahead') return;
+    if (m && m.geo && m.geo.streets && m.geo.streets.length) return drawRealStreets(cv, m, zj, T, real);
     const surface = [34, 40, 50, 255], edge = rgba([150, 160, 172], 1), lane = rgba([110, 118, 130], 1);
     const full = finalAngle(m);
     const polys = [];
-    polys.push(strip(0, ARROW.z0 - 1, 0, zj - ARROW.z0 + 1 + (m && m.type === 'roundabout' ? 0 : 2.5), RW));
+    if (!real) polys.push(strip(0, ARROW.z0 - 1, 0, zj - ARROW.z0 + 1 + (m && m.type === 'roundabout' ? 0 : 2.5), RW));
     if (m && m.type === 'roundabout') {
         const R = 2.8, cz = zj + R, ring = [];
         for (let a = 0; a <= 360; a += 8) ring.push([(R + 1.6) * Math.cos(a * RAD), cz + (R + 1.6) * Math.sin(a * RAD)]);
-        cv.fill(proj(ring).map((p) => [p[0], p[1]]), surface);
+        cv.fill(PT(ring), surface);
         const island = [];
         for (let a = 0; a <= 360; a += 8) island.push([(R - 1.6) * Math.cos(a * RAD), cz + (R - 1.6) * Math.sin(a * RAD)]);
-        cv.fill(proj(island).map((p) => [p[0], p[1]]), [0, 0, 0, 255]);
-        cv.stroke(proj(island).map((p) => [p[0], p[1]]), 2, edge);
+        cv.fill(PT(island), [0, 0, 0, 255]);
+        cv.stroke(PT(island), 2, edge);
         // a road out at every exit up to the one to take
         ringExits(m).forEach((e) => {
             const q = ringPoint(zj, e.travel, R + 1.2);
@@ -324,21 +456,23 @@ function drawStreet(cv, m, zj, col) {
         if (Math.abs(full) >= 60 && Math.abs(full) <= 120) polys.push(strip(-side * RW / 2, zj + 0.6, -full, 12, RW * 0.9));
         polys.push(strip(0, zj + 1.5, 0, 16, RW));
     } else polys.push(strip(0, zj, 0, 22, RW));
-    polys.forEach((q) => cv.fill(proj(q).map((p) => [p[0], p[1]]), surface));
-    // kerbs: the edges of the road ahead
-    [-RW / 2, RW / 2].forEach((x) => {
-        const e = [];
-        for (let z = ARROW.z0 - 1; z <= zj - RW / 2; z += 1) e.push([x, z]);
-        if (e.length > 1) cv.stroke(proj(e).map((p) => [p[0], p[1]]), 2, edge);
-    });
-    // a dashed middle line
-    for (let z = ARROW.z0; z < zj - RW / 2; z += 2.4) {
-        const a = project(0, z), b = project(0, Math.min(z + 1.2, zj - RW / 2));
-        cv.line(a[0], a[1], b[0], b[1], Math.max(1, 2.2 * 4 / a[2]), lane);
+    polys.forEach((q) => cv.fill(PT(q), surface));
+    if (!real) {
+        // kerbs: the edges of the road ahead
+        [-RW / 2, RW / 2].forEach((x) => {
+            const e = [];
+            for (let z = ARROW.z0 - 1; z <= zj - RW / 2; z += 1) e.push([x, z]);
+            if (e.length > 1) cv.stroke(proj(e).map((p) => [p[0], p[1]]), 2, edge);
+        });
+        // a dashed middle line
+        for (let z = ARROW.z0; z < zj - RW / 2; z += 2.4) {
+            const a = project(0, z), b = project(0, Math.min(z + 1.2, zj - RW / 2));
+            cv.line(a[0], a[1], b[0], b[1], Math.max(1, 2.2 * 4 / a[2]), lane);
+        }
     }
     if (m && m.type === 'arrive') {
         // the destination: a pin on its side
-        const sx = m.side === 'left' ? -4 : m.side === 'right' ? 4 : 0, b = project(sx, zj + 1.5), t = project(sx, zj + 1.5, 2.2);
+        const sx = m.side === 'left' ? -4 : m.side === 'right' ? 4 : 0, b = pT(sx, zj + 1.5), t = pT(sx, zj + 1.5, 2.2);
         cv.line(b[0], b[1], t[0], t[1], 3, col);
         cv.circle(t[0], t[1], Math.max(6, 60 / t[2] * 2), col);
     }
@@ -394,8 +528,10 @@ function solid(cv, ring, col) {
 }
 
 /** The ring and every exit up to the one to take: the others grey and numbered, the one to take in the colour. */
-function ringDecor(cv, m, zj, col, street) {
-    const grey = [92, 100, 112, 255], P = (q) => proj(q).map((p) => [p[0], p[1]]);
+function ringDecor(cv, m, zj, col, street, T) {
+    T = T || ((q) => q);
+    const grey = [92, 100, 112, 255], P = (q) => proj(q.map(T)).map((p) => [p[0], p[1]]);
+    const project = (x, z) => { const q = T([x, z]); return projectRaw(q[0], q[1]); };
     if (!street) {
         const ring = [];
         for (let a = 0; a <= 360; a += 6) { const q = ringPoint(zj, a); ring.push([q[0], q[1]]); }
@@ -413,22 +549,29 @@ function ringDecor(cv, m, zj, col, street) {
 }
 
 /** The number of the exit to take, big, in a disc of the colour at the end of its road. */
-function ringBadge(cv, m, zj, col) {
+function ringBadge(cv, m, zj, col, T) {
     if (!m.exitNumber) return;
-    const e = ringExits(m).filter((x) => x.take)[0], q = ringPoint(zj, e.travel, RING.R + 3.6), t = project(q[0], q[1]);
+    const e = ringExits(m).filter((x) => x.take)[0], q = (T || ((p) => p))(ringPoint(zj, e.travel, RING.R + 3.6)), t = project(q[0], q[1]);
     const x = clamp(t[0], 34, SIZE[0] - 34), y = clamp(t[1] - 26, 30, SIZE[1] - 30);
     cv.circle(x, y, 27, [0, 0, 0, 255]);
     cv.circle(x, y, 24, rgba(col, 1));
     cv.text(String(m.exitNumber), x, y + 12, 34, [0, 0, 0, 255], { font: 'bold', align: 'center', literal: true });
 }
 
-/** The way the arrow goes for this view, as draw() draws it: [[x, z], ...] on the road. */
-function wayOf(view, opts) {
+/**
+ * The way the arrow goes for this view, as draw() draws it: { pts: [[x, z], ...] on the road, T (a point of the
+ * plain picture, junction at [0, zj], to this one: the ring and the streets follow the road's direction), zj }.
+ */
+function wayInfo(view, opts) {
     opts = opts || {};
     const m = view.m, bend = view.bend || 0, auto = opts.complex !== 'off';
     const chain = auto ? (view.chain === undefined ? chainOf(m, opts.maxGap, bend) : view.chain) : null;
-    return centerline(m, bend, depth(view.dist), chain);
+    const real = realWay(view, opts, chain);
+    if (real) return real;
+    const zj = depth(view.dist);
+    return { pts: centerline(m, bend, zj, chain), T: (q) => q, zj, real: false };
 }
+function wayOf(view, opts) { return wayInfo(view, opts).pts; }
 
 /**
  * The picture. view = { m, dist, bend, phase }; opts = { style, color, bright (0..1), arrow (false: all but the arrow) }.
@@ -437,17 +580,18 @@ function wayOf(view, opts) {
 function draw(cv, view, opts) {
     opts = opts || {};
     const style = opts.style || 'ribbon', col = COLORS[opts.color] || COLORS.cyan;
-    const m = view.m, zj = depth(view.dist), bend = view.bend || 0;
+    const m = view.m, bend = view.bend || 0;
     const auto = opts.complex !== 'off';
-    const pts = wayOf(view, opts);
+    const info = wayInfo(view, opts), pts = info.pts, zj = info.zj, T = info.T;
     const ring = outline(pts, ARROW.w, ARROW.headW, ARROW.headL);
     const P = (q) => proj(q).map((p) => [p[0], p[1]]);
-    if (style === 'street') drawStreet(cv, m, zj, rgba(col, 1));
+    if (style === 'street') drawStreet(cv, m, zj, rgba(col, 1), info);
     const round = m && m.type === 'roundabout';
-    if (round && auto) ringDecor(cv, m, zj, col, style === 'street');
+    if (round && auto) ringDecor(cv, m, zj, col, style === 'street', T);
     // a fork: the branch not taken too, dim, so the way to keep to stands out
     if (auto && m && m.type === 'fork' && Math.abs(bend) >= 0.5) {
-        const other = outline(centerline({ type: 'turn' }, -bend, zj), ARROW.w * 0.8, ARROW.headW * 0.7, ARROW.headL * 0.8);
+        const o = info.real ? junctionPart({ type: 'turn' }, -bend, zj).map(T) : centerline({ type: 'turn' }, -bend, zj);
+        const other = outline(o, ARROW.w * 0.8, ARROW.headW * 0.7, ARROW.headL * 0.8);
         cv.fill(P(other), rgba([120, 128, 140], 1, 0.75));
     }
     if (opts.arrow === false) { /* the arrow itself drawn by the GPU (gpu.js) */ } else if (style === 'ribbon' || style === 'street') {
@@ -464,7 +608,7 @@ function draw(cv, view, opts) {
         cv.stroke(line, 5, rgba(col, 1));
         cv.fill(P(headOf(ring)), rgba(col, 1));
     }
-    if (round && auto) ringBadge(cv, m, zj, col);
+    if (round && auto) ringBadge(cv, m, zj, col, T);
     if (opts.bright !== undefined && opts.bright < 0.995) dim(cv, opts.bright);
     return cv;
 }
@@ -476,4 +620,4 @@ function dim(cv, k) {
     return cv;
 }
 
-module.exports = { SIZE, CAM, ARROW, BELOW, setTilt, pulseAt, wayOf, STEPS, COLORS, STYLES: ['ribbon', 'chevrons', 'solid', 'street', 'minimal'], depth, finalAngle, targetBend, Bender, centerline, chainOf, ringExits, ringTravel, outline, project, draw, dim };
+module.exports = { SIZE, CAM, ARROW, BELOW, setTilt, pulseAt, wayOf, wayInfo, realWay, junctionPart, STEPS, COLORS, STYLES: ['ribbon', 'chevrons', 'solid', 'street', 'minimal'], depth, finalAngle, targetBend, Bender, centerline, chainOf, ringExits, ringTravel, outline, project, draw, dim };
