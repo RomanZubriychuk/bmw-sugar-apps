@@ -1,5 +1,10 @@
 # HUD Turn — changes
 
+## 0.12.1 (2026-12-15)
+
+- The updates to 0.11.0 and 0.12.0 were refused in the car: "UPDATE_FAILED: AppManager::install failed due update exceeds 'maxDiskUsage'". With the built-in map the app is 25 MB, and the build declares 20 MiB of disk by default. `app.json` now declares 100 MiB (`maxDiskUsage`): the app, the kit and room for downloaded map cells and logs. A test checks the limit is over the app's size with 40 MiB to spare.
+- Otherwise as 0.12.0.
+
 ## 0.12.0 (2026-12-15)
 
 - **The arrow along the road's shape.** With the car's GPS and the road map (Western Ukraine built in) the arrow runs along the real road from the car to the junction, every bend of it, not straight. The turn, the roundabout and the next manoeuvre sit at the junction turned to the road's direction there. After the junction the arrow follows the street taken as it lies on the map, still coming round bit by bit. Between GPS fixes the car is moved along the road by its speed.

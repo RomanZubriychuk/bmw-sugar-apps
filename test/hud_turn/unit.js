@@ -363,5 +363,14 @@ ok(cellsAround(49.98, 24.5, 25)[0] === '49_24' && cellsAround(49.98, 24.5, 25).i
         ok(Math.abs(RP.bendAhead(RP.make(P1.pts), 0, 300).deg - 45) < 2, 'bendAhead: 45°');
         scene.setTilt(42);
     }
+    /* ---- 0.12.1: the disk the app declares (the app manager refuses an update over it: 0.12.0 was 25 MB, over 20 MiB) ---- */
+    {
+        const fs = require('fs');
+        const spec = JSON.parse(fs.readFileSync(path.join(__dirname, '../../apps/hud_turn/app.json'), 'utf8'));
+        const size = (d) => fs.readdirSync(d).reduce((s, f) => { const p = path.join(d, f), st = fs.statSync(p); return s + (st.isDirectory() ? size(p) : st.size); }, 0);
+        const app = size(path.join(__dirname, '../../apps/hud_turn')), kit = size(path.join(__dirname, '../../kit/runtime'));
+        // the app, the kit, and room for the downloaded road cells, logs and samples
+        ok(spec.maxDiskUsage >= app + kit + 40 * 1048576, 'maxDiskUsage ' + (spec.maxDiskUsage / 1048576) + ' MiB holds the app (' + (app / 1048576).toFixed(1) + ' MiB), the kit and 40 MiB of data');
+    }
     console.log('hud_turn unit: ' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
