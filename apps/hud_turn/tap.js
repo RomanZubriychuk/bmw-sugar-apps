@@ -83,7 +83,8 @@ class Tap extends EventEmitter {
         if (r.intersection !== false && /^AAPD\//.test(s)) {
             // the distance to the step: the position line, about once a second
             const sd = /stepDistance/i.test(text) ? aa.stepDistance(text) : null;
-            if (sd) {
+            // a line without metres does not wipe out the metres of a moment ago
+            if (sd && (sd.m !== null || !this.step || this.step.m === null || t - this.step.t > 10000)) {
                 this.step = Object.assign({ t }, sd);
                 if (sd.m !== null && this.aaM && this.aaM.dist !== sd.m) {
                     this.aaM = Tap.withDist(this.aaM, sd.m);

@@ -87,6 +87,7 @@ sd = aa.stepDistance(P('AndroidAutoNavigationStepDistance { distanceE3= 300000 ,
 ok(sd.m === 300, 'e3: ' + JSON.stringify(sd));
 sd = aa.stepDistance(P('AndroidAutoNavigationStepDistance { timeToStepSeconds= 12 }'));
 ok(sd.m === null && sd.sec === 12 && aa.stepDistance('position= X { currentRoad= Y }') === null, 'no metres; no stepDistance');
+ok(aa.stepDistance('CinemoAndroidAutoEvents::OnNavigationCurrentPosition:360: [T5688] destinationDistancesSize = 1 , hasStepDistance = 1 currentroad = <unknown>') === null, 'CIEV\'s hasStepDistance is no distance');
 ok(aa.fromIntersection('GuidingDataHandler::updateDestinationInfo:282: [ DestinationInfo { FormattedDistance= { rawDistance = 7771') === null
     && aa.fromLine('AAPD/CNAV', 'GuidingDataHandler::updateDestinationInfo:282: [ DestinationInfo { DistanceFromCurrentToFinalDestination= 7769 , FormattedDistance= { distance = 7 } }') === null,
     'the destination\'s distance is never the turn\'s');
@@ -113,10 +114,11 @@ ok(am && am.angle === 90 && am.dist === null, 'no distance yet: ' + JSON.stringi
 tap._line('dlt AAPD/CNAV', P('AndroidAutoNavigationStepDistance { distance= AndroidAutoNavigationDistance { meters= 420 , displayValue= 400 , displayUnits= METERS } , timeToStepSeconds= 30 }'));
 ok(am.angle === 90 && am.dist === 420 && am.distText === '420 м', 'the step\'s metres: ' + JSON.stringify(am));
 tap._line('dlt AAPD/CNAV', P('AndroidAutoNavigationStepDistance { distance= AndroidAutoNavigationDistance { meters= 380 , displayValue= 400 , displayUnits= METERS } , timeToStepSeconds= 27 }'));
+tap._line('dlt AAPD/CIEV', 'CinemoAndroidAutoEvents::OnNavigationCurrentPosition:360: [T5688] destinationDistancesSize = 1 , hasStepDistance = 1 currentroad = <unknown>');
 tap._line('dlt AAPD/CNAV', I('Поверніть праворуч на вул. Наукова', 1));
-ok(am.dist === 380, 'kept when the instruction comes again: ' + JSON.stringify(am));
+ok(am.dist === 380, 'kept when the instruction comes again (CIEV between): ' + JSON.stringify(am));
 rep = tap.report().join('\n');
-ok(/^step \{.*"m":380/m.test(rep) && Object.keys(tap.kinds).length === 4 && (tap.up = true) && tap.lines().some((l) => /крок: 380 м · показ 400 METERS · 27 с/.test(l)), 'step on the page and in the report: ' + Object.keys(tap.kinds).join(' | '));
+ok(/^step \{.*"m":380/m.test(rep) && Object.keys(tap.kinds).length === 5 && (tap.up = true) && tap.lines().some((l) => /крок: 380 м · показ 400 METERS · 27 с/.test(l)), 'step on the page and in the report: ' + Object.keys(tap.kinds).join(' | '));
 tap.close();
 
 // rules.js: the copy here, the kept one, the repository's newer one
