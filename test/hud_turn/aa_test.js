@@ -92,6 +92,28 @@ ok(aa.fromIntersection('GuidingDataHandler::updateDestinationInfo:282: [ Destina
     && aa.fromLine('AAPD/CNAV', 'GuidingDataHandler::updateDestinationInfo:282: [ DestinationInfo { DistanceFromCurrentToFinalDestination= 7769 , FormattedDistance= { distance = 7 } }') === null,
     'the destination\'s distance is never the turn\'s');
 
+// whole lines from the car (QR report 2026-12-15, 60 m before a right turn): the kind is aapd's own type, the road the description
+const R = {
+    type: 'Impl::convertToGuidanceEvent:390: [T2804] Maneuver: NORMAL_RIGHT',
+    add: 'GuidingDataHandler::onProjectedState:160: [T2804] Now calling addEventsOnRouteAsync() with event = [ Intersection { uid = 572 , description = вул. Шевченка , formattedDistance = { rawDistance = 0 , distance = , distanceUnit = <unknown> } , travelTime = 0 , direction = RIGHT } 10 ]',
+    upd: 'GuidingDataHandler::onProjectedCurrentPosition:265: [T2804] Now calling updateEventsOnRoute() with event = [ Intersection { uid = 572 , description = вул. Шевченка , formattedDistance = { rawDistance = 1 , distance = 60 , distanceUnit = METER } , travelTime = 7 , direction = RIGHT } 10 ]',
+    pos: 'GuidingDataHandler::onProjectedCurrentPosition:243: [T2804] mSessionActive = true , mProjectedGuidanceActive = true , mEnabled= true , position= AndroidAutoNavigationCurrentPosition { currentRoad= , stepDistance= AndroidAutoNavigationStepDistance { distance= AndroidAutoNavigationDistance { meters= 64 , displayUnits= CINEMO_ANDROIDAUTO_NAVIGATION_DISTANCEUNIT_METERS , displayValue= 60 } , timeToStepSeconds= 7 } , destinationDistances= [ AndroidAutoNavigationDestinationDistance { distance= AndroidAutoNavigationDistance { meters= 976 , displayUnits= CINEMO_ANDROIDAUTO_NAVIGATION_DISTANCEUNIT_KILOMETERS_P1 , displayValue= 1,0 } , estimatedTimeAtArrival= 9:37 , timeToArrivalSeconds= 109 } ] }',
+};
+x = aa.fromIntersection(R.upd, 'NORMAL_RIGHT');
+ok(x.m && x.m.type === 'turn' && x.m.angle === 90 && x.m.road === 'вул. Шевченка' && x.m.dist === 60 && x.list[0].time === 7 && x.direction === 'RIGHT', 'real line: ' + JSON.stringify(x.m));
+x = aa.fromIntersection(R.add, 'NORMAL_RIGHT');
+ok(x.m && x.m.angle === 90 && x.m.dist === null, 'the add line, no distance yet: ' + JSON.stringify(x.m));
+ok(aa.fromIntersection(R.upd).m === null && aa.fromIntersection(R.upd, 'UNKNOWN').m === null, 'a road and no type: nothing');
+ok(aa.fromIntersection(R.upd, 'NORMAL_LEFT').m.angle === -90 && aa.fromIntersection(R.upd, 'SLIGHT_RIGHT').m.angle === 40 && aa.fromIntersection(R.upd, 'SHARP_LEFT').m.angle === -135
+    && aa.fromIntersection(R.upd, 'U_TURN_LEFT').m.type === 'uturn' && aa.fromIntersection(R.upd, 'KEEP_RIGHT').m.type === 'fork' && aa.fromIntersection(R.upd, 'STRAIGHT').m.type === 'straight'
+    && aa.fromIntersection(R.upd, 'NAME_CHANGE').m.type === 'straight' && aa.fromIntersection(R.upd, 'DESTINATION_RIGHT').m.type === 'arrive'
+    && aa.fromIntersection(R.upd, 'ROUNDABOUT_ENTER_AND_EXIT_CCW').m.type === 'roundabout', 'aapd\'s types');
+ok(aa.fromIntersection(R.upd, 'SLIGHT').m.angle === 40 && aa.fromIntersection(R.upd.replace('RIGHT }', 'LEFT }'), 'SLIGHT').m.angle === -40, 'side from the direction when the type has none');
+x = aa.fromIntersection(I('Прямуйте на північ', 1), 'DEPART');
+ok(x.m.type === 'straight' && x.m.road === '', 'DEPART with Google Maps\' words: ' + JSON.stringify(x.m));
+sd = aa.stepDistance(R.pos);
+ok(sd.m === 64 && sd.disp === 60 && sd.unit === 'METERS' && sd.sec === 7, 'the real position line: ' + JSON.stringify(sd));
+
 // the app's line to the service: those lines go straight to the arrow, and other AAPD lines are left alone meanwhile
 const { Tap } = require('../../apps/hud_turn/tap');
 const tap = new Tap({ info() {}, warn() {} }, null, path.join(os.tmpdir(), 'none.sock'));
@@ -104,10 +126,14 @@ tap._line('dlt AAPD/CNAV', 'Impl::convertToGuidanceEvent:390: [T2784] Maneuver: 
 tap._line('dlt AAPD/CNAV', 'GuidingDataHandler::updateDestinationInfo:282: [ DestinationInfo { DistanceFromCurrentToFinalDestination= 7769 FormattedDistance= { distance = 7 } }');
 ok(am.angle === -90 && am.dist === 70, 'not moved by the other lines');
 tap._line('dlt AAPD/CNAV', I('Щось невідоме', 50));
-ok(am === null, 'an unknown instruction clears the arrow');
+ok(am && am.type === 'straight' && am.aaType === 'DEPART', 'aapd\'s own type over the words: ' + JSON.stringify(am));
+ok(/^aa type DEPART/m.test(tap.report().join('\n')), 'the type in the report');
+tap.aaType = null;
+tap._line('dlt AAPD/CNAV', I('Щось невідоме', 50));
+ok(am === null, 'no type and unknown words clear the arrow');
 let rep = tap.report().join('\n');
 ok(/^K .* AAPD\/CNAV: GuidingDataHandler::onProjectedCurrentPosition:265: .*exitNumber = 0 \} \]$/m.test(rep) && /^K .*Maneuver: DEPART$/m.test(rep)
-    && /intersection n=1 .*"description":"Щось невідоме"/.test(rep) && /aa type DEPART/.test(rep), 'each kind of line whole in the QR report: ' + rep.split('== kinds')[1]);
+    && /intersection n=1 .*"description":"Щось невідоме"/.test(rep), 'each kind of line whole in the QR report: ' + rep.split('== kinds')[1]);
 // the step's distance from the position line: the arrow's distance, now and for the next instruction
 tap._line('dlt AAPD/CNAV', I('Поверніть праворуч на вул. Наукова', 1));
 ok(am && am.angle === 90 && am.dist === null, 'no distance yet: ' + JSON.stringify(am));
@@ -119,6 +145,17 @@ tap._line('dlt AAPD/CNAV', I('Поверніть праворуч на вул. �
 ok(am.dist === 380, 'kept when the instruction comes again (CIEV between): ' + JSON.stringify(am));
 rep = tap.report().join('\n');
 ok(/^step \{.*"m":380/m.test(rep) && Object.keys(tap.kinds).length === 5 && (tap.up = true) && tap.lines().some((l) => /крок: 380 м · показ 400 METERS · 27 с/.test(l)), 'step on the page and in the report: ' + Object.keys(tap.kinds).join(' | '));
+// the tap with the car's lines in the car's order: type, add, position, update
+{
+    const tp = new Tap({ info() {}, warn() {} }, null, path.join(os.tmpdir(), 'none.sock'));
+    tp.rules = BUILT_IN;
+    let got = 'none';
+    tp.on('aa', (mm) => { got = mm; });
+    ['AAPD/CNAV|' + R.type, 'AAPD/CNAV|' + R.add, 'AAPD/CIEV|CinemoAndroidAutoEvents::OnNavigationCurrentPosition:360: [T16780] destinationDistancesSize = 1 , hasStepDistance = 1 currentroad = <unknown>',
+        'AAPD/CNAV|' + R.pos, 'AAPD/CNAV|' + R.upd].forEach((l) => tp._line('dlt ' + l.split('|')[0], l.split('|')[1]));
+    ok(got && got.type === 'turn' && got.angle === 90 && got.dist === 64 && got.road === 'вул. Шевченка', 'the car\'s order: ' + JSON.stringify(got));
+    tp.close();
+}
 tap.close();
 
 // rules.js: the copy here, the kept one, the repository's newer one

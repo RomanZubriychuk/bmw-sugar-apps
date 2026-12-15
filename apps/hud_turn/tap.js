@@ -95,14 +95,15 @@ class Tap extends EventEmitter {
             const mt = /convertToGuidanceEvent[\s\S]*?Maneuver:\s*([A-Z][A-Z_]*)/.exec(text);
             if (mt) this.aaType = { type: mt[1], t };
             // the line aapd gives BMW's navigation for each manoeuvre: what it says is the manoeuvre (aa.fromIntersection)
-            const x = aa.fromIntersection(text);
+            const ty = this.aaType && t - this.aaType.t < 15000 ? this.aaType.type : null;
+            const x = aa.fromIntersection(text, ty);
             if (x) {
                 this.inter = x;
                 this.interAt = t;
                 this.aa.n++;
                 let m = x.m;
-                // its own distance is 1 m while driving: the step's distance from the position line instead
-                if (m && m.dist === null && this.step && this.step.m !== null && t - this.step.t < 10000) m = Tap.withDist(m, this.step.m);
+                // the position line's metres over the shown, rounded number of this line (one distance, no jitter)
+                if (m && this.step && this.step.m !== null && t - this.step.t < 10000) m = Tap.withDist(m, this.step.m);
                 this.aa.last = { src: s, text: x.description + ' · ' + (m && m.dist !== null ? m.dist + ' м' : 'відстані немає') + ' · елементів ' + x.n, o: m ? { type: m.type, angle: m.angle, exit: m.exit } : { unknown: true }, t };
                 if (m) { this.aaM = m; this.emit('aa', m); } else if (this.aaM) { this.aaM = null; this.emit('aa', null); }
                 return;

@@ -67,7 +67,7 @@ function kindOf(word) {
     else if (/KEEP|FORK/.test(w)) kind = 'keep';
     else if (/(ON|OFF)_?RAMP/.test(w)) kind = 'ramp';
     else if (/MERGE/.test(w)) kind = 'merge';
-    else if (/(^|_)TURN(_NORMAL)?(_LEFT|_RIGHT)?$/.test(w) || /^TURN$/.test(w)) kind = 'turn';
+    else if (/(^|_)TURN(_NORMAL)?(_LEFT|_RIGHT)?$/.test(w) || /^TURN$/.test(w) || /^NORMAL_(LEFT|RIGHT)$/.test(w)) kind = 'turn';
     else if (/STRAIGHT|NAME_CHANGE|CONTINUE/.test(w)) kind = 'straight';
     else if (/DEPART/.test(w)) kind = 'depart';
     return kind ? { kind, side, dir: ccw } : null;
@@ -193,17 +193,23 @@ function maneuver(s) {
 const fmtDist = (d) => (d === null ? '' : d < 1000 ? d + ' м' : (d / 1000).toFixed(1).replace('.', ',') + ' км');
 
 /**
- * aapd hands each manoeuvre to BMW's navigation, and logs it (DLT AAPD/CNAV, seen in the car 2026-12-14):
- *   GuidingDataHandler::onProjectedCurrentPosition:265: [T2784] Now calling updateEventsOnRoute() with event =
- *   [ Intersection { uid = 94 , description = Прямуйте на північ , formattedDistance = { rawDistance = 1 ,
- *   distance = 0 , distanceUnit = METER } , travelTime = 0 , direction = …
- * Every element of that list: [{ kind ('Intersection' ...), uid, description, dist (metres or null), direction }].
- * The distance there was always rawDistance = 1 / distance = 0 while driving (2026-12-15): 1 m and less is taken as
- * "not given" (the step's distance comes in the line before, stepDistance()).
+ * aapd hands each step to BMW's navigation, about once a second, and logs it (DLT AAPD/CNAV, seen whole in the car
+ * 2026-12-15):
+ *   Impl::convertToGuidanceEvent:390: [T2804] Maneuver: NORMAL_RIGHT
+ *   GuidingDataHandler::onProjectedState:160: [T2804] Now calling addEventsOnRouteAsync() with event = [ Intersection {
+ *   uid = 572 , description = вул. Шевченка , formattedDistance = { rawDistance = 0 , distance = , distanceUnit =
+ *   <unknown> } , travelTime = 0 , direction = RIGHT } 10 ]
+ *   GuidingDataHandler::onProjectedCurrentPosition:265: [T2804] Now calling updateEventsOnRoute() with event = [
+ *   Intersection { uid = 572 , description = вул. Шевченка , formattedDistance = { rawDistance = 1 , distance = 60 ,
+ *   distanceUnit = METER } , travelTime = 7 , direction = RIGHT } 10 ]
+ * The description is the road (or, for DEPART, Google Maps' "Прямуйте на північ"); the kind is the Maneuver line's;
+ * distance / distanceUnit is the number shown (rawDistance is no distance: 1 or 0). The step's metres come in the
+ * position line (stepDistance()).
+ * Every element of the list: [{ kind ('Intersection' ...), uid, description, dist (metres or null), direction, time, exit, angle }].
  */
 function events(text) {
     const s = String(text);
-    const i = s.indexOf('updateEventsOnRoute');
+    const i = s.search(/(?:update|add)EventsOnRoute/);
     if (i < 0) return [];
     const body = s.slice(i);
     const re = /\b([A-Z][A-Za-z]*) \{\s*uid = (\d+)/g;
@@ -214,34 +220,49 @@ function events(text) {
         const part = body.slice(e.at, k + 1 < at.length ? at[k + 1].at : body.length);
         const desc = /description = ([\s\S]*?) , [A-Za-z]+ =/.exec(part) || /description = ([^,}\]]*)/.exec(part);
         const raw = /rawDistance = (-?\d+(?:\.\d+)?)/.exec(part);
-        const shown = /[{,]\s*distance = (-?\d+(?:\.\d+)?) , distanceUnit = ([A-Z_]+)/.exec(part);
-        const dir = /direction = ([^,}\]]+)/.exec(part);
-        let dist = raw ? Number(raw[1]) : null;
-        if ((dist === null || dist <= 1) && shown && Number(shown[1]) > 0) dist = Number(shown[1]) * (UNIT[shown[2]] || 1);
-        if (dist !== null && dist <= 1) dist = null;
-        return { kind: e.kind, uid: e.uid, description: desc ? desc[1].trim() : '', dist: dist === null ? null : Math.round(dist), direction: dir ? dir[1].trim() : null };
+        const shown = /[{,]\s*distance = (-?\d+(?:[.,]\d+)?) , distanceUnit = ([A-Z_]+)/.exec(part);
+        const dir = /direction = ([^,}\]\s]+)/.exec(part);
+        const num = (r) => { const v = r.exec(part); return v ? Number(v[1]) : null; };
+        let dist = shown ? Number(shown[1].replace(',', '.')) * (UNIT[shown[2]] || 1) : null;
+        if (!(dist > 0) && raw && Number(raw[1]) > 1) dist = Number(raw[1]);
+        if (!(dist > 0)) dist = null;
+        return { kind: e.kind, uid: e.uid, description: desc ? desc[1].trim() : '', dist: dist === null ? null : Math.round(dist), direction: dir ? dir[1].trim() : null,
+            time: num(/travelTime = (\d+)/), exit: num(/(?:exitNumber|roundaboutExitNumber|exit) = (\d+)/), angle: num(/(?:exitAngle|turnAngle|angle) = (-?\d+)/) };
     });
 }
 
-/**
- * The line: its first element's instruction (Google Maps' or Waze's, in the phone's language, read like a
- * notification by phone.js: Ukrainian, Russian, English, Polish, German) as the manoeuvre.
- * -> { description, direction, dist, m, n, list } (m: null when the words are not known), or null for any other line.
- */
 const COMPASS = /^(північ|південь|схід|захід|північний схід|північний захід|південний схід|південний захід|север|юг|восток|запад|north|south|east|west|northeast|northwest|southeast|southwest|północ|południe|wschód|zachód|norden|süden|osten|westen)(?=$|[\s,.;])/i;
 
-function fromIntersection(text) {
-    if (!/updateEventsOnRoute\(\) with event = \[\s*[A-Z][A-Za-z]* \{/.test(String(text))) return null;
+/**
+ * The step line (add / updateEventsOnRoute) as the manoeuvre: the kind from aapd's own type (`type`: the latest
+ * "Maneuver: NORMAL_RIGHT"), the side from it or the element's direction, the road from the description; with no
+ * type, the description's words (read like a notification by phone.js: Ukrainian, Russian, English, Polish, German).
+ * -> { description, direction, dist, m, n, list, uid } (m: null when nothing says the kind), or null for any other line.
+ */
+function fromIntersection(text, type) {
+    if (!/(?:update|add)EventsOnRoute(?:Async)?\(\) with event = \[\s*[A-Z][A-Za-z]* \{/.test(String(text))) return null;
     const list = events(text);
     const e = list.filter((x) => x.description)[0] || list[0];
     if (!e) return null;
     const d = e.description;
     const out = { description: d, direction: e.direction, dist: e.dist, m: null, n: list.length, list, uid: e.uid };
-    const base = d ? phone.fromNotification({ 'android.text': d }, 'aa') : null;
-    if (!base || base.type === 'other') return out;
-    out.m = Object.assign({}, base, { dist: e.dist, distText: fmtDist(e.dist), src: 'aa', app: 'aapd', text: d });
+    const said = d ? phone.fromNotification({ 'android.text': d }, 'aa') : null;
+    const known = said && said.type !== 'other' ? said : null;
+    let road = known ? known.road || '' : d;
     // "Прямуйте на північ" / "Head north": a compass point is no road
-    if (COMPASS.test(out.m.road || '')) out.m.road = '';
+    if (COMPASS.test(road)) road = '';
+    const k = type ? kindOf(type) : null;
+    let m = null;
+    if (k) {
+        const s = { kind: k.kind, side: k.side || sideOf(e.direction || ''), dir: k.dir, road: road.slice(0, 60), text: d };
+        if (e.dist !== null) s.dist = e.dist;
+        if (e.exit !== null) s.exit = e.exit;
+        if (e.angle !== null && e.angle > 0) s.angle = e.angle;
+        m = maneuver(s);
+    }
+    if (!m && known) m = Object.assign({}, known, { dist: e.dist, distText: fmtDist(e.dist), road });
+    if (!m) return out;
+    out.m = Object.assign(m, { src: 'aa', app: 'aapd', text: d, aaType: type || null });
     return out;
 }
 
@@ -266,7 +287,7 @@ function stepDistance(text) {
     let x;
     while ((x = re.exec(body))) { const k = norm(x[1]); if (!(k in kv)) kv[k] = Number(x[2].replace(',', '.')); }
     const um = /(?:display_?units?|distance_?unit|units?)\s*[=:]\s*"?([A-Za-z][A-Za-z_0-9]*)/i.exec(body);
-    const unit = um ? um[1].toUpperCase().replace(/^(DISPLAY_?)?(UNIT_?|DISTANCE_?UNIT_?)/, '') : null;
+    const unit = um ? um[1].toUpperCase().replace(/^.*DISTANCE_?UNIT_?|^(DISPLAY_?)?UNIT_?/, '') : null;
     const pick = (ks) => { for (const k of ks) { if (typeof kv[k] === 'number' && isFinite(kv[k]) && kv[k] >= 0) return kv[k]; } return null; };
     let m = pick(['meters', 'metres', 'distancemeters', 'distanceinmeters', 'distancem', 'rawdistance', 'meter']);
     const e3 = pick(['displaydistancee3', 'displayvaluee3', 'distancee3']);
