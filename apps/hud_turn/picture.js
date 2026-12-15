@@ -3,7 +3,7 @@
  * picture.js - the whole HUD picture: the arrow in perspective (scene.js) and, under it, the distance and the road.
  *
  *   picture(view, opts) -> kit Canvas of scene.SIZE, straight RGBA, black = see-through on the HUD
- *   view = { m, dist, bend, phase }, opts = { style, color, text, bright }
+ *   view = { m, dist, bend, phase, advance }, opts = { style, color, text, bright, shape }
  * Plain Node 8.
  */
 let Canvas;
@@ -37,7 +37,7 @@ function fit(cv, s, size, w, font) {
 function drawPicture(cv, view, opts) {
     opts = opts || {};
     const H = scene.SIZE[1];
-    scene.draw(cv, view, { style: opts.style, color: opts.color, complex: opts.complex, maxGap: opts.maxGap, arrow: opts.arrow, chevronSize: opts.chevronSize, pulse: opts.pulse });
+    scene.draw(cv, view, { style: opts.style, color: opts.color, complex: opts.complex, maxGap: opts.maxGap, arrow: opts.arrow, chevronSize: opts.chevronSize, pulse: opts.pulse, shape: opts.shape });
     if (opts.text !== false && view.m) {
         // the distance big at the bottom, the road under it; a dark plate so the arrow does not run through them
         const d = fmtDist(view.dist), col = scene.COLORS[opts.color] || scene.COLORS.cyan;

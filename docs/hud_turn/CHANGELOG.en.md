@@ -1,5 +1,14 @@
 # HUD Turn — changes
 
+## 0.12.0 (2026-12-15)
+
+- **The arrow along the road's shape.** With the car's GPS and the road map (Western Ukraine built in) the arrow runs along the real road from the car to the junction, every bend of it, not straight. The turn, the roundabout and the next manoeuvre sit at the junction turned to the road's direction there. After the junction the arrow follows the street taken as it lies on the map, still coming round bit by bit. Between GPS fixes the car is moved along the road by its speed.
+- **The road ahead between turns.** With no manoeuvre near, the arrow (a little dimmer) shows the road's bends over the next 120–300 m when it bends by 20° or more. From 15 km/h, also with no route. Setting "The road ahead between manoeuvres": only on bends (default), always, or off.
+- New setting "Arrow along the road's shape from the map", on by default.
+- The road ahead at a way's end takes the way of the same name (turning less than 100°), else the straightest; the road ahead stops at a T junction. Nodes are looked up by an index, so the map work is faster.
+- "OSM map" row and the QR report: the length and bend of the shape to the turn and of the road ahead.
+- Test mode: "the road's bends, then right" and "the road ahead: bends (no manoeuvre)".
+
 ## 0.11.0 (2026-12-15)
 
 - **A built-in road map of Western Ukraine.** The QR report showed the car's apps have no internet (`EAI_AGAIN`), so the monthly tiles of the release `roads` never came and there were no exact street angles. The app now carries the map of eight regions: Volyn, Rivne, Lviv, Ternopil, Khmelnytskyi, Ivano-Frankivsk, Zakarpattia and Chernivtsi (27 cells of 1×1°, 47–51° N × 22–27° E, 22 MB). These are the same OpenStreetMap tiles of 2026-12-14 in a data pack (`roads_builtin.pack`, `tools/hud_turn/build_roads_pack.py`, every cell checked against its sha256). `roads.js` takes a cell from it when the cell was not downloaded; a downloaded (newer) one wins.

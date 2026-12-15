@@ -38,6 +38,20 @@ The route box only says "right" or "2nd exit". Now the app takes the car's GPS, 
 - Settings "Exact angles from the OSM map" and "Download the road map".
 - Data © OpenStreetMap contributors, ODbL 1.0.
 
+## The arrow along the road's shape (0.12.0)
+
+![Chevrons above, the band below: a road with bends to a right turn at 380, 200, 90 and 15 m, and two frames of the road ahead with no manoeuvre](img/road_shape.png)
+
+- **To the turn**: the arrow runs along the real road from the map, from the car to the junction, with every bend between. The scale is the straight arrow's (the junction at the same depth), so the bends shrink with the distance but keep their real direction. The turn, the roundabout and the next manoeuvre sit at the junction turned to the road's direction there.
+- **The turn itself**: after the junction the arrow follows the street you turn into as it lies on the map (16 m), still coming round bit by bit as the junction nears.
+- **Between turns**: with no manoeuvre near (or one further than "Show from"), the road ahead is shown when it bends by 20° or more within the next 120–300 m (about 10 s of driving). The arrow is a little dimmer: it shows the road, it does not say "turn". It goes 2 s after the bend. From 15 km/h, also with no route.
+- Between GPS fixes (one a second) the car is moved along the road by its speed, so the arrow moves smoothly.
+- A far sharp bend that would leave the picture is squeezed sideways a little.
+- Needs the car's GPS and the map (Western Ukraine built in, or downloaded cells). Without them the arrow is straight to the junction, as before.
+- Settings: "Arrow along the road's shape from the map" (on by default) and "The road ahead between manoeuvres": only when the road bends (default), always while driving, off.
+- The page's "OSM map" row: the shape to the turn (metres, bend) and the road ahead (metres, bend, where).
+- Test mode: "the road's bends, then right" and "the road ahead: bends (no manoeuvre)".
+
 ## Drawn by the GPU (0.3.0)
 
 The arrow itself is now a 3D mesh in cluster-render: its geometry goes once, and the bend and place go as uniforms, so the shader bends the arrow on the GPU. The chevrons run by the renderer's own animation, no frames from the app. The distance, road, exit numbers and streets stay a picture under the mesh, redrawn less often, so the CPU has little to do. If cluster-render refuses the mesh, the app goes back to the picture (CPU) by itself. Setting "Draw the arrow: GPU / CPU".
@@ -57,7 +71,7 @@ The HUD's size now comes from cluster-render (800×480, or 480×240 on F series 
 
 ![Page](img/page.png)
 
-Live preview, a chart of the bend over the distance (with the car's point), sources, and buttons: **Test: next manoeuvre** (right, left, slight, sharp, keep right, roundabouts, U-turn, arrival; 500 m in 14 s, works parked), **Demo: all**, **Next style**, **Save navigation data** (writes the route box's last value to `guidance_sample.json` in the app's data folder, to fix the decoder if a firmware sends another layout; it holds road names, no positions).
+Live preview, a chart of the bend over the distance (with the car's point), sources, and buttons: **Test: next manoeuvre** (right, left, slight, sharp, keep right, roundabouts, U-turn, arrival, a road with bends before a turn, the road ahead with no manoeuvre; 500 m in 14 s, works parked), **Demo: all**, **Next style**, **Save navigation data** (writes the route box's last value to `guidance_sample.json` in the app's data folder, to fix the decoder if a firmware sends another layout; it holds road names, no positions).
 
 ## Install
 
@@ -74,9 +88,9 @@ First press **Source diagnostics** and take a photo: it shows the route box memb
 
 ## Next
 
-Check the GPS source and the time per junction on Ukraine's tiles in the car; lanes from OSM (`turn:lanes`); CarPlay's exact exit angle as another source.
+Check the GPS source, the road's shape and the time per junction on Ukraine's tiles in the car; lanes from OSM (`turn:lanes`); CarPlay's exact exit angle as another source.
 
-Tested on a PC: `node test/hud_turn/unit.js`, `node test/hud_turn/e2e.js` (incl. the GPU mesh), `python3 test/hud_turn/roads_test.py` (tiles and exact angles on a made-up map), the shaders compiled and drawn in WebGL (`node tools/hud_turn/gpu_preview.js`), Node 8. **Not yet tested in the car.**
+Tested on a PC: `node test/hud_turn/unit.js`, `node test/hud_turn/e2e.js` (incl. the GPU mesh), `python3 test/hud_turn/roads_test.py` (tiles, exact angles and the road's shape on a made-up map), the shaders compiled and drawn in WebGL (`node tools/hud_turn/gpu_preview.js`), Node 8. **Not yet tested in the car.**
 
 
 ## The hud-turn-d service

@@ -4,9 +4,38 @@
  * parked or without a route. Each run: 500 m to the junction in RUN_S seconds, then a moment after it.
  *
  *   const d = new Demo(); d.start(i or 'all'); d.at(now) -> { m, dist } | null
+ * A case with a road (pieces, see road()) has the map's road shape too (m.path, as osm.js gives it): the arrow
+ * follows its bends; 'ahead' is the road alone, with no manoeuvre (the bends between turns).
  * Plain Node 8.
  */
+const RP = require('./roadpath');
+
 const RUN_S = 14, AFTER_S = 2, FROM = 500;
+
+/**
+ * A made-up road as the map gives it (osm.js: m.path): pieces from the car, ['s', metres] straight on, ['a',
+ * degrees (right +), radius] a bend; a point every 2 m, x right, y ahead. leg: the street taken after the junction
+ * at its end, [degrees, metres]. look: the road ahead's length for 'ahead'.
+ */
+function road(pieces, leg, look) {
+    const pts = [[0, 0]];
+    let h = 0;
+    const go = (d) => { const q = pts[pts.length - 1]; pts.push([q[0] + Math.sin(h * Math.PI / 180) * d, q[1] + Math.cos(h * Math.PI / 180) * d]); };
+    pieces.forEach((p) => {
+        if (p[0] === 's') { for (let d = 0; d < p[1]; d += 2) go(Math.min(2, p[1] - d)); return; }
+        const n = Math.max(1, Math.ceil(Math.abs(p[2] * p[1] * Math.PI / 180) / 2)), dh = p[1] / n, ds = Math.abs(p[2] * p[1] * Math.PI / 180) / n;
+        for (let i = 0; i < n; i++) { h += dh / 2; go(ds); h += dh / 2; }
+    });
+    const path = RP.make(pts);
+    path.sJ = look ? null : path.len;
+    if (look) path.look = look;
+    if (leg) {
+        const l = [[0, 0]];
+        for (let d = 1; d <= leg[1]; d++) l.push([Math.sin(leg[0] * Math.PI / 180) * d, Math.cos(leg[0] * Math.PI / 180) * d]);
+        path.leg = l;
+    }
+    return path;
+}
 
 const CASES = [
     { name: 'Праворуч', m: { type: 'turn', angle: 90, road: 'вул. Городоцька' } },
@@ -22,6 +51,11 @@ const CASES = [
     { name: 'Кільце, потім ліворуч', m: { type: 'roundabout', angle: 90, exit: 90, exitNumber: 1, road: 'вул. Зелена', next: { type: 'turn', angle: -90, gap: 60, road: 'вул. Козельницька' } } },
     { name: 'Розворот', m: { type: 'uturn', angle: -180, road: '' } },
     { name: 'Прибуття праворуч', m: { type: 'arrive', side: 'right', angle: 0, road: 'Пункт призначення' } },
+    // the road's shape from the map: the arrow along its bends to the turn, and the bends with no manoeuvre
+    { name: 'Вигини дороги, потім праворуч', m: { type: 'turn', angle: 90, precise: 80, road: 'вул. Під Голоском' },
+        road: [['s', 90], ['a', -40, 110], ['s', 120], ['a', 55, 140], ['s', 160]], leg: [80, 16] },
+    { name: 'Дорога попереду: вигини (без маневру)', m: { type: 'ahead', angle: 0, road: '' },
+        road: [['s', 60], ['a', 70, 90], ['s', 70], ['a', -110, 70], ['s', 80], ['a', 60, 120], ['s', 300]], look: 220 },
 ];
 
 class Demo {
@@ -43,8 +77,28 @@ class Demo {
         const shown = dist >= 1000 ? (Math.round(dist / 100) / 10).toFixed(1).replace('.', ',') : String(Math.round(dist / 10) * 10);
         const m = Object.assign({ dist, distText: shown, src: 'test' }, c.m);
         if (m.next) m.next = Object.assign({ dist: dist + m.next.gap }, m.next);
-        return { name: c.name, m, dist, index: this.run.list[i] };
+        if (c.road) {
+            // the road's shape: the car has gone as far along it as the distance has run down
+            const P = c.path || (c.path = road(c.road, c.leg, c.look));
+            m.path = P;
+            m.advance = c.look ? (P.len - c.look - 30) * s / RUN_S : Math.max(0, P.len - dist);
+            if (c.look) { m.dist = null; m.distText = ''; }
+        }
+        return { name: c.name, m, dist: m.dist, index: this.run.list[i] };
     }
 }
 
-module.exports = { Demo, CASES, RUN_S, AFTER_S, FROM };
+/** A case's manoeuvre at a distance as the test mode gives it (the previews): m with its road's shape and advance. */
+function caseAt(c, dist, frac) {
+    const m = Object.assign({ dist }, c.m);
+    if (m.next) m.next = Object.assign({ dist: dist + m.next.gap }, m.next);
+    if (c.road) {
+        const P = c.path || (c.path = road(c.road, c.leg, c.look));
+        m.path = P;
+        m.advance = c.look ? (P.len - c.look - 30) * (frac === undefined ? 1 - dist / FROM : frac) : Math.max(0, P.len - dist);
+        if (c.look) m.dist = null;
+    }
+    return m;
+}
+
+module.exports = { Demo, CASES, RUN_S, AFTER_S, FROM, road, caseAt };

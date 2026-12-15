@@ -12,10 +12,10 @@ const cp = require('child_process');
 const scene = require('../../apps/hud_turn/scene');
 const gpu = require('../../apps/hud_turn/gpu');
 const { picture } = require('../../apps/hud_turn/picture');
-const { CASES } = require('../../apps/hud_turn/demo');
+const { CASES, caseAt } = require('../../apps/hud_turn/demo');
 
 const OUT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'preview', 'hud_turn', 'gpu'));
-const PICK = [0, 5, 8, 4];
+const PICK = (process.env.PICK || '0,5,8,4,13,14').split(',').map(Number);
 const STYLES = (process.env.STYLES || 'ribbon,chevrons,solid,minimal,street').split(',');
 const [W, H] = scene.SIZE;
 const CHEV = Number(process.env.CHEVRON || 1);
@@ -40,9 +40,9 @@ function frames(style, n) {
         for (let i = 0; i <= n; i++) {
             const d = Math.max(0, 450 - i * 450 / (n - 4)), t = i * 100;
             const bend = bender.step(scene.targetBend(d, c.m, 'steps'), 1 + t * (60 / n));
-            const m = Object.assign({ dist: d }, c.m);
-            if (m.next) m.next = Object.assign({ dist: d + m.next.gap }, m.next);
-            const view = { m, dist: d, bend, phase: (i % 10) / 10, time: i * 0.1 }, look = { style, color: 'cyan', chevronSize: CHEV, textSide: TEXT, pulse: process.env.PULSE || 'off' };
+            // a case with a road: its shape from the map, the car as far along it as the distance has run down
+            const m = caseAt(c, d, i / n);
+            const view = { m, dist: m.dist, bend, phase: (i % 10) / 10, time: i * 0.1, advance: m.advance }, look = { style, color: 'cyan', chevronSize: CHEV, textSide: TEXT, pulse: process.env.PULSE || 'off' };
             rec.g.show(view, look);
             out.push({
                 parts: JSON.parse(JSON.stringify(rec.parts)),
