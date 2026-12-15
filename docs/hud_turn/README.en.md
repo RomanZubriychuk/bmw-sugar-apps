@@ -18,7 +18,7 @@ BMW's navigation fills the **route box** (the next turns on the cluster) with it
 
 ![Styles](img/styles.png)
 
-Neon band (default) · Chevrons (running towards the turn) · Raised 3D arrow · 3D street (the street ahead and the one to take at the turn's angle, a roundabout as a ring) · Thin line. Black is see-through on the HUD, so the street is drawn dark grey with lighter kerbs.
+Neon band · Chevrons (running towards the turn with a wave of light; the default, in green) · Raised 3D arrow · 3D street (the street ahead and the one to take at the turn's angle, a roundabout as a ring) · Thin line. Black is see-through on the HUD, so the street is drawn dark grey with lighter kerbs.
 
 ## Roundabouts and complex junctions (automatic)
 

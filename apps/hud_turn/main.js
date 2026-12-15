@@ -39,7 +39,7 @@ const FRAME_MS = 150;
 /** The picture's settings. */
 function look(settings) {
     scene.setTilt(settings.get('tilt') || 28, settings.get('textSide') === 'below' && settings.get('text') !== false ? scene.BELOW : 8);
-    return { chevronSize: (settings.get('chevronSize') || 100) / 100, pulse: settings.get('pulse') || 'off', textSide: settings.get('textSide') || 'right', style: settings.get('style') || 'ribbon', color: settings.get('color') || 'cyan', text: settings.get('text') !== false,
+    return { chevronSize: (settings.get('chevronSize') || 100) / 100, pulse: settings.get('pulse') || 'wave', textSide: settings.get('textSide') || 'right', style: settings.get('style') || 'chevrons', color: settings.get('color') || 'green', text: settings.get('text') !== false,
         complex: settings.get('complex') || 'auto', maxGap: settings.get('maxGap') || 200 };
 }
 
@@ -108,7 +108,7 @@ function background(bg) {
             lastM = m;
             const target = m ? scene.targetBend(m.dist, m, settings.get('bendMode') || 'steps') : 0;
             const bend = bender.step(target, now);
-            const style = settings.get('style') || 'ribbon';
+            const style = settings.get('style') || 'chevrons';
             const flow = style === 'chevrons' && settings.get('flow') !== false;
             const phase = flow ? (now % 1000) / 1000 : 0;
             st.view = m ? { m, dist: m.dist, bend, phase, time: now / 1000 % 1000, test: testName, target } : null;
@@ -232,7 +232,7 @@ mgu.run({
         ui.onClick('BTN_TEST', () => { st.testIndex = (st.testIndex + 1) % CASES.length; st.test.start(st.testIndex); ctx.log.info('test: ' + CASES[st.testIndex].name); });
         ui.onClick('BTN_DEMO', () => { st.test.start('all'); ctx.log.info('test: all'); });
         ui.onClick('BTN_STYLE', () => {
-            const list = scene.STYLES, cur = settings.get('style') || 'ribbon';
+            const list = scene.STYLES, cur = settings.get('style') || 'chevrons';
             settings.set('style', list[(list.indexOf(cur) + 1) % list.length]);
             if (!st.test.active) st.test.start(Math.max(0, st.testIndex));
         });
@@ -258,7 +258,7 @@ mgu.run({
             if (st.diag === 2 && st.codes) { qrPage(cv, L, st); await ui.image('MAIN_GFX', cv); return; }
             if (st.diag || stuck) { diagnostics(cv, L, core, stuck && !st.diag); await ui.image('MAIN_GFX', cv); return; }
             const dim = '#8a93a0', ok = '#2fd27a', warn = '#ffb31a', bad = '#ff4040';
-            const style = settings.get('style') || 'ribbon', mode = settings.get('bendMode') || 'steps';
+            const style = settings.get('style') || 'chevrons', mode = settings.get('bendMode') || 'steps';
             L('HUD Turn', 40, 56, 44);
             L('Стиль: ' + STYLE_NAMES[style] + ' · вигин: ' + (mode === 'smooth' ? 'плавно' : 'кроками 15/25/35/45°'), 300, 54, 22, dim);
             // the preview: what the HUD shows now (or an example), on black like the glass

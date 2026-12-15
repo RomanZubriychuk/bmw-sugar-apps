@@ -1,5 +1,9 @@
 # HUD Turn — changes
 
+## 0.10.4 (2026-12-15)
+
+- The default look is now the one in the video of the first drive with turns from the unit: chevrons (style "Шеврони"), green, with a wave of light running to the turn; it was the cyan neon band. Settings already chosen in the car stay.
+
 ## 0.10.3 (2026-12-15)
 
 - The QR report from the road (0.10.2) showed aapd's lines whole: the manoeuvre line's description is only the road ("вул. Шевченка"), so 0.10.2 did not know the turn and showed no arrow. aapd writes the turn's kind in a line of its own just before: `Impl::convertToGuidanceEvent: Maneuver: NORMAL_RIGHT`. The arrow now comes from that type (NORMAL/SLIGHT/SHARP, U_TURN, KEEP/FORK, ROUNDABOUT…, STRAIGHT, NAME_CHANGE, DEPART, DESTINATION) with the side from it or the event's `direction = RIGHT`; the description is the road. The instruction's words stay the fallback when there is no type.

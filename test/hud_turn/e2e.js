@@ -103,7 +103,11 @@ async function main() {
     const logLines = [];
     const log = { info: (m) => logLines.push(m), warn: (m) => console.log('  warn: ' + m), error: (m, e) => console.log('  error: ' + m + ' ' + (e && e.stack || e || '')), debug: () => {} };
     fs.mkdirSync(path.join(TMP, 'data'), { recursive: true });
-    const hu = headUnit(stage, { dataDir: path.join(TMP, 'data'), fresh: true, image: (name, cv) => { page = cv; }, log });
+    // the drive below starts from the neon band and steps through the styles from it (green wave chevrons are the default since 0.10.4)
+    const hu = headUnit(stage, { dataDir: path.join(TMP, 'data'), fresh: true, sets: { style: 'ribbon', color: 'cyan' }, image: (name, cv) => { page = cv; }, log });
+    const defs = {};
+    JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'hud_turn', 'app.json'), 'utf8')).settings.forEach((x) => { defs[x.key] = x.default; });
+    check(defs.style === 'chevrons' && defs.color === 'green' && defs.pulse === 'wave' && defs.flow === true, 'the default look: green chevrons with a wave of light');
     const subs = {};
     hu.ctx.signals = { watch: async (iface, inst, handlers) => { (subs[iface] = subs[iface] || []).push(handlers); return { iface, available: true, error: null }; } };
     hu.ctx.log = log;
