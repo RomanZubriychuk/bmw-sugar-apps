@@ -83,7 +83,8 @@ function background(bg) {
 
     // the exact junction from the map: GPS fixes -> heading, the road tiles around the car
     const roadsDir = path.join(bg.dataDir || '.', 'roads');
-    const map = new RoadMap(roadsDir, log);
+    // the map built into the app (Western Ukraine) for the cells not downloaded: the car's apps often have no internet
+    const map = new RoadMap(roadsDir, log, path.join(__dirname, 'roads_builtin.pack'));
     const precise = new Precise(map, log);
     const pos = new PositionSource(signals, log, POS.list).start();
     pos.on('fix', (fix) => { st.fix = fix; st.fixT = mono(); precise.update(fix); });
@@ -203,7 +204,9 @@ function report(core, ctx) {
         'guide ' + JSON.stringify(g.m || null).slice(0, 280),
         'speed ' + st.speed + ' gpu ' + st.gpu + ' frames ' + st.frames + ' fix ' + (st.fix ? 'yes' : 'no'),
         'rules ' + (core.rules ? core.rules.from + ' v' + core.rules.rules.version + ' host=' + core.rules.host + ' err=' + core.rules.error : '-'),
-        'roads ' + JSON.stringify(core.updater && core.updater.state ? { error: core.updater.state.error, have: (core.updater.state.have || []).length, last: core.updater.state.last } : null)];
+        'roads ' + JSON.stringify(core.updater && core.updater.state ? { error: core.updater.state.error, have: (core.updater.state.have || []).length, last: core.updater.state.last } : null),
+        'roads built-in ' + JSON.stringify(core.map && core.map.builtin ? { region: core.map.builtin.info.region, cells: core.map.builtin.count, built: core.map.builtin.info.built, used: core.map.from } : null)
+            + ' precise ' + JSON.stringify(core.precise ? core.precise.stat : null)];
     g.status().forEach((c) => out.push(('src ' + c.role + ' ' + c.name + ' ' + c.hits + '/' + c.count + ' ' + (c.error || '') + ' ' + (c.shape || '')).slice(0, 290)));
     // the newest last: the report keeps the end when it does not all fit
     return (core.tap ? core.tap.report() : []).concat(out);
@@ -290,9 +293,10 @@ mgu.run({
             y += 28 + Math.ceil(Math.min(3, gs.length) / 2) * 28;
             const ps = core.precise.stat, us = core.updater.state, fixOk = st.fix && mono() - st.fixT < 5000;
             L('МАПА OSM', 40, y, 20, dim);
-            L((fixOk ? 'GPS є' : 'немає GPS') + ' · тайлів ' + us.have.length + (us.getting ? ' · завантажую ' + us.getting : '') + (us.error ? ' · ' + us.error.slice(0, 30) : '')
+            const bi = core.map && core.map.builtin;
+            L((fixOk ? 'GPS є' : 'немає GPS') + ' · тайлів ' + us.have.length + (bi ? ' + вбудовано ' + bi.count + ' (' + (bi.info.region || '') + ')' : '') + (us.getting ? ' · завантажую ' + us.getting : '') + (us.error ? ' · ' + us.error.slice(0, 30) : '')
                 + (ps.matched ? ' · дорога: ' + ps.matched : '') + (ps.angle !== null ? ' · точний кут ' + ps.angle + '°' : '') + (ps.ms ? ' · ' + ps.ms + ' мс' : ''),
-                180, y, 22, settings.get('osm') === false ? dim : ps.angle !== null ? ok : fixOk && us.have.length ? warn : '#ffffff');
+                180, y, 22, settings.get('osm') === false ? dim : ps.angle !== null ? ok : fixOk && (us.have.length || bi) ? warn : '#ffffff');
             if (st.saved) L('Збережено: ' + st.saved, 790, 446, 20, warn);
             await ui.image('MAIN_GFX', cv);
         };

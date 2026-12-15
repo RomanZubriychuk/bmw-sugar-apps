@@ -8,7 +8,9 @@ const KY = 111195.0, KX = KY * Math.cos(LAT * Math.PI / 180);
 const ll = (x, y) => ({ lat: LAT + y / KY, lon: LON + x / KX });
 let n = 0;
 const ok = (c, m) => { assert(c, m); n++; };
-const map = new roads.RoadMap(dir);
+const pack = process.argv[5];
+const map = new roads.RoadMap(dir, null, pack);
+if (pack) ok(map.builtin && map.builtin.count === 1 && map.builtin.info.region === 'Test' && map.builtin.info.cells['49_24'], 'the built-in pack: ' + JSON.stringify(map.builtin && map.builtin.info.bbox));
 
 ok(map.near(LAT, LON, 100).length >= 3, 'ways near the junction');
 ok(!map.near(LAT, LON, 2000).some((w) => w.name === 'Private'), 'no private road');
