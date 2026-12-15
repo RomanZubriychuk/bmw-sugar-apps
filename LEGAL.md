@@ -64,7 +64,8 @@ use the app per month ([docs/speedcam_ua/STATS.md](docs/speedcam_ua/STATS.md)). 
 sent anywhere. Logs stay on the head unit. Switch the monthly update off in the settings and nothing is downloaded.
 HUD Turn downloads the road tiles of the 1 x 1 degree cells around the car from the release `roads` on GitHub, so
 GitHub sees which cells (an area of about 70 x 110 km) and the car's IP address; the setting "Download the road
-map" switches that off.
+map" switches that off. Its built-in map of Western Ukraine (`apps/hud_turn/roads_builtin.pack`) is the same
+tiles, © OpenStreetMap contributors, ODbL 1.0, and needs no download.
 
 HUD Turn's network service (hud-turn-d, optional) reads the head unit's own SOME/IP traffic, read-only, for the instrument cluster's guidance messages; it keeps nothing but the first message of each kind in the app's data folder on the car and sends nothing anywhere. Over ADB, or from HUD Turn Link (the optional Android app, which serves them only to private-network addresses), it reads only the navigation notifications of Google Maps and Waze on the phone; their texts stay on the car. It also reads the unit's own logs (DLT, journal; it asks the DLT daemon for the Android Auto receiver's verbose log while it runs), and keeps only the lines that name a manoeuvre, on the car; and it reads the program files and socket list of the unit's Android Auto receiver, without attaching to it. When the rules (data/hud_turn/rules.json, fetched by the app from this repository: a plain request, nothing sent) say so, it sets kernel uprobes on that receiver's functions, which read their arguments without stopping or changing it. The QR report shows on the car's screen only what the diagnostics know, without the car's position.
 
@@ -110,7 +111,9 @@ MIT). Автори й учасники **не відповідають** за б
 позиція, ні VIN, ні ідентифікатор, ні інші дані нікуди не надсилаються. Вимкни щомісячне оновлення — і нічого не
 завантажується.
 HUD Turn завантажує з релізу `roads` на GitHub тайли доріг клітинок 1×1° навколо машини, тож GitHub бачить, які
-клітинки (область близько 70×110 км) і IP машини; налаштування «Завантажувати мапу доріг» це вимикає.
+клітинки (область близько 70×110 км) і IP машини; налаштування «Завантажувати мапу доріг» це вимикає. Вбудована
+мапа Західної України (`apps/hud_turn/roads_builtin.pack`) складається з тих самих тайлів, © учасники OpenStreetMap,
+ODbL 1.0, і нічого не завантажує.
 
 
 Мережева служба HUD Turn (hud-turn-d, необовʼязкова) лише читає власний SOME/IP-трафік головного блоку й шукає повідомлення навігації щитка. Вона зберігає тільки перше повідомлення кожного виду в теці даних додатка в машині й нікуди нічого не надсилає. Через ADB або з HUD Turn Link (необовʼязковий застосунок для Android, який віддає їх лише адресам приватної мережі) вона читає на телефоні лише сповіщення навігації Google Maps і Waze; їхні тексти лишаються в машині. Також вона читає власні логи блоку (DLT, journal; поки працює, просить DLT-демон про докладний лог приймача Android Auto) і зберігає в машині тільки рядки, що називають маневр; а ще читає файли програми й список сокетів приймача Android Auto в блоці, не підключаючись до нього. Коли так кажуть правила (data/hud_turn/rules.json, які додаток бере з цього репозиторію простим запитом, нічого не надсилаючи), вона ставить uprobe ядра на функції цього приймача: вони читають аргументи, не зупиняючи і не змінюючи його. QR-звіт показує на екрані машини лише те, що знає діагностика, без позиції машини.

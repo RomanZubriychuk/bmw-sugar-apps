@@ -3,7 +3,9 @@
  * roads.js - the road tiles from OpenStreetMap (tools/hud_turn/build_roads.py writes them, GitHub publishes them in
  * the release "roads"), read in the car: the ways around a point, and the junction ahead on the road the car is on.
  *
- *   const map = new RoadMap(dir, log);         dir: where the cells r<lat>_<lon>.bin are kept
+ *   const map = new RoadMap(dir, log, pack);   dir: where the downloaded cells r<lat>_<lon>.bin are kept; pack: the
+ *                                              map built into the app (roads_builtin.pack, Western Ukraine), read
+ *                                              for a cell not downloaded (the car's apps often have no internet)
  *   map.near(lat, lon, radius)                 -> [{ id, cls, flags, name, pts: [[lat, lon], ...] }]
  *   map.match(fix, heading)                    -> { way, i, t, d, lat, lon, bearing } | null   (the road the car is on)
  *   map.junctionAhead(match, dist, heading)    -> { lat, lon, inBearing, branches: [...], ring } | null
@@ -65,19 +67,68 @@ class Cell {
     }
 }
 
+/**
+ * The map built into the app: the kit's data pack (kit/tools/pack_data.py, written by tools/hud_turn/build_roads_pack.py)
+ * of the cells and their index.json: 'MGUPACK1' | u32 index length | index (raw deflate of JSON {files: {name: [offset,
+ * length]}}) | each file raw-deflated, offsets from the end of the index. Read here because kit/runtime/pack.js gives
+ * only JSON. -> { info: {region, built, cells}, has(key), cell(key) -> Buffer | null }, or null without a pack.
+ */
+function openBuiltin(file) {
+    let fd;
+    try { fd = fs.openSync(file, 'r'); } catch (e) { return null; }
+    try {
+        const head = Buffer.alloc(12);
+        fs.readSync(fd, head, 0, 12, 0);
+        if (head.toString('latin1', 0, 8) !== 'MGUPACK1') throw new Error('not a data pack');
+        const ilen = head.readUInt32LE(8), ibuf = Buffer.alloc(ilen);
+        fs.readSync(fd, ibuf, 0, ilen, 12);
+        const files = JSON.parse(zlib.inflateRawSync(ibuf).toString('utf8')).files || {};
+        const base = 12 + ilen;
+        const read = (name) => {
+            const e = files[name];
+            if (!e) return null;
+            const b = Buffer.alloc(e[1]);
+            fs.readSync(fd, b, 0, e[1], base + e[0]);
+            return zlib.inflateRawSync(b);
+        };
+        let info = {};
+        try { info = JSON.parse(read('index.json').toString('utf8')); } catch (e) { info = {}; }
+        return { info, has: (key) => !!files['r' + key + '.bin'], cell: (key) => read('r' + key + '.bin'), count: Object.keys(files).filter((n) => /^r.*\.bin$/.test(n)).length };
+    } catch (e) {
+        try { fs.closeSync(fd); } catch (e2) { /* closed */ }
+        return null;
+    }
+}
+
 class RoadMap {
-    constructor(dir, log) {
+    constructor(dir, log, pack) {
         this.dir = dir;
         this.log = log || { info() {}, warn() {} };
         this.cells = {};
         this.missing = {};
+        this.from = {};        // cell -> 'downloaded' / 'built-in'
+        this.builtin = pack ? openBuiltin(pack) : null;
+        if (this.builtin) this.log.info('roads: built-in map ' + (this.builtin.info.region || '') + ', ' + this.builtin.count + ' cells, built ' + (this.builtin.info.built || '?'));
+    }
+
+    /** A cell's bytes: the downloaded file (newer, monthly) first, else the built-in map's. */
+    _bytes(key) {
+        try {
+            const b = fs.readFileSync(path.join(this.dir, 'r' + key + '.bin'));
+            this.from[key] = 'downloaded';
+            return b;
+        } catch (e) { /* not downloaded */ }
+        const b = this.builtin && this.builtin.has(key) ? this.builtin.cell(key) : null;
+        if (!b) throw new Error('no cell ' + key);
+        this.from[key] = 'built-in';
+        return b;
     }
 
     cell(key) {
         if (this.cells[key]) return this.cells[key];
         if (this.missing[key] && Date.now() - this.missing[key] < 60000) return null;
         try {
-            const c = new Cell(fs.readFileSync(path.join(this.dir, 'r' + key + '.bin')));
+            const c = new Cell(this._bytes(key));
             this.cells[key] = c;
             const keys = Object.keys(this.cells);
             if (keys.length > 4) delete this.cells[keys[0]];
@@ -307,4 +358,4 @@ function localGeometry(j, radius, take, m) {
     return { streets, ring };
 }
 
-module.exports = { RoadMap, Cell, pickBranch, localGeometry, pointAt, frame, cellKey, wrap, ROUND, ONEWAY, LINK };
+module.exports = { RoadMap, Cell, openBuiltin, pickBranch, localGeometry, pointAt, frame, cellKey, wrap, ROUND, ONEWAY, LINK };

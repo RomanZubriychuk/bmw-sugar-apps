@@ -32,6 +32,7 @@ Neon band · Chevrons (running towards the turn with a wave of light; the defaul
 The route box only says "right" or "2nd exit". Now the app takes the car's GPS, finds the road you are on and the junction the navigation's distance points at on OpenStreetMap road tiles, and draws the arrow at the **street's real angle** (say 70° rather than 90°). A roundabout's exits sit where they really are; the "3D street" style draws the real streets around the junction.
 
 - Road tiles: 1×1° cells (motorways down to residential streets, with names, one-way and roundabouts), built monthly by GitHub Actions (`.github/workflows/roads.yml`) into this repository's release `roads`.
+- **Built-in map of Western Ukraine** (since 0.11.0): the Volyn, Rivne, Lviv, Ternopil, Khmelnytskyi, Ivano-Frankivsk, Zakarpattia and Chernivtsi regions (cells 47–51° N × 22–27° E, 22 MB, `apps/hud_turn/roads_builtin.pack`). It works with no internet, which the car's apps don't have unless the MGU Store's uplink is on (phone hotspot or a USB modem). It is refreshed with an app version: `python3 tools/hud_turn/build_roads_pack.py`. A downloaded cell (when there is internet) wins over the built-in one.
 - The car downloads only the cells within 25 km, one a minute, checked by sha256. Offline it uses what it has; without tiles the arrow is as before.
 - The page's "OSM map" row: GPS, tiles, the road, the exact angle, the time it took.
 - Settings "Exact angles from the OSM map" and "Download the road map".

@@ -79,7 +79,20 @@ def main():
     if r.returncode:
         print(r.stderr)
         sys.exit(1)
-    print('roads_test: %d checks passed (and roads_check.js)' % n)
+    # the same map built into the app (tools/hud_turn/build_roads_pack.py): read with no downloaded cells
+    pack = os.path.join(tmp, 'roads_builtin.pack')
+    b = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'hud_turn', 'build_roads_pack.py'), '--from', out, '--bbox', '49,24,49,24',
+                        '--name', 'Test', '--out', pack], capture_output=True, text=True)
+    assert b.returncode == 0 and os.path.exists(pack), b.stderr
+    n += 1
+    empty = os.path.join(tmp, 'none')
+    os.makedirs(empty)
+    r = subprocess.run(['node', os.path.join(ROOT, 'test', 'hud_turn', 'roads_check.js'), empty, str(LAT0), str(LON0), pack], capture_output=True, text=True)
+    print(r.stdout.strip())
+    if r.returncode:
+        print(r.stderr)
+        sys.exit(1)
+    print('roads_test: %d checks passed (and roads_check.js, from the files and from the built-in pack)' % n)
 
 
 if __name__ == '__main__':

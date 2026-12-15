@@ -3,3 +3,5 @@ kit/ - MGU App Kit, Copyright (c) 2026 cauliflowermossgrape, MIT.
 cluster_render_client.js - Copyright (C) 2026 Robert Nisipeanu, MPL-2.0 (robertnisipeanu/idrive-apps, unchanged).
 decode.js - written from the route box layout that robertnisipeanu/idrive-apps (waze-on-cluster, route_box.h)
 documents from drives; no code taken from it.
+roads_builtin.pack - road tiles of Western Ukraine from OpenStreetMap: (c) OpenStreetMap contributors, ODbL 1.0
+  (https://www.openstreetmap.org/copyright); a derived database under the same licence (tools/hud_turn/build_roads_pack.py).
