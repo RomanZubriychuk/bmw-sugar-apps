@@ -197,24 +197,83 @@ const fmtDist = (d) => (d === null ? '' : d < 1000 ? d + ' м' : (d / 1000).toFi
  *   GuidingDataHandler::onProjectedCurrentPosition:265: [T2784] Now calling updateEventsOnRoute() with event =
  *   [ Intersection { uid = 94 , description = Прямуйте на північ , formattedDistance = { rawDistance = 1 ,
  *   distance = 0 , distanceUnit = METER } , travelTime = 0 , direction = …
- * The description is Google Maps' (or Waze's) instruction in the phone's language, read like a notification
- * (phone.js: Ukrainian, Russian, English, Polish, German); rawDistance is in metres. -> { description, direction,
- * dist, m } (m: the manoeuvre, null when the words are not known), or null for any other line.
+ * Every element of that list: [{ kind ('Intersection' ...), uid, description, dist (metres or null), direction }].
+ * The distance there was always rawDistance = 1 / distance = 0 while driving (2026-12-15): 1 m and less is taken as
+ * "not given" (the step's distance comes in the line before, stepDistance()).
  */
+function events(text) {
+    const s = String(text);
+    const i = s.indexOf('updateEventsOnRoute');
+    if (i < 0) return [];
+    const body = s.slice(i);
+    const re = /\b([A-Z][A-Za-z]*) \{\s*uid = (\d+)/g;
+    const at = [];
+    let x;
+    while ((x = re.exec(body))) at.push({ at: x.index, kind: x[1], uid: Number(x[2]) });
+    return at.map((e, k) => {
+        const part = body.slice(e.at, k + 1 < at.length ? at[k + 1].at : body.length);
+        const desc = /description = ([\s\S]*?) , [A-Za-z]+ =/.exec(part) || /description = ([^,}\]]*)/.exec(part);
+        const raw = /rawDistance = (-?\d+(?:\.\d+)?)/.exec(part);
+        const shown = /[{,]\s*distance = (-?\d+(?:\.\d+)?) , distanceUnit = ([A-Z_]+)/.exec(part);
+        const dir = /direction = ([^,}\]]+)/.exec(part);
+        let dist = raw ? Number(raw[1]) : null;
+        if ((dist === null || dist <= 1) && shown && Number(shown[1]) > 0) dist = Number(shown[1]) * (UNIT[shown[2]] || 1);
+        if (dist !== null && dist <= 1) dist = null;
+        return { kind: e.kind, uid: e.uid, description: desc ? desc[1].trim() : '', dist: dist === null ? null : Math.round(dist), direction: dir ? dir[1].trim() : null };
+    });
+}
+
+/**
+ * The line: its first element's instruction (Google Maps' or Waze's, in the phone's language, read like a
+ * notification by phone.js: Ukrainian, Russian, English, Polish, German) as the manoeuvre.
+ * -> { description, direction, dist, m, n, list } (m: null when the words are not known), or null for any other line.
+ */
+const COMPASS = /^(північ|південь|схід|захід|північний схід|північний захід|південний схід|південний захід|север|юг|восток|запад|north|south|east|west|northeast|northwest|southeast|southwest|północ|południe|wschód|zachód|norden|süden|osten|westen)(?=$|[\s,.;])/i;
+
 function fromIntersection(text) {
-    const x = /updateEventsOnRoute\(\) with event = \[\s*Intersection \{([\s\S]*)$/.exec(String(text));
-    if (!x) return null;
-    const body = x[1];
-    const desc = /description = ([\s\S]*?) , (?:formattedDistance|travelTime|direction) =/.exec(body);
-    const raw = /rawDistance = (\d+(?:\.\d+)?)/.exec(body);
-    const dir = /direction = ([^,}\]]+)/.exec(body);
-    const d = desc ? desc[1].trim() : '';
-    const dist = raw ? Math.round(Number(raw[1])) : null;
-    const out = { description: d, direction: dir ? dir[1].trim() : null, dist, m: null };
+    if (!/updateEventsOnRoute\(\) with event = \[\s*[A-Z][A-Za-z]* \{/.test(String(text))) return null;
+    const list = events(text);
+    const e = list.filter((x) => x.description)[0] || list[0];
+    if (!e) return null;
+    const d = e.description;
+    const out = { description: d, direction: e.direction, dist: e.dist, m: null, n: list.length, list, uid: e.uid };
     const base = d ? phone.fromNotification({ 'android.text': d }, 'aa') : null;
     if (!base || base.type === 'other') return out;
-    out.m = Object.assign({}, base, { dist, distText: fmtDist(dist), src: 'aa', app: 'aapd', text: d });
+    out.m = Object.assign({}, base, { dist: e.dist, distText: fmtDist(e.dist), src: 'aa', app: 'aapd', text: d });
+    // "Прямуйте на північ" / "Head north": a compass point is no road
+    if (COMPASS.test(out.m.road || '')) out.m.road = '';
     return out;
+}
+
+/**
+ * The distance to the current step, from the position line aapd logs about once a second (DLT AAPD/CNAV):
+ *   GuidingDataHandler::onProjectedCurrentPosition:243: [T2784] mSessionActive = true , … position=
+ *   AndroidAutoNavigationCurrentPosition { currentRoad= , stepDistance= AndroidAutoNavigationStepDistance {
+ *   distance= Andro…   (only that much seen so far: AA's NavigationStepDistance is { distance { meters,
+ *   display_value, display_units }, time_to_step_seconds }, so any of those spellings is taken)
+ * -> { m (metres or null), disp, unit, sec, raw } or null when the line has no stepDistance.
+ */
+function stepDistance(text) {
+    const s = String(text);
+    const i = s.search(/stepDistance\s*[=:]/i);
+    if (i < 0) return null;
+    let body = s.slice(i + 12);
+    const e = body.search(/destination\w*\s*[=:]|currentRoad\s*[=:]|currentLanes?\s*[=:]/i);
+    if (e >= 0) body = body.slice(0, e);
+    const kv = {};
+    const re = /([A-Za-z_][A-Za-z0-9_]*)\s*[=:]\s*"?(-?\d+(?:[.,]\d+)?)/g;
+    let x;
+    while ((x = re.exec(body))) { const k = norm(x[1]); if (!(k in kv)) kv[k] = Number(x[2].replace(',', '.')); }
+    const um = /(?:display_?units?|distance_?unit|units?)\s*[=:]\s*"?([A-Za-z][A-Za-z_0-9]*)/i.exec(body);
+    const unit = um ? um[1].toUpperCase().replace(/^(DISPLAY_?)?(UNIT_?|DISTANCE_?UNIT_?)/, '') : null;
+    const pick = (ks) => { for (const k of ks) { if (typeof kv[k] === 'number' && isFinite(kv[k]) && kv[k] >= 0) return kv[k]; } return null; };
+    let m = pick(['meters', 'metres', 'distancemeters', 'distanceinmeters', 'distancem', 'rawdistance', 'meter']);
+    const e3 = pick(['displaydistancee3', 'displayvaluee3', 'distancee3']);
+    const disp = pick(['displayvalue', 'displaydistance', 'value', 'distance']);
+    if (m === null && e3 !== null) m = e3 / 1000 * (UNIT[unit] || 1);
+    if (m === null && disp !== null) m = disp * (UNIT[unit] || 1);
+    const sec = pick(['timetostepseconds', 'timetostep', 'timetostepsec', 'seconds', 'timeseconds', 'time']);
+    return { m: m === null ? null : Math.round(m), disp, unit, sec, raw: body.replace(/\s+/g, ' ').slice(0, 300) };
 }
 
 /** Keeps what the lines said and gives the manoeuvre. */
@@ -250,4 +309,4 @@ class Assembler {
     }
 }
 
-module.exports = { fromIntersection, fmtDist, fromLine, pairs, kindOf, words, maneuver, ringExit, Assembler, srcMatch };
+module.exports = { fromIntersection, events, stepDistance, fmtDist, fromLine, pairs, kindOf, words, maneuver, ringExit, Assembler, srcMatch };

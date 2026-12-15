@@ -41,6 +41,9 @@ class Tap extends EventEmitter {
         this.lines_ = [];      // the latest forwarded DLT / uprobe lines: { t, src, text }
         this.aa = new aa.Assembler();
         this.aaM = null;       // Android Auto's manoeuvre from those lines
+        this.kinds = {};       // each kind of line ("src Class::method:line"): { n, t, text } (the latest, whole)
+        this.step = null;      // the step's distance from aapd's position line: { t, m, disp, unit, sec, raw }
+        this.aaType = null;    // AA's manoeuvre type as aapd logs it: { type, t }
         this.need = null;      // the service version this app needs
         this.aaTimer = setInterval(() => {
             const stale = this.interAt && Date.now() - this.interAt < 30000 ? false : this.interAt ? true : !this.aa.get();
@@ -65,24 +68,46 @@ class Tap extends EventEmitter {
 
     _line(src, text) {
         const t = Date.now();
-        // aapd's manoeuvre lines whole (the QR report shows them), others cut
-        this.lines_.push({ t, src, text: String(text).slice(0, /updateEventsOnRoute/.test(text) ? 1500 : 400) });
-        if (this.lines_.length > 120) this.lines_.splice(0, this.lines_.length - 120);
-        const r = this.rules || {};
         const s = String(src).replace(/^dlt /, '');
-        // the line aapd gives BMW's navigation for each manoeuvre: what it says is the manoeuvre (aa.fromIntersection)
+        this.lines_.push({ t, src, text: String(text).slice(0, 400) });
+        if (this.lines_.length > 120) this.lines_.splice(0, this.lines_.length - 120);
+        // each kind of line once, whole and the latest (the QR report shows them: the formats seen in the car)
+        const key = Tap.kindKey(s, text);
+        if (!this.kinds[key] && Object.keys(this.kinds).length >= 40) {
+            const old = Object.keys(this.kinds).sort((a, b) => this.kinds[a].t - this.kinds[b].t)[0];
+            delete this.kinds[old];
+        }
+        const kd = this.kinds[key] || (this.kinds[key] = { n: 0 });
+        kd.n++; kd.t = t; kd.text = String(text).slice(0, 1500);
+        const r = this.rules || {};
         if (r.intersection !== false && /^AAPD\//.test(s)) {
+            // the distance to the step: the position line, about once a second
+            const sd = /stepDistance/i.test(text) ? aa.stepDistance(text) : null;
+            if (sd) {
+                this.step = Object.assign({ t }, sd);
+                if (sd.m !== null && this.aaM && this.aaM.dist !== sd.m) {
+                    this.aaM = Tap.withDist(this.aaM, sd.m);
+                    this.emit('aa', this.aaM);
+                }
+            }
+            // AA's own manoeuvre type as aapd turns it into BMW's (Impl::convertToGuidanceEvent: Maneuver: DEPART)
+            const mt = /convertToGuidanceEvent[\s\S]*?Maneuver:\s*([A-Z][A-Z_]*)/.exec(text);
+            if (mt) this.aaType = { type: mt[1], t };
+            // the line aapd gives BMW's navigation for each manoeuvre: what it says is the manoeuvre (aa.fromIntersection)
             const x = aa.fromIntersection(text);
             if (x) {
                 this.inter = x;
                 this.interAt = t;
                 this.aa.n++;
-                this.aa.last = { src: s, text: x.description + ' · ' + x.dist + ' м · direction ' + x.direction, o: x.m ? { type: x.m.type, angle: x.m.angle, exit: x.m.exit } : { unknown: true }, t };
-                if (x.m) { this.aaM = x.m; this.emit('aa', x.m); } else if (this.aaM) { this.aaM = null; this.emit('aa', null); }
+                let m = x.m;
+                // its own distance is 1 m while driving: the step's distance from the position line instead
+                if (m && m.dist === null && this.step && this.step.m !== null && t - this.step.t < 10000) m = Tap.withDist(m, this.step.m);
+                this.aa.last = { src: s, text: x.description + ' · ' + (m && m.dist !== null ? m.dist + ' м' : 'відстані немає') + ' · елементів ' + x.n, o: m ? { type: m.type, angle: m.angle, exit: m.exit } : { unknown: true }, t };
+                if (m) { this.aaM = m; this.emit('aa', m); } else if (this.aaM) { this.aaM = null; this.emit('aa', null); }
                 return;
             }
             // while those lines come they say it all
-            if (this.interAt && t - this.interAt < 15000) return;
+            if (sd || (this.interAt && t - this.interAt < 15000)) return;
         }
         if (!(r.parseFrom || ['AAPD/*']).some((p) => aa.srcMatch(p, s))) return;
         const m = this.aa.add(s, text, r.parse);
@@ -196,6 +221,17 @@ class Tap extends EventEmitter {
         return file + n;
     }
 
+    /** The kind of a log line for the report: its source and the function that wrote it. */
+    static kindKey(src, text) {
+        const t = String(text);
+        const f = /[A-Za-z_][\w]*(?:::[A-Za-z_~][\w]*)+(?::\d+|\(\d+\))?/.exec(t);
+        const cb = /->(\w+)\(/.exec(t);
+        return src + ' ' + (f ? f[0] : t.replace(/[\d\s]+/g, ' ').trim().slice(0, 30)) + (cb ? '->' + cb[1] : '');
+    }
+
+    /** The manoeuvre with another distance. */
+    static withDist(m, d) { return Object.assign({}, m, { dist: d, distText: aa.fmtDist(d) }); }
+
     /** Lines for the diagnostics page. */
     lines() {
         if (!this.up) return ['hud-turn-d: ' + (this.lastErr === 'ENOENT' ? 'служба не встановлена (Store → компонент hud-turn-d)' : 'немає звʼязку (' + (this.lastErr || '…') + ')')];
@@ -210,6 +246,13 @@ class Tap extends EventEmitter {
             + (ack ? (ack.ok ? ' · служба взяла v' + ack.version : ' · служба відмовила: ' + ack.error) : '')
             + (this.rulesError ? ' · GitHub: ' + this.rulesError.slice(0, 80) : ''));
         if (la) out.push('   останній: ' + la.src + ': ' + la.text.slice(0, 160) + ' → ' + JSON.stringify(la.o).slice(0, 120));
+        const sp = this.step, ty = this.aaType, it = this.inter;
+        if (sp || ty || it) {
+            out.push('   крок: ' + (sp ? (sp.m !== null ? sp.m + ' м' : 'метрів немає') + (sp.disp !== null ? ' · показ ' + sp.disp + ' ' + (sp.unit || '') : '') + (sp.sec !== null ? ' · ' + sp.sec + ' с' : '')
+                + ' · ' + Math.round((Date.now() - sp.t) / 1000) + ' с тому' : 'рядка з stepDistance немає') + (ty ? ' · тип AA ' + ty.type : '')
+                + (it ? ' · подій ' + it.n + ': ' + it.list.slice(0, 3).map((e) => e.description.slice(0, 40) + '|' + (e.dist === null ? '—' : e.dist)).join('; ') : ''));
+            if (sp && sp.m === null) out.push('   stepDistance' + sp.raw.slice(0, 200));
+        }
         this.lines_.slice(-5).forEach((l) => out.push('L ' + l.src.replace(/^dlt /, '') + ': ' + l.text.slice(0, 200)));
         const ins = this.inside;
         if (ins) {
@@ -294,12 +337,17 @@ class Tap extends EventEmitter {
         (ins.aapd || []).forEach((l) => out.push(one('aapd ' + l)));
         out.push('== lines');
         const hhmmss = (t) => new Date(t).toISOString().slice(11, 19);
-        this.lines_.forEach((l) => out.push(hhmmss(l.t) + ' ' + String(l.src.replace(/^dlt /, '') + ': ' + l.text).replace(/\s+/g, ' ').slice(0, 1500)));
+        this.lines_.forEach((l) => out.push(hhmmss(l.t) + ' ' + String(l.src.replace(/^dlt /, '') + ': ' + l.text).replace(/\s+/g, ' ').slice(0, 300)));
+        out.push('== kinds');
+        Object.keys(this.kinds).sort((a, b) => this.kinds[a].t - this.kinds[b].t)
+            .forEach((k) => { const e = this.kinds[k]; out.push('K ' + hhmmss(e.t) + ' x' + e.n + ' ' + k.split(' ')[0] + ': ' + String(e.text).replace(/\s+/g, ' ')); });
         out.push('== rules');
         const r = this.rules || {};
         out.push(one('rules v' + r.version + ' ' + (this.rulesFrom || '') + ' ack=' + JSON.stringify(this.rulesAck) + ' github=' + (this.rulesError || 'ok')));
         out.push('== aa');
-        if (this.inter) out.push(one('intersection ' + JSON.stringify({ d: this.inter.description, dist: this.inter.dist, dir: this.inter.direction })));
+        if (this.inter) out.push('intersection n=' + this.inter.n + ' ' + JSON.stringify(this.inter.list.slice(0, 8)).slice(0, 1200));
+        if (this.step) out.push(one('step ' + JSON.stringify(this.step)));
+        if (this.aaType) out.push(one('aa type ' + this.aaType.type + ' ' + hhmmss(this.aaType.t)));
         out.push(one('aa n=' + this.aa.n + ' m=' + JSON.stringify(this.aaM)));
         if (this.aa.last) out.push(one('aa last ' + this.aa.last.src + ': ' + this.aa.last.text + ' -> ' + JSON.stringify(this.aa.last.o)));
         return out;
