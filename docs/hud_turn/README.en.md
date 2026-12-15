@@ -86,6 +86,8 @@ An optional root service (`native/hud_turn`, installed by the Store with the app
 
 The unit's Android Auto receiver (the process aapd, Cinemo's library) logs its navigation to the unit's DLT log. hud-turn-d passes those lines to the app as they come and `aa.js` reads the manoeuvre, side, distance and road from them. What to read is set by `data/hud_turn/rules.json`: whose verbose log to ask for, which lines to pass on, the app's own parse patterns and, if needed, uprobes on aapd's functions. The app fetches the file from GitHub every 30 minutes, so a change to the rules reaches the car without a release; raise `version` with each change.
 
+The manoeuvre itself comes from the `updateEventsOnRoute()` line (Google Maps' or Waze's instruction in the phone's language); its distance comes from aapd's position line (`stepDistance`), since aapd always writes 1 m in the manoeuvre line.
+
 Important: turn off navigation in the HUD's display settings (My Vehicle → System settings → Displays → Head-Up Display), or BMW's own arrows for Android Auto draw over ours.
 
 ## HUD Turn Link (the phone, Android Auto)

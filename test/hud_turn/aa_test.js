@@ -61,7 +61,7 @@ ok(L('guidance stopped', rules).reset === true && L('NT TURN RIGHT 300m', [{ src
 const I = (d, m, dir) => 'GuidingDataHandler::onProjectedCurrentPosition:265: [T2784] Now calling updateEventsOnRoute() with event = [ Intersection { uid = 94 , description = ' + d
     + ' , formattedDistance = { rawDistance = ' + m + ' , distance = 0 , distanceUnit = METER } , travelTime = 0 , direction = ' + (dir || 'RIGHT') + ' , exitNumber = 0 } ]';
 let x = aa.fromIntersection(I('Прямуйте на північ', 1));
-ok(x && x.m && x.m.type === 'straight' && x.dist === 1 && x.description === 'Прямуйте на північ' && x.direction === 'RIGHT', JSON.stringify(x));
+ok(x && x.m && x.m.type === 'straight' && x.dist === null && x.m.dist === null && x.m.road === '' && x.description === 'Прямуйте на північ' && x.direction === 'RIGHT', '1 m is no distance (driving, 2026-12-15), a compass point no road: ' + JSON.stringify(x));
 x = aa.fromIntersection(I('Поверніть праворуч на вул. Шевченка', 200));
 ok(x.m.type === 'turn' && x.m.angle === 90 && x.m.dist === 200 && x.m.distText === '200 м' && x.m.road === 'вул. Шевченка' && x.m.src === 'aa', JSON.stringify(x.m));
 x = aa.fromIntersection(I('Поверніть ліворуч і продовжуйте рух по вул. Окружна (знаки КИЇВ/АВТОСАЛОН MERCEDES-BENZ)', 550));
@@ -72,6 +72,21 @@ ok(aa.fromIntersection(I('Приєднайтеся до потоку по вул
     && aa.fromIntersection(I('Turn right onto Main St', 90)).m.angle === 90, 'merge, sharp, English');
 x = aa.fromIntersection(I('Щось невідоме', 50));
 ok(x && x.m === null && x.dist === 50, 'unknown words: no manoeuvre');
+// several elements: each one read, the first is the manoeuvre
+x = aa.fromIntersection('GuidingDataHandler::onProjectedCurrentPosition:265: [T2784] Now calling updateEventsOnRoute() with event = [ Intersection { uid = 327 , description = Поверніть праворуч на вул. Наукова , formattedDistance = { rawDistance = 1 , distance = 0 , distanceUnit = METER } , travelTime = 0 , direction = RIGHT } , '
+    + 'Intersection { uid = 328 , description = Тримайтеся лівіше , formattedDistance = { rawDistance = 0 , distance = 2 , distanceUnit = KILOMETERS } , travelTime = 0 , direction = LEFT } ]');
+ok(x.n === 2 && x.uid === 327 && x.m.angle === 90 && x.m.dist === null && x.list[1].description === 'Тримайтеся лівіше' && x.list[1].dist === 2000 && x.list[1].direction === 'LEFT', 'every element: ' + JSON.stringify(x.list));
+// the step's distance from the position line (AA's NavigationStepDistance, any spelling)
+const P = (inner) => 'GuidingDataHandler::onProjectedCurrentPosition:243: [T2784] mSessionActive = true , mProjectedGuidanceActive = true , mEnabled= true , position= AndroidAutoNavigationCurrentPosition { currentRoad= , stepDistance= '
+    + inner + ' , destinationDistances= [ AndroidAutoNavigationDestinationDistance { distance= AndroidAutoNavigationDistance { meters= 7771 , displayValue= 7,8 , displayUnits= KILOMETERS } } ] }';
+let sd = aa.stepDistance(P('AndroidAutoNavigationStepDistance { distance= AndroidAutoNavigationDistance { meters= 523 , displayValue= 500 , displayUnits= METERS } , timeToStepSeconds= 41 }'));
+ok(sd.m === 523 && sd.sec === 41 && sd.unit === 'METERS', 'step metres, not the destination\'s: ' + JSON.stringify(sd));
+sd = aa.stepDistance(P('AndroidAutoNavigationStepDistance { distance= AndroidAutoNavigationDistance { displayValue= "1,2" , displayUnits= KILOMETERS_P1 } , timeToStepSeconds= 70 }'));
+ok(sd.m === 1200 && sd.sec === 70, 'shown value in km: ' + JSON.stringify(sd));
+sd = aa.stepDistance(P('AndroidAutoNavigationStepDistance { distanceE3= 300000 , unit= METERS }'));
+ok(sd.m === 300, 'e3: ' + JSON.stringify(sd));
+sd = aa.stepDistance(P('AndroidAutoNavigationStepDistance { timeToStepSeconds= 12 }'));
+ok(sd.m === null && sd.sec === 12 && aa.stepDistance('position= X { currentRoad= Y }') === null, 'no metres; no stepDistance');
 ok(aa.fromIntersection('GuidingDataHandler::updateDestinationInfo:282: [ DestinationInfo { FormattedDistance= { rawDistance = 7771') === null
     && aa.fromLine('AAPD/CNAV', 'GuidingDataHandler::updateDestinationInfo:282: [ DestinationInfo { DistanceFromCurrentToFinalDestination= 7769 , FormattedDistance= { distance = 7 } }') === null,
     'the destination\'s distance is never the turn\'s');
@@ -89,7 +104,19 @@ tap._line('dlt AAPD/CNAV', 'GuidingDataHandler::updateDestinationInfo:282: [ Des
 ok(am.angle === -90 && am.dist === 70, 'not moved by the other lines');
 tap._line('dlt AAPD/CNAV', I('Щось невідоме', 50));
 ok(am === null, 'an unknown instruction clears the arrow');
-ok(/updateEventsOnRoute/.test(tap.report().join('\n')) && /intersection \{"d":"Щось невідоме"/.test(tap.report().join('\n')), 'whole lines in the QR report');
+let rep = tap.report().join('\n');
+ok(/^K .* AAPD\/CNAV: GuidingDataHandler::onProjectedCurrentPosition:265: .*exitNumber = 0 \} \]$/m.test(rep) && /^K .*Maneuver: DEPART$/m.test(rep)
+    && /intersection n=1 .*"description":"Щось невідоме"/.test(rep) && /aa type DEPART/.test(rep), 'each kind of line whole in the QR report: ' + rep.split('== kinds')[1]);
+// the step's distance from the position line: the arrow's distance, now and for the next instruction
+tap._line('dlt AAPD/CNAV', I('Поверніть праворуч на вул. Наукова', 1));
+ok(am && am.angle === 90 && am.dist === null, 'no distance yet: ' + JSON.stringify(am));
+tap._line('dlt AAPD/CNAV', P('AndroidAutoNavigationStepDistance { distance= AndroidAutoNavigationDistance { meters= 420 , displayValue= 400 , displayUnits= METERS } , timeToStepSeconds= 30 }'));
+ok(am.angle === 90 && am.dist === 420 && am.distText === '420 м', 'the step\'s metres: ' + JSON.stringify(am));
+tap._line('dlt AAPD/CNAV', P('AndroidAutoNavigationStepDistance { distance= AndroidAutoNavigationDistance { meters= 380 , displayValue= 400 , displayUnits= METERS } , timeToStepSeconds= 27 }'));
+tap._line('dlt AAPD/CNAV', I('Поверніть праворуч на вул. Наукова', 1));
+ok(am.dist === 380, 'kept when the instruction comes again: ' + JSON.stringify(am));
+rep = tap.report().join('\n');
+ok(/^step \{.*"m":380/m.test(rep) && Object.keys(tap.kinds).length === 4 && (tap.up = true) && tap.lines().some((l) => /крок: 380 м · показ 400 METERS · 27 с/.test(l)), 'step on the page and in the report: ' + Object.keys(tap.kinds).join(' | '));
 tap.close();
 
 // rules.js: the copy here, the kept one, the repository's newer one

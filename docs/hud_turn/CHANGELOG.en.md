@@ -1,5 +1,13 @@
 # HUD Turn — changes
 
+## 0.10.2 (2026-12-15)
+
+- While driving the arrow always showed 0 m: in the `updateEventsOnRoute()` line aapd gives BMW's navigation `rawDistance = 1 , distance = 0` for every manoeuvre, so the real distance is not there. The distance now comes from the position line aapd writes about once a second (`onProjectedCurrentPosition … stepDistance= …`, `aa.stepDistance`: metres, the shown value with its unit, or seconds to the step), and between those lines it is run down at the car's speed. 1 m or less means no distance: the arrow stands without a number rather than at "0 m".
+- Every element of the line's event list is read (`aa.events`); the manoeuvre is the first. "Прямуйте на північ" no longer gives "північ" as the road.
+- The manoeuvre type aapd writes itself (`convertToGuidanceEvent … Maneuver: …`) is on the page and in the report.
+- Diagnostics page: a "крок" row with the position line's distance, AA's type and the list's first events.
+- QR report: each kind of aapd line (source + function) the latest and whole, up to 1500 characters (`== kinds`), so one report shows every line's format; the other lines shorter so it fits.
+
 ## 0.10.1 (2026-12-14)
 
 - The first drives with 0.10.0 and their QR reports showed where Android Auto's turn is: aapd hands BMW's navigation each manoeuvre in a DLT line AAPD/CNAV `updateEventsOnRoute() with event = [ Intersection { description = <Google Maps' instruction> , formattedDistance = { rawDistance = <metres> …} , direction = … }`. The arrow now follows that line (`aa.fromIntersection`): the instruction is read with the same words as the notifications (Ukrainian, Russian, English, Polish, German), the distance is rawDistance. While those lines come, aapd's other lines don't move the arrow; an instruction not known takes the arrow away rather than leaving the last one.
