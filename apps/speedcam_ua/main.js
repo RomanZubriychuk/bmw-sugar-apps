@@ -41,7 +41,7 @@ const BUTTONS = { BTN_TEST: 'btn_test', BTN_DB: 'btn_db', BTN_SOUND: 'btn_sound'
 const BORDER_MS = 12000;
 // a changed setting shows (6 s of the test, from its "near" step) or plays what it does
 const LOOKS = ['style', 'units', 'showHud', 'showCluster', 'inMap', 'mapPlace', 'clusterPlace', 'size', 'hudStyle', 'hudSpeed', 'hudLimit', 'hudY', 'hudBright', 'nightDim'];
-const SOUNDS = ['sound', 'soundStyle', 'soundVol'];
+const SOUNDS = ['sound', 'soundStyle', 'soundVol', 'soundOver'];
 const PREVIEW_FROM = 2000, PREVIEW_TO = 8000;
 const AWAKE_MS = 10 * 60 * 1000;
 const GROUPS = ['eu', 'ua', 'us'];
@@ -85,26 +85,21 @@ function background(bg) {
         return l === 'car' ? st.carLang || 'en' : l === 'auto' || !l ? st.autoLang || 'en' : l;
     };
     const tr = () => lang.make(curLang());
-    // the settings in that language; the "Made in Ukraine" row is a text, its value set here (never a choice)
-    const applyLang = (l) => {
-        lang.settings(settings.schema, l);
-        const u = settings.item('ukraine');
-        if (u) settings.values.ukraine = u.default;
-    };
     st.langNow = curLang();
-    applyLang(st.langNow);
+    lang.settings(settings.schema, st.langNow);
     const langCheck = () => {
         const l = curLang();
         if (l === st.langNow) return;
         st.langNow = l;
-        applyLang(l);
+        lang.settings(settings.schema, l);
         log.info('language: ' + l);
         if (st.onLang) st.onLang();
     };
     settings.onChange((k) => {
         if (k === 'lang') langCheck();
         if (LOOKS.indexOf(k) >= 0) st.preview = st.makeTest(PREVIEW_FROM);
-        if (SOUNDS.indexOf(k) >= 0) st.playSoon = settings.get('sound') !== 'off';
+        if (SOUNDS.indexOf(k) >= 0) st.playSoon = settings.get('sound') === 'off' ? null : k === 'soundOver' ? 'over' : 'button';
+        if (k === 'border') { st.preview = null; st.entered = settings.get('border') ? remindNow() : null; }
     });
     st.makeTest = (from) => {
         const m = packs.meta((st.fix && packs.here(st.fix.lat, st.fix.lon)) || st.codes[0]) || {};
@@ -132,6 +127,16 @@ function background(bg) {
     const sections = new Sections();
     const border = new Border(bg.dataDir ? path.join(bg.dataDir, 'country.txt') : null);
 
+    const reminder = (code) => {
+        const m = packs.meta(code), legal = m.legal === 'banned' && settings.get('banned') === 'on' ? 'ok' : m.legal;
+        return { t: mono(), id: 'country:' + code, country: { name: packName(m, tr()), limits: USUAL[code], units: m.units, legal }, dist: 0, over: 0 };
+    };
+    // the reminder of the country the car is in, else of the last one known
+    const remindNow = () => {
+        const code = [st.fix && packs.here(st.fix.lat, st.fix.lon), border.code].concat(st.codes, 'gb').find((c) => c && USUAL[c] && packs.meta(c));
+        return code ? reminder(code) : null;
+    };
+
     // the packs in use: the chosen ones + (automatic) the ones where the car is; looked at every 30 s and every 2 km
     const refreshPacks = (force) => {
         // the country the car is in (its nearest camera's pack): the language for "automatic"
@@ -142,8 +147,7 @@ function background(bg) {
         }
         const entered = here ? border.at(here, mono()) : null;
         if (entered && settings.get('border') !== false) {
-            const m = packs.meta(entered), legal = m.legal === 'banned' && settings.get('banned') === 'on' ? 'ok' : m.legal;
-            st.entered = { t: mono(), id: 'country:' + entered, country: { name: packName(m, tr()), limits: USUAL[entered], units: m.units, legal }, dist: 0, over: 0 };
+            st.entered = reminder(entered);
             log.info('entered ' + entered);
         }
         const codes = packs.active(st.fix);
@@ -242,10 +246,10 @@ function background(bg) {
                 // a camera with no known limit is always shown
                 if (alert && settings.get('showWhen') === 'over' && !alert.over && alert.limit > 0) alert = null;
             }
-            if (!alert && st.entered && mono() - st.entered.t < BORDER_MS && settings.get('enabled')) alert = st.entered;
             if (st.preview && (st.test || Date.now() - st.preview.t0 >= PREVIEW_TO)) st.preview = null;
             // a real warning already shows the new setting
             if (!alert && st.preview) alert = Object.assign(testAlert(st.preview, speed, tr()), { preview: true });
+            if (!alert && st.entered && mono() - st.entered.t < BORDER_MS && settings.get('enabled')) alert = st.entered;
             // the HUD's limit sign: left out where BMW's own HUD panel shows the same limit (or always, by choice)
             const hl = settings.get('hudLimit') || 'auto';
             st.carSame = !!alert && alert.limit > 0 && carLimit.shows(alert.limit, alert.units);
@@ -258,7 +262,7 @@ function background(bg) {
             const key = !alert || alert.preview ? null : alert.id === -1 ? 'test' + st.test.t0 : alert.id;
             if (key !== st.chimed.key && (key === null || !chime.busy)) { if (key !== null && !alert.country) st.ding('alert'); st.chimed = { key, over: !!(alert && alert.over) }; }
             else if (key !== null && key === st.chimed.key && alert.over && !st.chimed.over && !chime.busy) { st.chimed.over = true; st.ding('over'); }
-            if (st.playSoon && !chime.busy) { st.playSoon = false; st.ding('button'); }
+            if (st.playSoon && !chime.busy) { st.ding(st.playSoon); st.playSoon = null; }
         } catch (e) { log.warn('tick: ' + (e && e.stack || e)); }
     };
     setInterval(tick, 250);
@@ -379,8 +383,6 @@ mgu.run({
         const labels = () => {
             const tr = core.tr();
             lang.settings(settings.schema, tr.lang);
-            const uk = settings.item('ukraine');
-            if (uk) { settings.values.ukraine = uk.default; if (ui.comp('SET_UKRAINE')) ui.cells('SET_UKRAINE', 0, { Text1stRow: uk.label, Text2ndRow: uk.default }); }
             Object.keys(BUTTONS).forEach((b) => ui.text(b, tr(BUTTONS[b])));
             // the HMI's own settings screen: the drop-downs' header and rows (the kit writes the check boxes' labels)
             settings.schema.forEach((s) => {
@@ -397,10 +399,10 @@ mgu.run({
         ui.onClick('BTN_TEST', () => {
             st.page = null;
             st.test = st.makeTest(0);
-            st.playSoon = false;
+            st.playSoon = null;
             ctx.log.info('test warning: ' + st.test.iso);
         });
-        ui.onClick('BTN_SOUND', () => { st.page = 'audio'; st.playSoon = false; st.ding('button'); });
+        ui.onClick('BTN_SOUND', () => { st.page = 'audio'; st.playSoon = null; st.ding('button'); });
         ui.onClick('BTN_AUDIO', () => { st.page = st.page === 'audio' ? null : 'audio'; });
         ui.onClick('BTN_DB', () => { renderDb(); return ui.open('DB'); });
         // the databases list opens over the drawn main page; the kit's renderer gives way only to its own settings and to

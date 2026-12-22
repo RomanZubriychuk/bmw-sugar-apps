@@ -3,6 +3,11 @@
 A short note on every version. The app's page in the MGU Store shows the same for the current version.
 [Українська](CHANGELOG.md)
 
+## 0.9.5 (2026-12-22)
+- "Reminder when entering a country" switched on shows the reminder of the country you are in for 12 seconds; "Alarm when
+  over the limit" plays its sound.
+- The "Made in Ukraine" row is gone from the settings.
+
 ## 0.9.4 (2026-12-22)
 - Camera updates work in the car: the app finds GitHub through the DNS servers of the Store's internet. The head unit's
   own do not reach the internet ("getaddrinfo ENOTFOUND").

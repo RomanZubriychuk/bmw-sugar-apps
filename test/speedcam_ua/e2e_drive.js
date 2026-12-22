@@ -227,8 +227,20 @@ async function main() {
     hu.ctx.settings.set('soundStyle', 'radar');
     await sleep(8000);
     check(busCalls.filter((c) => /^playFile/.test(c)).map((c) => c.replace(/.*chime-(\w+)-.*/, '$1')).join() === 'gong,radar', 'a changed sound plays itself; chosen while one plays: the last one follows (' + busCalls.filter((c) => /^playFile/.test(c)).join() + ')');
+    busCalls.length = 0;
     hu.ctx.settings.set('soundStyle', 'ding');
-    await sleep(4000);
+    hu.ctx.settings.set('soundOver', true);
+    hu.ctx.settings.set('border', true);
+    await sleep(1500);
+    check(vis('hud') && vis('panel'), 'the country reminder switched on shows itself');
+    snap('border_preview');
+    hu.ctx.settings.set('border', false);
+    await sleep(600);
+    check(!vis('hud') && !vis('panel'), '... and goes when switched off');
+    hu.ctx.settings.set('border', true);
+    await sleep(3000);
+    check(busCalls.some((c) => /^playFile.*alarm/.test(c)), 'the alarm over the limit plays when switched on');
+    hu.ctx.settings.set('border', false);
 
     // Maps on cluster shows Waze / Google on the cluster's map target: the warning becomes a banner inside it
     srv.emit({ ev: 'target', target: 'map', state: 'shown', holder: 'none', reason: '', retry_in_ms: -1, rendering: 'verified' });

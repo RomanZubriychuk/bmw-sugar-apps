@@ -217,14 +217,6 @@ const SETTINGS = {
     hudBright: { label: ['Яскравість на HUD', 'HUD brightness', 'HUD-Helligkeit', 'Jasność HUD', 'Luminosité du HUD', 'Luminosità HUD', 'Brillo del HUD', 'Jas HUD'] },
     border: { label: ['Нагадування на в\'їзді в країну', 'Reminder when entering a country', 'Hinweis bei der Einreise', 'Przypomnienie po wjeździe do kraju', 'Rappel à l\'entrée d\'un pays', 'Promemoria all\'ingresso in un Paese', 'Recordatorio al entrar en un país', 'Připomenutí při vjezdu do země'] },
     nightDim: { label: ['Вночі тьмяніше (за сонцем)', 'Dimmer at night (by the sun)', 'Nachts dunkler (nach der Sonne)', 'W nocy ciemniej (wg słońca)', 'Plus sombre la nuit (selon le soleil)', 'Più tenue di notte (secondo il sole)', 'Más tenue de noche (según el sol)', 'V noci tlumeněji (podle slunce)'] },
-    // the last row of the settings: where the app comes from (a text, not a switch)
-    ukraine: {
-        label: ['Зроблено в Україні', 'Made in Ukraine', 'Entwickelt in der Ukraine', 'Stworzone w Ukrainie', 'Conçu en Ukraine', 'Creato in Ucraina', 'Hecho en Ucrania', 'Vytvořeno na Ukrajině'],
-        text: ['Росія — держава-агресор. Підтримайте Україну: u24.gov.ua', 'Russia is the aggressor. Support Ukraine: u24.gov.ua',
-            'Russland ist der Aggressor. Unterstützen Sie die Ukraine: u24.gov.ua', 'Rosja jest agresorem. Wesprzyj Ukrainę: u24.gov.ua',
-            'La Russie est l\'agresseur. Soutenez l\'Ukraine : u24.gov.ua', 'La Russia è l\'aggressore. Sostieni l\'Ucraina: u24.gov.ua',
-            'Rusia es el agresor. Apoya a Ucrania: u24.gov.ua', 'Rusko je agresor. Podpořte Ukrajinu: u24.gov.ua'],
-    },
     autoUpdate: { label: ['Оновлювати бази раз на два тижні', 'Update the databases every two weeks', 'Datenbanken alle zwei Wochen aktualisieren', 'Aktualizuj bazy co dwa tygodnie', 'Mettre à jour les bases toutes les 2 semaines', 'Aggiorna i database ogni due settimane', 'Actualizar las bases cada dos semanas', 'Aktualizovat databáze každé dva týdny'] },
 };
 
@@ -262,7 +254,6 @@ function settings(schema, lang) {
         if (!tr) return;
         s.label = tr.label[i] || tr.label[1];
         if (s.options) s.options.forEach((o) => { if (tr[o[0]]) o[1] = tr[o[0]][i] || tr[o[0]][1]; });
-        if (s.type === 'text' && tr.text) s.default = tr.text[i] || tr.text[1];
     });
     return schema;
 }

@@ -107,7 +107,6 @@ by playing. A real camera always comes first.
 | Dimmer at night | on | after sunset the HUD at 60 %, the cluster and the map at 80 % |
 | Reminder when entering a country | on | usual limits, units and camera rules for 12 s after a border (below) |
 | Update the databases every two weeks | on | the update (below) |
-| Made in Ukraine | — | not a switch, a note: Russia is the aggressor, support Ukraine (u24.gov.ua) |
 
 ## Countries and the law
 
@@ -203,6 +202,7 @@ search at build time is switched off by a file `apps/speedcam_ua/position.disabl
 
 For 12 seconds after a border: the country, its usual limits in town, on other roads and on the motorway, km/h or mph,
 and whether the app warns of cameras there. The signs beside the road always win.
+Switch the setting on to see it for the country you are in.
 
 - The country is that of the nearest camera, so the reminder can come a few kilometres late, and near a border too early.
 - Where the figure depends on the road or the region, the lowest common one is shown: Belgium 70 (Flanders), Ireland 60
