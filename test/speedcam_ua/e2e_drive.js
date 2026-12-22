@@ -418,7 +418,7 @@ async function main() {
     // the databases screen: groups, packs with check boxes, choosing one
     hu.handlers.BTN_DB();
     await sleep(100);
-    hu.handlers.DB_GROUPS({ row: 1 });
+    hu.handlers.DB_GROUPS({ row: 0 });
     await sleep(100);
     const euRows = uiRows.DB_LIST;
     let deRow = -1;

@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const NEAR = 2;                    // degrees (~220 km)
 const MARGIN = 0.25;               // a pack's area: its cameras' box, this many degrees wider (~25 km)
 
 /** The kit's data pack reader: beside the app when built, in the repository's kit/ for the tests. */
@@ -46,7 +47,7 @@ class Packs {
         this.bundled = o.bundled || kitPack().open(o.dir);
         this.dlDir = o.dataDir ? path.join(o.dataDir, 'packs') : null;
         this.choiceFile = o.dataDir ? path.join(o.dataDir, 'packs.json') : null;
-        this.choice = Object.assign({ chosen: ['ua'], auto: true }, readJson(this.choiceFile, {}));
+        this.choice = Object.assign({ chosen: [], auto: true }, readJson(this.choiceFile, {}));
         this.cache = new Map();
         this.reload();
     }
@@ -128,8 +129,14 @@ class Packs {
     active(fix) {
         const set = {};
         this.choice.chosen.forEach((k) => { if (this.index[k] && this.index[k].src !== 'remote') set[k] = 1; });
-        if (this.choice.auto && fix) this.at(fix.lat, fix.lon).forEach((k) => { if (this.index[k].src !== 'remote') set[k] = 1; });
+        if (this.choice.auto && fix) this.at(fix.lat, fix.lon).forEach((k) => { if (this.index[k].src !== 'remote' && this._near(k, fix)) set[k] = 1; });
         return Object.keys(set).sort();
+    }
+
+    /** A camera of the pack within NEAR degrees: France's box, with its islands overseas, holds most of Europe. */
+    _near(code, fix) {
+        const k = Math.cos(fix.lat * Math.PI / 180);
+        return this.rows(code).some((r) => typeof r[1] === 'number' && Math.abs(r[1] - fix.lat) < NEAR && Math.abs(r[2] - fix.lon) * k < NEAR);
     }
 
     /** Everything the update should keep fresh: chosen, used automatically, already downloaded. */

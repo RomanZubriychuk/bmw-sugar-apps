@@ -48,6 +48,8 @@ const P0 = new Packs({ dir: path.join(A, 'packs') });
 const UA = P0.cameras(['ua']);
 ok(UA.length === P0.meta('ua').count && UA.length > 400, 'ua pack: ' + UA.length + ' cameras');
 ok(UA.every((c) => c.lat > 44 && c.lat < 53 && c.lon > 22 && c.lon < 41 && c.limit >= 30 && c.limit <= 130 && c.legal === 'ok' && /^ua:u\d+$/.test(c.id)), 'every Ukrainian camera in Ukraine, with a sane limit and an id');
+const inUse = (lat, lon) => P0.active({ lat, lon }).join();
+ok(inUse(38.7, -9.1) === 'es,pt' && inUse(50.45, 30.5) === 'ua' && inUse(48.85, 2.35) === 'fr' && inUse(-21.1, 55.5) === 'fr', 'automatic: France in Paris and on Réunion, not in Lisbon or Kyiv');
 ok(P0.at(49.84, 24.03).indexOf('ua') >= 0 && P0.at(38.9, -77.0).indexOf('ua') < 0, 'Lviv is in the ua pack\'s area, Washington is not');
 // the audio probe: the provider says "Service unavailable" twice, then answers
 const sound = require(path.join(A, 'sound'));
@@ -81,9 +83,9 @@ const packFile = (code, legal, rows, updated) => [Object.assign({ code, iso: cod
 const bundle = { de: packFile('de', 'banned', [['o1', 52.5, 13.4, 50, 'Berlin', null]], '2026-11-01'), pl: packFile('pl', 'ok', [['o2', 52.2, 21.0, null, 'Warszawa', null]], '2026-11-01') };
 const fakeBundled = { json: (n) => (n === 'index.json' ? { checked: '2026-11-01', packs: { de: Object.assign({ sha256: 'x' }, bundle.de[0]), pl: Object.assign({ sha256: 'y' }, bundle.pl[0]) } } : bundle[n.replace('.json', '')]) };
 const P1 = new Packs({ bundled: fakeBundled, dataDir: PD });
-ok(P1.active(null).join() === '' && P1.active({ lat: 52.5, lon: 13.4 }).join() === 'de', 'automatic: the pack where the car is (and "ua" chosen but not here: left out)');
+ok(P1.choice.chosen.length === 0 && P1.active(null).join() === '' && P1.active({ lat: 52.5, lon: 13.4 }).join() === 'de', 'automatic: only the pack where the car is, nothing chosen in advance');
 ok(P1.here(52.49, 13.39) === 'de' && P1.here(10, 10) === null, 'the country the car is in: the pack with the nearest camera');
-ok(lang.forCountry('at') === 'de' && lang.forCountry('us-ny') === 'en' && lang.forCountry('ua') === 'uk' && lang.forCountry(null) === 'uk', 'automatic language by country');
+ok(lang.forCountry('at') === 'de' && lang.forCountry('us-ny') === 'en' && lang.forCountry('ua') === 'uk' && lang.forCountry(null) === 'en', 'automatic language by country');
 P1.toggle('pl');
 ok(P1.active(null).join() === 'pl' && JSON.parse(fs.readFileSync(path.join(PD, 'packs.json'), 'utf8')).chosen.indexOf('pl') >= 0, 'a chosen pack is in use and kept');
 P1.setAuto(false);

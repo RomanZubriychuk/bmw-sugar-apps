@@ -3,6 +3,13 @@
 A short note on every version. The app's page in the MGU Store shows the same for the current version.
 [Українська](CHANGELOG.md)
 
+## 0.9.3 (2026-12-22)
+- No country is switched on by default (it was Ukraine): the one you are in comes in by itself, others with a tick. A
+  choice already saved in the car stays as it is. Europe comes first in the list.
+- France no longer comes in all over Europe: its cameras overseas made its area too large.
+- The language setting is named in the chosen language only.
+- "Automatic" language: English until the country is known, not Ukrainian.
+
 ## 0.9.2 (2026-12-22)
 - The log: a line every 10 minutes while the head unit is awake, and the result of every database check, also when
   nothing changed.

@@ -71,7 +71,7 @@ An iDrive list screen ("Camera databases" button):
   comes in by itself. Cross a border and the neighbour's pack is in use within a minute.
 - **Check for updates now** — without waiting for the two weeks. The line below says when it was checked, the next date
   and an error if there was one.
-- **Groups:** Ukraine · Europe · USA (states). Pick one; its packs are listed below with check boxes: name, number of
+- **Groups:** Europe · Ukraine · USA (states). Pick one; its packs are listed below with check boxes: name, number of
   cameras, "not allowed" or "zones only". "All" ticks or unticks the whole group.
 - A tick = always in use, even when the car is elsewhere (e.g. Poland before a trip). A pack not in the car yet is
   downloaded right away.
@@ -80,7 +80,7 @@ An iDrive list screen ("Camera databases" button):
 
 | Setting | Default | What it does |
 |---|---|---|
-| Мова / Language | English | the language of the page, the warnings, the buttons and the settings: "Automatic" = the language of the country the car is in (Ukraine Ukrainian, Germany and Austria German, Poland Polish…, English where none of the 8 is spoken), "Same as the BMW" = the language set in iDrive (English when it is not one of the 8), or one of the 8 |
+| Language | English | the language of the page, the warnings, the buttons and the settings: "Automatic" = the language of the country the car is in (Ukraine Ukrainian, Germany and Austria German, Poland Polish…, English where none of the 8 is spoken), "Same as the BMW" = the language set in iDrive (English when it is not one of the 8), or one of the 8 |
 | Camera warnings | on | main switch |
 | When to show | at every camera | "Only when I am over the limit": warning and chime only above the limit (+ tolerance). A camera with no known limit always shows |
 | Countries where warnings are not allowed (DE, CH…) | off | "On: at my own responsibility" — warn there too (see "Countries and the law") |

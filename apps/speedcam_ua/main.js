@@ -40,7 +40,7 @@ const SPEED = { iface: 'de.bmw.infotainment.vehicle.Vehicle2', field: 'statusCar
 const BUTTONS = { BTN_TEST: 'btn_test', BTN_DB: 'btn_db', BTN_SOUND: 'btn_sound', BTN_AUDIO: 'btn_audio', BTN_SETTINGS: 'btn_settings' };
 const BORDER_MS = 12000;
 const AWAKE_MS = 10 * 60 * 1000;
-const GROUPS = ['ua', 'eu', 'us'];
+const GROUPS = ['eu', 'ua', 'us'];
 
 /** A made-up camera run for the test button: 800 m to 0 in 8 s, then an average speed section for 6 s (not where only zones may be told). */
 function testAlert(test, speed, tr) {
@@ -78,7 +78,7 @@ function background(bg) {
     try { st.autoLang = fs.readFileSync(langFile, 'utf8').trim() || null; } catch (e) { st.autoLang = null; }
     const curLang = () => {
         const l = settings.get('lang');
-        return l === 'car' ? st.carLang || 'en' : l === 'auto' || !l ? st.autoLang || 'uk' : l;
+        return l === 'car' ? st.carLang || 'en' : l === 'auto' || !l ? st.autoLang || 'en' : l;
     };
     const tr = () => lang.make(curLang());
     // the settings in that language; the "Made in Ukraine" row is a text, its value set here (never a choice)
@@ -289,7 +289,7 @@ function audioPage(st, L, c, tr, pos) {
 /** The "Camera databases" screen: the active packs, automatic, the update, the groups and the packs of one group. */
 function dbScreen(ctx, core) {
     const { ui } = ctx, { packs, updater, st } = core;
-    let group = 'ua';
+    let group = 'eu';
     let rows = [];                  // the DB_LIST rows: { all: true } or { code }
     const legalTxt = (m, tr) => (m.legal === 'banned' ? ' · ' + tr('legal_banned') : m.legal === 'zones' ? ' · ' + tr('legal_zones') : '');
     const date = (t) => (t ? new Date(t).toISOString().slice(0, 10) : '–');

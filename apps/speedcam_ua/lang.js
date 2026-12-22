@@ -130,7 +130,7 @@ const T = {
 
 const SETTINGS = {
     lang: {
-        label: ['Мова / Language', 'Language / Мова', 'Sprache / Language', 'Język / Language', 'Langue / Language', 'Lingua / Language', 'Idioma / Language', 'Jazyk / Language'],
+        label: ['Мова', 'Language', 'Sprache', 'Język', 'Langue', 'Lingua', 'Idioma', 'Jazyk'],
         auto: ['Автоматично (мова країни)', 'Automatic (the country\'s language)', 'Automatisch (Landessprache)', 'Automatycznie (język kraju)', 'Automatique (langue du pays)', 'Automatico (lingua del paese)', 'Automático (idioma del país)', 'Automaticky (jazyk země)'],
         car: ['Як у BMW', 'Same as the BMW', 'Wie im BMW', 'Tak jak w BMW', 'Comme la BMW', 'Come la BMW', 'Como el BMW', 'Stejně jako BMW'],
     },
@@ -233,7 +233,7 @@ const BY_COUNTRY = { ua: 'uk', de: 'de', at: 'de', ch: 'de', li: 'de', lu: 'de',
 const BY_CAR = { UKRAINISCH: 'uk', DEUTSCH: 'de', POLNISCH: 'pl', FRANZOESISCH: 'fr', ITALIENISCH: 'it', SPANISCH: 'es', TSCHECHISCH: 'cs' };
 /** The head unit's display language (HMIContext, e.g. "SPANISCH__US"); English for one the app does not speak. */
 function forCar(v) { return BY_CAR[String(v).split('__')[0]] || 'en'; }
-function forCountry(code, fallback) { return code ? BY_COUNTRY[code] || 'en' : fallback || 'uk'; }
+function forCountry(code) { return BY_COUNTRY[code] || 'en'; }
 
 function fill(s, v) {
     return v ? String(s).replace(/\{(\w+)\}/g, (m, k) => (v[k] !== undefined && v[k] !== null ? String(v[k]) : m)) : s;
