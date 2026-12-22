@@ -5,7 +5,7 @@
  *   const eng = new AlertEngine(cameras, settings);
  *   eng.update({ lat, lon, t }, speedKmh)  -> the alert to show, or null:
  *       { id, cam, dist (m, rounded), limit, speed, over: 0 | 1 | 2, label }
- *       over 0: within the limit, 1: over it, 2: over by more than the fine threshold (20 km/h in Ukraine)
+ *       over 0: within the limit, 1: over it, 2: fast enough for a fine in the camera's country (fines.js)
  *
  * Heading comes from the track: the bearing between fixes at least HEAD_MIN_M apart. A camera is "ahead" when the
  * bearing to it is within AHEAD_DEG of the heading (wider when close, for bends). The warning starts at
@@ -16,6 +16,7 @@
  * Plain Node 8.
  */
 const geo = require('./geo');
+const { isFine } = require('./fines');
 
 const HEAD_MIN_M = 12;          // a heading from fixes this far apart (GPS noise at a crawl)
 const AHEAD_DEG = 30;           // within this of the heading: ahead
@@ -25,7 +26,6 @@ const PASS_M = 90;              // closer than this, then further again: passed
 const COOL_MS = 120000;         // a passed camera is quiet this long
 const PAIR_M = 200;             // ... and so are the cameras this close to it (the other carriageway's, 70 such pairs)
 const MIN_KMH = 8;              // no new alerts slower than this
-const FINE_OVER = 20;           // red past the limit + 20 km/h (Ukraine fines from there)
 const ZONE_M = 2000;            // a danger zone (France) starts this far before the camera ...
 const ZONE_FAST_M = 4000;       // ... at motorway speed (110 km/h and over)
 
@@ -47,7 +47,7 @@ class Track {
 
 class AlertEngine {
     /**
-     * cameras: [{ id, lat, lon, limit (km/h or null), label, legal ('ok' | 'zones'), units }]; opts(): { lead (s), minWarn (m), maxWarn (m), tolerance (km/h) }
+     * cameras: [{ id, lat, lon, limit (km/h or null), label, legal ('ok' | 'zones'), units, iso }]; opts(): { lead (s), minWarn (m), maxWarn (m), tolerance (km/h) }
      * (read on every update, so a settings change works at once).
      */
     constructor(cameras, opts) {
@@ -81,16 +81,16 @@ class AlertEngine {
         return Math.max(lo, Math.min(hi, (speedKmh / 3.6) * lead));
     }
 
-    _over(speed, limit) {
+    _over(speed, limit, iso) {
         const tol = this.opts().tolerance || 0;
         if (!(limit > 0) || !(speed >= 0)) return 0;
-        if (speed > limit + FINE_OVER) return 2;
+        if (isFine(speed, limit, iso)) return 2;
         return speed > limit + tol ? 1 : 0;
     }
 
     _alert(a, speed) {
         const d = Math.round(a.lastD / 10) * 10;
-        return { id: a.cam.id, cam: a.cam, dist: d, limit: a.cam.limit, speed: Math.round(speed), over: this._over(speed, a.cam.limit), label: a.cam.label,
+        return { id: a.cam.id, cam: a.cam, dist: d, limit: a.cam.limit, speed: Math.round(speed), over: this._over(speed, a.cam.limit, a.cam.iso), label: a.cam.label,
             zone: a.cam.legal === 'zones', units: a.cam.units || 'kmh' };
     }
 
@@ -138,4 +138,4 @@ class AlertEngine {
     }
 }
 
-module.exports = { AlertEngine, Track, FINE_OVER };
+module.exports = { AlertEngine, Track };

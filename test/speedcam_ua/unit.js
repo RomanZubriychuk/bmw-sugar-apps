@@ -205,11 +205,21 @@ const roadPacks = new Packs({ bundled: { json: (n) => (n === 'index.json' ? { pa
     : [{}, ['o1', 52.9, -1.5, 64.4, 'x', null, 1], ['o2', 52.8, -1.5, 48.3, 'y', null]]) } });
 ok(roadPacks.cameras(['gb']).map((c) => c.limit + ':' + c.roadLimit).join() === '64.4:true,48.3:false', 'packs: the road\'s limit is marked');
 
+// red from the speed a fixed camera of that country usually fines
+const { isFine } = require(path.join(A, 'fines'));
+const { AlertEngine } = require(path.join(A, 'alerts'));
+const mph = (v) => v * 1.609344;
+ok([[20, 24], [30, 35], [40, 46], [50, 57], [60, 68], [70, 79]].every((r) => isFine(mph(r[1]), mph(r[0]), 'GB') && !isFine(mph(r[1] - 1), mph(r[0]), 'GB')),
+    'fines: the UK police table (30 mph: from 35)');
+ok([['UA', 50, 70], ['FR', 50, 55], ['FR', 130, 136], ['ES', 120, 126], ['PT', 50, 55], ['IT', 50, 55], ['NL', 50, 56], ['PL', 50, 60], ['SE', 50, 53], [undefined, 50, 53], ['US-NY', 50, 70]]
+    .every((r) => !isFine(r[2], r[1], r[0]) && isFine(r[2] + 1, r[1], r[0])), 'fines: each country its own, the smallest tolerance where unknown');
+const redIn = (iso) => new AlertEngine([], {})._over(60, 50, iso);
+ok(redIn('UA') === 1 && redIn('FR') === 2, 'fines: 60 at a limit of 50 is amber in Ukraine, red in France');
+
 // the Store's page: what is new in this version, in English and the other 7 languages
 const newIn = (s) => typeof s === 'string' && s.indexOf(spec.version) > 0 && s.length <= 1000;
 ok(newIn(spec.description) && ['uk', 'de', 'pl', 'fr', 'it', 'es', 'cs'].every((c) => spec.texts && spec.texts[c] && newIn(spec.texts[c].description)),
     'the Store description says what is new in ' + spec.version + ' in all 8 languages');
-const { AlertEngine } = require(path.join(A, 'alerts'));
 const eng = new AlertEngine([{ id: 'fr:1', lat: 48.85, lon: 2.35, limit: 50, legal: 'zones' }, { id: 'pl:1', lat: 52.2, lon: 21, limit: 50, legal: 'ok' }], () => ({ lead: 20, minWarn: 300 }));
 ok(eng.warnFor({ legal: 'zones' }, 90) === 2000 && eng.warnFor({ legal: 'zones' }, 130) === 4000 && eng.warnFor({ legal: 'ok' }, 90) === 500, 'a danger zone starts 2 km (4 km on a motorway) before the camera');
 ['ok', 'banned', 'zones'].forEach((m) => ok(fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'speedcam_ua', 'countries.py'), 'utf8').indexOf("'" + m + "'") > 0, 'countries.py uses legal mode ' + m));

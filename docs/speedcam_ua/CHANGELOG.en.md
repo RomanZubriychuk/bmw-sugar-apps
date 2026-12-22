@@ -3,6 +3,10 @@
 A short note on every version. The app's page in the MGU Store shows the same for the current version.
 [Українська](CHANGELOG.md)
 
+## 0.8.0 (2026-12-22)
+- The speed turns red from the speed at which a fixed camera of the camera's country usually leads to a fine, instead of
+  +20 km/h everywhere. The countries and sources: "When the speed turns red" in the manual.
+
 ## 0.7.0 (2026-12-22)
 - United Kingdom: a camera with no limit in OpenStreetMap takes the limit of the road it stands at, so the sign shows a
   number instead of "?". Only where it is clear: not when the roads beside it disagree or the limit varies. The app's

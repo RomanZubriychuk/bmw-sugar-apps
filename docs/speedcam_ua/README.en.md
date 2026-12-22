@@ -157,7 +157,7 @@ and the music is not left ducked.
   while the heading is unknown.
 - **Ahead** = within ±30° of the heading (±60° closer than 200 m, for bends).
 - **Warning distance** = speed × 20 s, 300 m to 1.2 km (France: a zone from 2 / 4 km).
-- **Speed** on the picture: white within the limit, amber over it (+ tolerance), red and blinking past +20 km/h.
+- **Speed** on the picture: white within the limit, amber over it (+ tolerance), red and blinking where a fine is usual (below).
 - The warning goes once the camera is passed; that camera and any within 200 m (the other carriageway) stay quiet for
   2 minutes.
 - **Layers** of class `alert`: above Cluster Themes, HUD Widgets and the Maps on cluster map; hidden when there is no
@@ -183,6 +183,26 @@ Useful lines: `position source: …`, `packs in use: …`, `update: …`, `clust
 
 **The Store does not install the app** and names an interface (`IFConfigGenerator`, `Interface … not found`)? The GPS
 search at build time is switched off by a file `apps/speedcam_ua/position.disable`; open an issue with the error.
+
+## When the speed turns red
+
+From the speed at which a fixed camera of the camera's country usually leads to a fine:
+
+| Country | Red | Source |
+|---|---|---|
+| United Kingdom | from 24 / 35 / 46 / 57 / 68 / 79 mph at 20 / 30 / 40 / 50 / 60 / 70 (10 % + 2 mph) | [police guidance](https://roadsafety.devon-cornwall.police.uk/media/2jqom4sq/speed-enforcement-disposal-guidance-2025.pdf) |
+| Ukraine | over by more than 20 km/h | [press on the law in force](https://epravda.com.ua/power/shtrafi-za-shvidkist-rada-provalila-pidvishchennya-pokaran-825668) |
+| France | over by more than 5 km/h, or 5 % above 100 km/h | [ANTAI](https://www.antai.gouv.fr/en/traffic-enforcement-cameras-france/) |
+| Spain | the same | [permitted device error](https://www.boe.es/buscar/act.php?id=BOE-A-2020-2573); the authority's own threshold is not confirmed |
+| Portugal | the same | [court ruling](https://jurisprudencia.pt/acordao/340658/) under the earlier rules |
+| Italy | the same | [Art. 345](https://www.patente.it/normativa/articolo-345-regolamento?idc=872) |
+| Netherlands | over by more than 6 km/h, or 6 % above 100 km/h | [prosecution directive](https://www.om.nl/onderwerpen/beleidsregels/aanwijzingen/verkeer---vervoer/aanwijzing-meting-snelheidsoverschrijdingen-2022a008), rounded down |
+| Poland | over by more than 10 km/h | [press quoting the inspectorate](https://motoryzacja.interia.pl/wiadomosci/news-jaka-jest-tolerancja-fotoradarow-w-polsce-opinie-sa-rozne-al,nId,7516863) |
+| Other European countries | over by more than 3 km/h, or 3 % above 100 km/h | no confirmed figure: the smallest measuring tolerance |
+| USA | over by more than 20 km/h | as before, not checked |
+
+It is a hint, not a permission: any speed over the limit is an offence and may be fined below these figures. Checked in
+December 2026.
 
 ## The limit the car shows
 
