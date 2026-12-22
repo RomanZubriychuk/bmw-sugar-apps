@@ -943,24 +943,24 @@
   },
   "us-az": {
    "bbox": [
-    32.040109,
-    -112.099981,
-    33.634353,
-    -110.774237
+    32.235955,
+    -112.132675,
+    33.802511,
+    -110.968699
    ],
-   "bytes": 2179,
-   "count": 28,
+   "bytes": 1858,
+   "count": 23,
    "en": "Arizona",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "us",
    "iso": "US-AZ",
    "legal": "ok",
    "name": "Arizona",
-   "sha256": "8de0068e3c51c2bcd049e9a1120bbc330ee3f7aec2cef4a558ed0062643054bb",
+   "sha256": "12b547aae87d4442ea34512090da85233b8f71ab8d4a272097d77ebfe96a274c",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Arizona",
    "units": "mph",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "us-ca": {
    "bbox": [
@@ -1304,12 +1304,12 @@
    "bytes": 439,
    "count": 1,
    "en": "Maine",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "us",
    "iso": "US-ME",
    "legal": "ok",
    "name": "Maine",
-   "sha256": "8483abb85db8e75c8d060bf14066c09b9b7d155ca6a24d7752911ec371f9c8e0",
+   "sha256": "cbd8845b8f0bf464858e79081d5c066baa3cded65e9c4ce2ed619b6eb9ea9410",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Maine",
    "units": "mph",
