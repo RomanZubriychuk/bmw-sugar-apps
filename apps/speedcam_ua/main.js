@@ -39,6 +39,7 @@ const W = 1600, H = 520;
 const SPEED = { iface: 'de.bmw.infotainment.vehicle.Vehicle2', field: 'statusCarSpeed2', factor: 0.015625, invalid: 65535 };
 const BUTTONS = { BTN_TEST: 'btn_test', BTN_DB: 'btn_db', BTN_SOUND: 'btn_sound', BTN_AUDIO: 'btn_audio', BTN_SETTINGS: 'btn_settings' };
 const BORDER_MS = 12000;
+const AWAKE_MS = 10 * 60 * 1000;
 const GROUPS = ['ua', 'eu', 'us'];
 
 /** A made-up camera run for the test button: 800 m to 0 in 8 s, then an average speed section for 6 s (not where only zones may be told). */
@@ -145,6 +146,8 @@ function background(bg) {
     };
     refreshPacks(true);
     setInterval(() => { try { refreshPacks(false); } catch (e) { log.warn('packs: ' + e); } }, 30000);
+    // the uptime stands still while the unit is suspended: a night of these lines is a unit that did not sleep
+    setInterval(() => log.info('awake: ' + Math.round(process.uptime() / 60) + ' min since the start'), AWAKE_MS);
     const updater = new Updater({
         packs, base: bg.spec.config && bg.spec.config.packsUrl, indexUrl: bg.spec.config && bg.spec.config.indexUrl, dataDir: bg.dataDir, log,
         wanted: () => packs.wanted(st.codes), enabled: () => settings.get('autoUpdate') !== false,

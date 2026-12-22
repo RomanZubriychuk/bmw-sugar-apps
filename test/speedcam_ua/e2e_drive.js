@@ -63,6 +63,8 @@ async function main() {
     fake('us-ny', 'US-NY', 'New York', 'mph', 'ok', [['o4', 40.75, -73.99, 40.2, 'New York', null]]);
     cp.execSync('python3 -c "import sys; sys.path.insert(0, \'tools/speedcam_ua\'); import build_packs as b; b.OUT = sys.argv[1]; b.write_index(\'2026-11-21\')" "' + PK + '"', { cwd: TMP });
     fs.writeFileSync(path.join(TMP, 'catalog.json'), JSON.stringify(catalog));
+    const mainJs = path.join(TMP, 'apps', 'speedcam_ua', 'main.js');         // the awake line: every 5 s instead of 10 min
+    fs.writeFileSync(mainJs, fs.readFileSync(mainJs, 'utf8').replace('AWAKE_MS = 10 * 60 * 1000', 'AWAKE_MS = 5000'));
     const build = cp.execSync('python3 tools/store_build.py --preview-only speedcam_ua', {
         cwd: TMP, env: Object.assign({}, process.env, { MGU_SOMEIP_CATALOG: path.join(TMP, 'catalog.json') }) }).toString();
     console.log(build.trim().split('\n').map((l) => '  | ' + l).join('\n'));
@@ -427,6 +429,7 @@ async function main() {
     const choice = JSON.parse(fs.readFileSync(path.join(TMP, 'data', 'packs.json'), 'utf8'));
     check(choice.chosen.indexOf('de') >= 0 && uiChecked['DB_LIST#' + deRow] === true, 'choosing Germany keeps it (packs.json) and ticks it');
     check(/^\{"Text1stCol":"Активні: .*DE/.test(uiText['DB_INFO#0']), 'the active packs line shows DE');
+    check(logLines.some((l) => /^awake: \d+ min since the start$/.test(l)), 'the log says that the unit is awake');
 
     srv.close();
     console.log(fails.length ? '\n' + fails.length + ' check(s) failed' : '\nall checks passed; pictures in ' + OUT);

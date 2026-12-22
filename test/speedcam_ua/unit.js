@@ -139,6 +139,7 @@ function car(files, extra) {
     const make = (p) => new Updater({ packs: p, base: 'https://example/main/packs', dataDir, log: quietLogU(), wanted: () => p.wanted([]), get });
     return { packs, asked, gone, dataDir, u: make(packs), restart: () => { const p = new Packs({ bundled: fakeBundled, dataDir }); return { packs: p, u: make(p) }; } };
 }
+const told = [];
 const packsAsked = (c) => c.asked.filter((x) => !/index\.json$/.test(x)).map((x) => x.replace(/^.*\//, '')).join();
 const upFail = (() => {
     const c = car({ de: packBuf('de', '2026-12-02'), pl: packBuf('pl', '2026-12-02') });
@@ -151,7 +152,8 @@ const upFail = (() => {
 })();
 const upSame = (() => {
     const c = car({ de: packBuf('de', '2026-11-01'), pl: packBuf('pl', '2026-10-01') });
-    return c.u.check(true).then((s) => ok(packsAsked(c) === '' && s.updated === 0 && !s.error, 'a pack only read again, or older than the built-in one, is not downloaded'));
+    c.u.log = { info: (m) => told.push(m), warn: () => {} };
+    return c.u.check(true).then((s) => ok(told.join() === 'update: checked, 0 of 0 changed packs downloaded' && packsAsked(c) === '' && s.updated === 0 && !s.error, 'a pack only read again, or older than the built-in one, is not downloaded; the check is in the log'));
 })();
 const upChosen = (() => {
     const c = car({ de: packBuf('de', '2026-12-02'), fr: packBuf('fr', '2026-12-02') });

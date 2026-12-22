@@ -3,6 +3,10 @@
 A short note on every version. The app's page in the MGU Store shows the same for the current version.
 [Українська](CHANGELOG.md)
 
+## 0.9.2 (2026-12-22)
+- The log: a line every 10 minutes while the head unit is awake, and the result of every database check, also when
+  nothing changed.
+
 ## 0.9.1 (2026-12-22)
 - The database update cannot hang: every download has a time limit, also when the data only trickles in.
 - When one country fails, only that one is tried again at the next check, not two weeks later.

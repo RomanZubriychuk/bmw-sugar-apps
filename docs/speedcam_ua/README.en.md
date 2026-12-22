@@ -181,12 +181,15 @@ catalogue. From **cmd** in the repository folder (key and address as in your MGU
 ssh -i %USERPROFILE%\.ssh\mgu_root_key -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@172.16.222.97 "node -" < tools\speedcam_ua\find_position.js
 ```
 
-**The app's log:**
+**The app's log** — without a computer: Settings → QR log, a photo of every page. Over SSH:
 ```bat
 ssh -i %USERPROFILE%\.ssh\mgu_root_key -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@172.16.222.97 "tail -n 80 $(find / -name speedcam_ua.log 2>/dev/null | head -1)"
 ```
 Useful lines: `position source: …`, `packs in use: …`, `update: …`, `cluster-render ready`, `camera ahead: …`,
 `chime …`. The log holds no coordinates.
+
+Does the head unit sleep when the car is parked? `awake: N min since the start` comes every 10 minutes while it is
+awake. All night long: it did not sleep. A gap: it slept, or the app was stopped.
 
 **The Store does not install the app** and names an interface (`IFConfigGenerator`, `Interface … not found`)? The GPS
 search at build time is switched off by a file `apps/speedcam_ua/position.disable`; open an issue with the error.

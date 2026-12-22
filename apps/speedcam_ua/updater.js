@@ -155,6 +155,7 @@ class Updater {
                         st.checked = remote.checked || null;
                         complete = n === todo.length;
                         if (complete) st.error = null;
+                        this.log.info('update: checked, ' + n + ' of ' + todo.length + ' changed packs downloaded');
                     });
             })
             .catch((e) => { st.error = e.message; this.log.warn('update: ' + e.message); })

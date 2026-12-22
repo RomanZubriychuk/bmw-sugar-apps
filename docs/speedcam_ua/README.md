@@ -180,12 +180,15 @@ WAV-файл і відразу відключає джерело.
 ssh -i %USERPROFILE%\.ssh\mgu_root_key -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@172.16.222.97 "node -" < tools\speedcam_ua\find_position.js
 ```
 
-**Лог додатка:**
+**Лог додатка** — без комп'ютера: Налаштування → QR log, фото кожної сторінки. Через SSH:
 ```bat
 ssh -i %USERPROFILE%\.ssh\mgu_root_key -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@172.16.222.97 "tail -n 80 $(find / -name speedcam_ua.log 2>/dev/null | head -1)"
 ```
 Корисні рядки: `position source: …`, `packs in use: …`, `update: …`, `cluster-render ready`, `camera ahead: …`,
 `chime …`. Координат у лозі немає.
+
+Чи спить головний пристрій, коли машина стоїть? Рядок `awake: N min since the start` з'являється кожні 10 хвилин, поки
+він не спить. Цілу ніч поспіль — не спав. Перерва — спав або додаток був зупинений.
 
 **Store не встановлює додаток** і пише про інтерфейс (`IFConfigGenerator`, `Interface … not found`)? Пошук GPS при
 збірці вимикається файлом `apps/speedcam_ua/position.disable`; відкрий issue з текстом помилки.
