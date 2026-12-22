@@ -9,13 +9,14 @@ Nothing else is collected. Updated by the workflow; last 2026-12-22.
 
 | Month | Downloads |
 |---|---|
-| 2026-12 | 0 |
+| 2026-12 | 3 |
 
 <details><summary>Releases</summary>
 
 | Release | Published | Downloads |
 |---|---|---|
-| packs-2026-12-22 | 2026-12-22 | 0 |
+| packs-2026-12-22 | 2026-12-22 | 3 |
+| packs-2026-12-22-1134 | 2026-12-22 | 0 |
 
 </details>
 
