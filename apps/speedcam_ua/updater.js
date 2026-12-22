@@ -5,9 +5,11 @@
  * The index comes from the latest release on GitHub (releases/latest/download/index.json): GitHub counts its
  * downloads, and that count is the only way the authors see roughly how many cars use the app. Nothing else is sent.
  *
- * Once in two weeks at most after a check that reached GitHub, every 6 hours while it cannot (and when the owner asks, or chooses a pack that is not here yet) it reads the index the
- * GitHub workflow publishes (apps/speedcam_ua/packs/index.json on the main branch) and downloads only the
- * packs in use whose checksum changed: a few kilobytes to a few hundred. Each file is checked against its sha256
+ * Two weeks after the last check that got everything it needed (and when the owner asks, or chooses a pack that is not
+ * here yet) it reads the index the GitHub workflow publishes and downloads only the packs in use whose cameras changed:
+ * a few kilobytes to a few hundred. A check that failed is repeated 6 hours later or 2 minutes after the next start,
+ * never in a loop. The packs come from the commit the index names, so the two always match; an index without one (the
+ * copy on the main branch) goes with the packs on that branch. Each file is checked against its sha256
  * before it replaces the old one; anything that fails leaves the packs as they were. No internet, a private
  * repository (404) or GitHub down: the packs built into the app are used and the page says why.
  *
@@ -27,31 +29,53 @@ const PERIOD = 14 * 24 * 3600 * 1000;
 const FIRST_MS = 2 * 60 * 1000;
 const EVERY_MS = 6 * 3600 * 1000;
 const MAX_BYTES = 8 * 1024 * 1024;
+const IDLE_MS = 20 * 1000;
+const INDEX_MS = 30 * 1000;
+const PACK_MS = 3 * 60 * 1000;
+const SCHEMA = 1;                  // the index format this version reads
 
-/** GET url -> Promise of a Buffer; follows redirects, gunzips, times out. */
-function get(url, timeoutMs, hops) {
+/**
+ * GET url -> Promise of a Buffer; follows redirects, gunzips. Always settles within totalMs, whatever the connection
+ * does: Node's own socket timeout starts only once connected, and data that trickles in keeps resetting it.
+ */
+function get(url, totalMs) {
     return new Promise((resolve, reject) => {
-        const u = urlLib.parse(url);
-        const req = https.get({ hostname: u.hostname, path: u.path, port: u.port || 443,
-            headers: { 'User-Agent': 'SpeedCam-MGU', 'Accept-Encoding': 'gzip' } }, (res) => {
-            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && (hops || 0) < 4) {
-                res.resume();
-                return resolve(get(urlLib.resolve(url, res.headers.location), timeoutMs, (hops || 0) + 1));
-            }
-            if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode)); }
-            const parts = [];
-            let n = 0;
-            res.on('data', (c) => { n += c.length; if (n > MAX_BYTES) { req.abort(); reject(new Error('too big')); } else parts.push(c); });
-            res.on('end', () => {
-                const buf = Buffer.concat(parts);
-                if (/gzip/.test(res.headers['content-encoding'] || '')) zlib.gunzip(buf, (e, out) => (e ? reject(e) : resolve(out)));
-                else resolve(buf);
+        let req = null, done = false;
+        const finish = (err, buf) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            if (err) { req.abort(); reject(err); } else resolve(buf);
+        };
+        const timer = setTimeout(() => finish(new Error('timeout')), totalMs);
+        const open = (from, hops) => {
+            const u = urlLib.parse(from);
+            const r = req = https.get({ hostname: u.hostname, path: u.path, port: u.port || 443,
+                headers: { 'User-Agent': 'SpeedCam-MGU', 'Accept-Encoding': 'gzip' } }, (res) => {
+                if (done) return;
+                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 4) {
+                    res.resume();
+                    open(urlLib.resolve(from, res.headers.location), hops + 1);
+                    return;
+                }
+                if (res.statusCode !== 200) { finish(new Error('HTTP ' + res.statusCode)); return; }
+                res.on('aborted', () => finish(new Error('connection lost')));
+                res.on('error', finish);
+                const body = /gzip/.test(res.headers['content-encoding'] || '') ? res.pipe(zlib.createGunzip()) : res;
+                const parts = [];
+                let n = 0;
+                body.on('data', (c) => {
+                    n += c.length;
+                    if (n > MAX_BYTES) { body.pause(); finish(new Error('too big')); } else parts.push(c);
+                });
+                body.on('end', () => finish(null, Buffer.concat(parts)));
+                if (body !== res) body.on('error', finish);
             });
-            res.on('error', reject);
-            return null;
-        });
-        req.on('error', reject);
-        req.setTimeout(timeoutMs || 20000, () => { req.abort(); reject(new Error('timeout')); });
+            const failed = (e) => { if (r === req) finish(e); };        // not the request a redirect left behind
+            r.on('error', failed);
+            r.setTimeout(IDLE_MS, () => failed(new Error('timeout')));
+        };
+        open(url, 0);
     });
 }
 
@@ -81,7 +105,11 @@ class Updater {
 
     next() { return (this.state.last || 0) + PERIOD; }
 
-    due(now) { return this.enabled() && (now || Date.now()) >= this.next(); }
+    /** A last check in the future was saved while the car's clock was wrong: due. */
+    due(now) {
+        const t = now || Date.now();
+        return this.enabled() && (t >= this.next() || this.state.last > t);
+    }
 
     start() {
         const tick = () => { if (this.due()) this.check(false).catch(() => {}); };
@@ -92,16 +120,17 @@ class Updater {
 
     /** Checks now (force) or when two weeks have passed; `codes`: packs to get as well (just chosen). */
     check(force, codes) {
-        if (this.busy) return this.busy;
+        // a pack chosen while a check runs: that check does not know it, another one follows
+        if (this.busy) return codes && codes.length ? this.busy.then(() => this.check(true, codes)) : this.busy;
         if (!force && !this.due()) return Promise.resolve(this.state);
         if (!this.base || this.base === '/') return Promise.resolve(this.state);
         const st = this.state;
-        let reached = false;
+        let complete = false;
         st.checking = true;
         // the index: the latest release first (its downloads are counted: roughly how many cars use the
         // app, docs/speedcam_ua/STATS.md), the copy on the main branch when that fails
         const urls = (this.indexUrl ? [this.indexUrl] : []).concat([this.base + 'index.json']);
-        const getIndex = (i) => this.get(urls[i], 20000).catch((e) => {
+        const getIndex = (i) => this.get(urls[i], INDEX_MS).catch((e) => {
             if (i + 1 >= urls.length) throw e;
             this.log.warn('update: ' + urls[i] + ': ' + e.message + ', trying the branch');
             return getIndex(i + 1);
@@ -110,22 +139,28 @@ class Updater {
             .then((buf) => {
                 const remote = JSON.parse(buf.toString('utf8'));
                 if (!remote || !remote.packs) throw new Error('no index');
-                reached = true;
+                if (remote.schema > SCHEMA) throw new Error('a newer app version is needed');
+                const base = /^[0-9a-f]{40}$/.test(remote.commit || '') ? this.base.replace('/main/', '/' + remote.commit + '/') : this.base;
                 this.packs.keepRemote(remote);
                 const want = this.wanted().concat(codes || []).filter((k, i, a) => a.indexOf(k) === i && remote.packs[k]);
-                const todo = want.filter((k) => remote.packs[k].sha256 && remote.packs[k].sha256 !== this.packs.sha(k));
+                const todo = want.filter((k) => remote.packs[k].sha256 && this.packs.outdated(k, remote.packs[k]));
                 let n = 0;
                 // one after another: a car's connection is slow, and a failure leaves the rest
-                return todo.reduce((p, k) => p.then(() => this.get(this.base + k + '.json', 60000)
+                return todo.reduce((p, k) => p.then(() => this.get(base + k + '.json', PACK_MS)
                     .then((raw) => { if (this.packs.store(k, raw, remote.packs[k])) n++; this.log.info('update: ' + k + ' ' + remote.packs[k].updated); })
                     .catch((e) => { this.log.warn('update ' + k + ': ' + e.message); st.error = k + ': ' + e.message; })), Promise.resolve())
-                    .then(() => { st.updated = n; st.ok = Date.now(); st.checked = remote.checked || null; if (n === todo.length) st.error = null; });
+                    .then(() => {
+                        st.updated = n;
+                        st.ok = Date.now();
+                        st.checked = remote.checked || null;
+                        complete = n === todo.length;
+                        if (complete) st.error = null;
+                    });
             })
             .catch((e) => { st.error = e.message; this.log.warn('update: ' + e.message); })
             .then(() => {
                 st.checking = false;
-                // two weeks from a check that reached GitHub; a failed one is tried again 6 hours later
-                if (reached) st.last = Date.now();
+                if (complete) st.last = Date.now();
                 st.tried = Date.now();
                 this._save();
                 this.packs.reload();

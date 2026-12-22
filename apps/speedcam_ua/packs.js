@@ -32,6 +32,14 @@ function readJson(f, fallback) {
     try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return fallback; }
 }
 
+function sha256(buf) { return crypto.createHash('sha256').update(buf).digest('hex'); }
+
+/** Written beside and renamed: a power cut leaves the old file or the new one. */
+function writeWhole(f, data) {
+    fs.writeFileSync(f + '.tmp', data);
+    fs.renameSync(f + '.tmp', f);
+}
+
 class Packs {
     constructor(o) {
         this.log = o.log || { info: () => {}, warn: () => {} };
@@ -53,7 +61,7 @@ class Packs {
         Object.keys(d.packs || {}).forEach((k) => {
             const m = d.packs[k];
             if (!all[k] || String(m.updated || '') > String(all[k].updated || '')) {
-                if (fs.existsSync(path.join(this.dlDir, k + '.json'))) all[k] = Object.assign({ code: k, src: 'update' }, m);
+                if (this._whole(k, m)) all[k] = Object.assign({ code: k, src: 'update' }, m);
             }
         });
         // packs only the last update's index knows (new on GitHub, not built in): listed, downloaded when chosen
@@ -63,6 +71,11 @@ class Packs {
         this.index = all;
         this.cache.clear();
         this.bundledDate = b.checked || null;
+    }
+
+    /** A downloaded pack is as it was saved (a power cut can leave it cut short): else the built-in one is used. */
+    _whole(code, meta) {
+        try { return sha256(fs.readFileSync(path.join(this.dlDir, code + '.json'))) === meta.sha256; } catch (e) { return false; }
     }
 
     list() {
@@ -169,25 +182,22 @@ class Packs {
 
     _save() {
         if (!this.choiceFile) return;
-        try { fs.writeFileSync(this.choiceFile, JSON.stringify(this.choice)); } catch (e) { this.log.warn('packs: ' + e.message); }
+        try { writeWhole(this.choiceFile, JSON.stringify(this.choice)); } catch (e) { this.log.warn('packs: ' + e.message); }
     }
 
     /** A downloaded pack, checked and saved (the updater): true when it was taken. */
     store(code, raw, meta) {
         if (!this.dlDir) return false;
-        if (crypto.createHash('sha256').update(raw).digest('hex') !== meta.sha256) throw new Error(code + ': checksum differs');
+        if (sha256(raw) !== meta.sha256) throw new Error(code + ': checksum differs');
         const arr = JSON.parse(raw.toString('utf8'));
         if (!Array.isArray(arr) || !arr[0] || arr[0].code !== code) throw new Error(code + ': not a camera pack');
         mkdirp(this.dlDir);
-        const f = path.join(this.dlDir, code + '.json');
-        fs.writeFileSync(f + '.tmp', raw);
-        fs.renameSync(f + '.tmp', f);
+        writeWhole(path.join(this.dlDir, code + '.json'), raw);
         const idxFile = path.join(this.dlDir, 'index.json');
         const idx = readJson(idxFile, { packs: {} });
         idx.packs = idx.packs || {};
         idx.packs[code] = meta;
-        fs.writeFileSync(idxFile + '.tmp', JSON.stringify(idx));
-        fs.renameSync(idxFile + '.tmp', idxFile);
+        writeWhole(idxFile, JSON.stringify(idx));
         return true;
     }
 
@@ -195,11 +205,14 @@ class Packs {
     keepRemote(index) {
         if (!this.dlDir) return;
         mkdirp(this.dlDir);
-        try { fs.writeFileSync(path.join(this.dlDir, 'remote.json'), JSON.stringify(index)); } catch (e) { this.log.warn('packs: ' + e.message); }
+        try { writeWhole(path.join(this.dlDir, 'remote.json'), JSON.stringify(index)); } catch (e) { this.log.warn('packs: ' + e.message); }
     }
 
-    /** The sha256 of the pack in use (to compare with the remote index). */
-    sha(code) { const m = this.index[code]; return m && m.src !== 'remote' ? m.sha256 : null; }
+    /** GitHub has newer cameras than the pack in use. By date: the checksum also moves when a pack was only read again. */
+    outdated(code, remote) {
+        const m = this.index[code];
+        return !m || m.src === 'remote' || String(remote.updated || '') > String(m.updated || '');
+    }
 }
 
 function mkdirp(d) {

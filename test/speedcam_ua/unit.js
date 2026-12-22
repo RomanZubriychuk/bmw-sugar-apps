@@ -120,6 +120,97 @@ const upd = U.check(false).then((st1) => {
         });
 });
 
+// the updater when things go wrong: a failed pack, a pack chosen meanwhile, a wrong clock, a file cut short, a newer format
+const day = 24 * 3600 * 1000;
+const packBuf = (code, updated, rows) => Buffer.from(JSON.stringify(packFile(code, 'ok', rows || [['o1', 50, 20, 50, 'x', null]], updated)));
+const entry = (code, buf) => Object.assign({}, JSON.parse(buf)[0], { sha256: crypto.createHash('sha256').update(buf).digest('hex') });
+/** A car with de and pl built in, and a GitHub serving `files` ({ code: buffer }; a missing one: 404). */
+function car(files, extra) {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'car-')), asked = [], gone = {};
+    const packs = new Packs({ bundled: fakeBundled, dataDir });
+    packs.toggle('de', true); packs.toggle('pl', true);
+    const index = Object.assign({ schema: 1, packs: {} }, extra);
+    Object.keys(files).forEach((k) => { index.packs[k] = entry(k, files[k]); });
+    const get = (url) => {
+        const name = url.replace(/^.*\//, '').replace('.json', '');
+        asked.push(url);
+        return new Promise((res, rej) => setTimeout(() => (name === 'index' ? res(Buffer.from(JSON.stringify(index))) : gone[name] ? rej(new Error('HTTP 500')) : res(files[name])), 5));
+    };
+    const make = (p) => new Updater({ packs: p, base: 'https://example/main/packs', dataDir, log: quietLogU(), wanted: () => p.wanted([]), get });
+    return { packs, asked, gone, dataDir, u: make(packs), restart: () => { const p = new Packs({ bundled: fakeBundled, dataDir }); return { packs: p, u: make(p) }; } };
+}
+const packsAsked = (c) => c.asked.filter((x) => !/index\.json$/.test(x)).map((x) => x.replace(/^.*\//, '')).join();
+const upFail = (() => {
+    const c = car({ de: packBuf('de', '2026-12-02'), pl: packBuf('pl', '2026-12-02') });
+    c.gone.pl = true;
+    return c.u.check(false).then((s) => {
+        ok(s.updated === 1 && /HTTP 500/.test(s.error) && c.u.due(), 'one pack failed: the other is kept and the check is due again');
+        c.gone.pl = false; c.asked.length = 0;
+        return c.u.check(false);
+    }).then((s) => ok(packsAsked(c) === 'pl.json' && !s.error && !c.u.due(), 'the next check takes only the missing pack, then waits two weeks'));
+})();
+const upSame = (() => {
+    const c = car({ de: packBuf('de', '2026-11-01'), pl: packBuf('pl', '2026-10-01') });
+    return c.u.check(true).then((s) => ok(packsAsked(c) === '' && s.updated === 0 && !s.error, 'a pack only read again, or older than the built-in one, is not downloaded'));
+})();
+const upChosen = (() => {
+    const c = car({ de: packBuf('de', '2026-12-02'), fr: packBuf('fr', '2026-12-02') });
+    const running = c.u.check(true);
+    c.packs.toggle('fr', true);
+    return Promise.all([running, c.u.check(true, ['fr']), c.u.check(true)]).then(() => ok(c.packs.meta('fr').src === 'update' && c.asked.length === 4, 'a pack chosen during a check is downloaded after it; a plain second check joins the first'));
+})();
+const upCut = (() => {
+    const c = car({ de: packBuf('de', '2026-12-02', [['o1', 50, 20, 50, 'x', null], ['o2', 51, 20, 50, 'x', null]]) });
+    return c.u.check(true).then(() => {
+        ok(c.restart().packs.cameras(['de']).length === 2, 'a downloaded pack is used after a restart');
+        const f = path.join(c.dataDir, 'packs', 'de.json');
+        fs.writeFileSync(f, fs.readFileSync(f).slice(0, 40));
+        const r = c.restart();
+        ok(r.packs.meta('de').src === 'app' && r.packs.cameras(['de']).length === 1, 'a pack cut short by a power cut: the built-in one is used');
+        return r.u.check(true).then(() => ok(r.packs.cameras(['de']).length === 2, 'and the next check downloads it again'));
+    });
+})();
+const upCommit = (() => {
+    const commit = '0123456789abcdef0123456789abcdef01234567';
+    const c = car({ de: packBuf('de', '2026-12-02') }, { commit }), odd = car({ de: packBuf('de', '2026-12-02') }, { commit: '../x' }), newer = car({ de: packBuf('de', '2026-12-02') }, { schema: 2 });
+    return Promise.all([c.u.check(true), odd.u.check(true), newer.u.check(true)]).then((s) => {
+        ok(c.asked[1] === 'https://example/' + commit + '/packs/de.json' && odd.asked[1] === 'https://example/main/packs/de.json', 'packs come from the commit the index names, else from main');
+        ok(/newer app version/.test(s[2].error) && packsAsked(newer) === '' && newer.packs.meta('de').src === 'app', 'an index in a newer format is left alone');
+    });
+})();
+const wrongClock = car({});
+wrongClock.u.state.last = Date.now() + 3000 * day;
+ok(wrongClock.u.due(), 'a last check in the future (the clock was wrong): due');
+
+// the download itself, against a server that misbehaves (http in place of https)
+const http = require('http'), https = require('https'), zlib = require('zlib');
+const download = require(path.join(A, 'updater')).get;
+const bad = http.createServer((q, r) => {
+    const name = q.url.slice(1);
+    if (name === 'silent') return;
+    if (name === 'loop') { r.writeHead(302, { Location: '/loop' }); r.end(); return; }
+    if (name === 'moved') { r.writeHead(302, { Location: '/plain' }); r.end(); return; }
+    if (name === 'trickle') { r.writeHead(200); const t = setInterval(() => r.write('x'), 20); q.socket.on('close', () => clearInterval(t)); return; }
+    if (name === 'cut') { r.writeHead(200, { 'Content-Length': 1000 }); r.write('half'); setTimeout(() => q.socket.destroy(), 20); return; }
+    if (name === 'bomb') { r.writeHead(200, { 'Content-Encoding': 'gzip' }); r.end(zlib.gzipSync(Buffer.alloc(40 * 1024 * 1024))); return; }
+    if (name === 'badzip') { r.writeHead(200, { 'Content-Encoding': 'gzip' }); r.end('not gzip'); return; }
+    if (name === 'zip') { r.writeHead(200, { 'Content-Encoding': 'gzip' }); r.end(zlib.gzipSync('cameras')); return; }
+    r.writeHead(name === 'plain' ? 200 : 404); r.end('cameras');
+});
+const realGet = https.get;
+const upNet = new Promise((res) => bad.listen(0, '127.0.0.1', res)).then(() => {
+    https.get = (o, cb) => http.get(o, cb);
+    const from = Date.now();
+    const got = (name, ms) => download('https://127.0.0.1:' + bad.address().port + '/' + name, ms || 5000).then((b) => b.toString(), (e) => 'error: ' + e.message);
+    return Promise.all([got('trickle', 300), got('silent', 300), got('cut'), got('bomb'), got('badzip'), got('loop'), got('missing'), got('plain'), got('zip'), got('moved')]).then((g) => {
+        https.get = realGet;
+        bad.close();
+        ok(g[0] === 'error: timeout' && g[1] === 'error: timeout' && Date.now() - from < 4000, 'a download that trickles in or never answers ends at its time limit');
+        ok(/^error/.test(g[2]) && g[3] === 'error: too big' && /^error/.test(g[4]) && g[5] === 'error: HTTP 302' && g[6] === 'error: HTTP 404', 'cut short, unpacking to 40 MB, broken gzip, a redirect loop, 404: an error each');
+        ok(g[7] === 'cameras' && g[8] === 'cameras' && g[9] === 'cameras', 'plain, gzipped and redirected downloads arrive whole');
+    });
+});
+
 // languages: every text in all eight, the settings translated in place
 ok(Object.keys(lang.T).every((k) => lang.T[k].length === 8 && lang.T[k].every((x) => typeof x === 'string' && x)), 'every text in all 8 languages');
 ok(Object.keys(lang.SETTINGS).every((k) => Object.keys(lang.SETTINGS[k]).every((o) => lang.SETTINGS[k][o].length === 8)), 'every setting in all 8 languages');
@@ -333,5 +424,5 @@ const chimeDone = chimeRuns.map((r) => {
 setTimeout(() => {
     ok(pr.done && pr.sources.length === 1 && pr.sources[0].name === 'MediaPlayer' && pr.sinks[0].id === 1024 && pr.tries === 3 && !pr.error,
         'audio probe retries until the audio manager answers (' + pr.tries + ' tries)');
-    Promise.all(chimeDone.concat([upd])).then(() => console.log('unit: ' + n + ' checks passed'));
+    Promise.all(chimeDone.concat([upd, upFail, upSame, upChosen, upCut, upCommit, upNet])).then(() => console.log('unit: ' + n + ' checks passed'));
 }, 400);

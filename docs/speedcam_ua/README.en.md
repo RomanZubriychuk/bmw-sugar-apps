@@ -141,11 +141,14 @@ and the music is not left ducked.
 
 - From the 2nd and the 16th of every month a GitHub workflow ([camera-packs.yml](../../.github/workflows/camera-packs.yml)) downloads
   the police list and OpenStreetMap, rebuilds the packs and commits the ones that changed.
+  A pack that lost more than 30% of its cameras is kept as it was; when the loss is real, run the workflow with
+  "Take packs that lost more than 30% of their cameras".
 - The car, every two weeks (or when you press "Check for updates now"), reads a small `index.json` from GitHub and
   downloads only the packs in use that changed: a few to a few hundred kilobytes. Every file is checked against its
   sha256 before it replaces the old one; any error keeps the previous packs.
 - It needs the car online (the Store shows `Online`: USB tethering, an LTE stick or Wi-Fi; a phone connected only for
-  CarPlay is not enough). No connection: it tries again 6 hours later and keeps using the packs built into the app version.
+  CarPlay is not enough). No connection or a failed pack: one more try 2 minutes after the next start, or
+  every 6 hours while the car stays on. Until then it uses the packs it has. No download takes longer than 3 minutes.
 - The car takes the index from the latest `packs-…` release on GitHub, or from the `main` branch when that fails.
   GitHub counts the index's downloads, which tells us roughly how many cars use the app: [STATS.md](STATS.md)
   (updated with the databases). Nothing else is collected.

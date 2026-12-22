@@ -3,6 +3,14 @@
 A short note on every version. The app's page in the MGU Store shows the same for the current version.
 [Українська](CHANGELOG.md)
 
+## 0.9.1 (2026-12-22)
+- The database update cannot hang: every download has a time limit, also when the data only trickles in.
+- When one country fails, only that one is tried again at the next check, not two weeks later.
+- Packs whose cameras did not change are not downloaded again.
+- A country chosen while a check runs is downloaded right after it.
+- A database damaged by a power cut is replaced; until then the built-in one is used.
+- On GitHub: a pack that suddenly loses more than 30% of its cameras is not published.
+
 ## 0.9.0 (2026-12-22)
 - Average speed sections in 19 European countries: the average instead of the speed, the way left and, over the limit,
   the most to drive to end within it. Not shown in France.

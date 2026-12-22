@@ -70,6 +70,8 @@ def query_state(iso2):
             'node(area.s)[highway=speed_camera];out qt;' % iso2)
 
 
+KEEP_SHARE = 0.7        # a pack left with less than this share of its cameras is a partial answer rather than news
+ACCEPT_FEWER = [False]
 DEADLINE = [None]       # time.time() after which no new query starts (the workflow's time limit)
 
 
@@ -395,11 +397,12 @@ def write_pack(p, rows, source, license_, today, log, fetched=None):
     except (OSError, ValueError):
         pass
     old_rows = old[1:] if old else None
-    if old_rows is not None and len(old_rows) > 20 and not rows:
-        log('  %s: nothing found where there were %d, kept' % (p['code'], len(old_rows)))
-        return old[0]
     rows = sorted(rows, key=lambda r: r[0])
     cameras = [r for r in rows if r[1] is not None]
+    had = len([r for r in old_rows or [] if r[1] is not None])
+    if had > 20 and len(cameras) < KEEP_SHARE * had and not ACCEPT_FEWER[0]:
+        log('::warning::%s: %d cameras where there were %d, the old pack kept (right? run with --accept-fewer)' % (p['code'], len(cameras), had))
+        return None
     updated = old[0].get('updated') if old_rows is not None and old_rows == rows else today
     meta = dict(p, source=source, license=license_, updated=updated, count=len(cameras), bbox=bbox(cameras))
     if fetched:
@@ -476,8 +479,10 @@ def build(only=None, offline=False, fixture=None, log=print, today=None, pause=5
                     r[4] = name
                 elif p['group'] == 'us' and name not in r[4]:
                     r[4] = (r[4] + ' · ' + name)[:48]
-            write_pack(p, rows, source, license_, today, log, fetched=today)
-            log('%s: %d cameras' % (p['code'], len(rows)))
+            if write_pack(p, rows, source, license_, today, log, fetched=today):
+                log('%s: %d cameras' % (p['code'], len(rows)))
+            else:
+                failed.append(p['code'])
         except Exception as e:  # noqa: BLE001
             failed.append(p['code'])
             log('%s: FAILED %s (pack kept)' % (p['code'], e))
@@ -491,7 +496,9 @@ def main():
     ap.add_argument('--offline', action='store_true', help='Ukraine only, no network')
     ap.add_argument('--minutes', type=float, default=0, help='start no new query after this many minutes (0: no limit)')
     ap.add_argument('--fresh-days', type=int, default=0, help='skip packs read from OpenStreetMap fewer days ago than this')
+    ap.add_argument('--accept-fewer', action='store_true', help='take packs that lost more than 30%% of their cameras')
     a = ap.parse_args()
+    ACCEPT_FEWER[0] = a.accept_fewer
     if a.minutes:
         DEADLINE[0] = time.time() + a.minutes * 60
     index, failed = build(set(a.only.split(',')) if a.only else None, a.offline, fresh_days=a.fresh_days)

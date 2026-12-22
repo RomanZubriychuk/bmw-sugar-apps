@@ -5,6 +5,7 @@ import json, os, shutil, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools', 'speedcam_ua'))
 import build_packs as bp  # noqa: E402
+import release_index  # noqa: E402
 
 n = 0
 
@@ -91,6 +92,16 @@ big = [pl[0]] + [['o%d' % i, 50 + i / 1000, 20, None, 'x', None] for i in range(
 json.dump(big, open(os.path.join(tmp, 'pl.json'), 'w'))
 bp.build({'pl'}, fixture=fake_pl_empty, log=logs.append, today='2027-02-01', pause=0)
 ok(len(json.load(open(os.path.join(tmp, 'pl.json')))) == 31, 'a query that suddenly finds nothing does not wipe 30 cameras')
+few = lambda q: {'elements': [{'type': 'node', 'id': i, 'lat': 50 + i / 1000, 'lon': 20, 'tags': {'highway': 'speed_camera'}} for i in range(20)]}  # noqa: E731
+_, fewer = bp.build({'pl'}, fixture=few, log=logs.append, today='2027-02-01', pause=0)
+ok(fewer == ['pl'] and len(json.load(open(os.path.join(tmp, 'pl.json')))) == 31 and any('::warning::pl: 20 cameras where there were 30' in x for x in logs), 'a third of the cameras gone: the old pack kept, with a warning')
+bp.ACCEPT_FEWER[0] = True
+bp.build({'pl'}, fixture=few, log=logs.append, today='2027-02-01', pause=0)
+bp.ACCEPT_FEWER[0] = False
+ok(json.load(open(os.path.join(tmp, 'pl.json')))[0]['count'] == 20, '--accept-fewer takes it')
+release_index.main('c' * 40, os.path.join(tmp, 'release.json'))
+rel = json.load(open(os.path.join(tmp, 'release.json'), encoding='utf-8'))
+ok(rel.pop('commit') == 'c' * 40 and rel == json.load(open(release_index.INDEX, encoding='utf-8')), 'the released index: the same, with its commit')
 # a 200 answer with a "timed out" remark is a failure, not an empty country
 import urllib.request as ur  # noqa: E402
 class Resp:  # noqa: E302
