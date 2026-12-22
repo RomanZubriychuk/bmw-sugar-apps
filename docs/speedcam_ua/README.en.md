@@ -19,7 +19,7 @@ No phone and no internet needed while driving.
 
 **Camera databases:** Ukraine — the Patrol Police's official list. Europe (EU, United Kingdom, Norway, Iceland,
 Switzerland, the Balkans, Moldova) and the 50 US states — OpenStreetMap. One pack per country or state, updated
-monthly.
+every two weeks.
 
 **Languages:** Українська, English, Deutsch, Polski, Français, Italiano, Español, Čeština.
 
@@ -44,8 +44,9 @@ The app starts by itself with the head unit and runs in the background; you don'
 1. **Apps menu → SpeedCam.** The status page opens.
    - **SCREENS** — green "cluster-render connected".
    - **GPS SOURCES ON THE UNIT** — at least one line. "No GPS source found": see "No position" below.
-2. **"Test warning"** (parked is fine): a 14-second test warning on the HUD and the cluster — a "50" sign, 800 m
-   counting down to 0, speed 72 in red.
+2. **"Test warning"** (parked is fine): a 14-second test warning on the HUD and the cluster — the limit in a
+   town of the country you are in (UK: "30"), 800 m counting down to 0, the speed white, amber, then red where that
+   country usually fines (UK: 35); then an average speed section (not in France).
 3. **Drive a few hundred metres:** POSITION turns green with a heading, NEAREST shows the nearest camera.
 4. **With Waze or Google Maps on the cluster** (Maps on cluster) press "Test warning" again: a banner at the top of
    the map.
@@ -68,7 +69,7 @@ An iDrive list screen ("Camera databases" button):
 - **Active** — the packs in use now and their number of cameras.
 - **Automatic: the country the car is in** (on by default) — the pack of the country or US state you are driving in
   comes in by itself. Cross a border and the neighbour's pack is in use within a minute.
-- **Check for updates now** — without waiting for the month. The line below says when it was checked, the next date
+- **Check for updates now** — without waiting for the two weeks. The line below says when it was checked, the next date
   and an error if there was one.
 - **Groups:** Ukraine · Europe · USA (states). Pick one; its packs are listed below with check boxes: name, number of
   cameras, "not allowed" or "zones only". "All" ticks or unticks the whole group.
@@ -79,7 +80,7 @@ An iDrive list screen ("Camera databases" button):
 
 | Setting | Default | What it does |
 |---|---|---|
-| Мова / Language | automatic | the language of the page, the warnings, the buttons and the settings: "Automatic" = the language of the country the car is in (Ukraine Ukrainian, Germany and Austria German, Poland Polish…, English where none of the 8 is spoken), or one of the 8 |
+| Мова / Language | English | the language of the page, the warnings, the buttons and the settings: "Automatic" = the language of the country the car is in (Ukraine Ukrainian, Germany and Austria German, Poland Polish…, English where none of the 8 is spoken), "Same as the BMW" = the language set in iDrive (English when it is not one of the 8), or one of the 8 |
 | Camera warnings | on | main switch |
 | When to show | at every camera | "Only when I am over the limit": warning and chime only above the limit (+ tolerance). A camera with no known limit always shows |
 | Countries where warnings are not allowed (DE, CH…) | off | "On: at my own responsibility" — warn there too (see "Countries and the law") |
@@ -101,7 +102,8 @@ An iDrive list screen ("Camera databases" button):
 | Height on the HUD | 0 px | −150 to +90 px: moves the warning up (+) or down (−) to the level of BMW's panel |
 | HUD brightness | 100 % | 40–100 %, HUD only |
 | Dimmer at night | on | after sunset the HUD at 60 %, the cluster and the map at 80 % |
-| Update the databases monthly | on | the monthly update (below) |
+| Reminder when entering a country | on | usual limits, units and camera rules for 12 s after a border (below) |
+| Update the databases every two weeks | on | the update (below) |
 | Made in Ukraine | — | not a switch, a note: Russia is the aggressor, support Ukraine (u24.gov.ua) |
 
 ## Countries and the law
@@ -135,27 +137,29 @@ player's answer, disconnect. Try another route in Settings. "not on this unit: M
 that player does not exist on your unit. The app notes its connection, so after a crash the next start removes it
 and the music is not left ducked.
 
-## Monthly database update
+## Database update every two weeks
 
-- On the 2nd of every month a GitHub workflow ([camera-packs.yml](../../.github/workflows/camera-packs.yml)) downloads
+- From the 2nd and the 16th of every month a GitHub workflow ([camera-packs.yml](../../.github/workflows/camera-packs.yml)) downloads
   the police list and OpenStreetMap, rebuilds the packs and commits the ones that changed.
-- The car, once a month (or when you press "Check for updates now"), reads a small `index.json` from GitHub and
+- The car, every two weeks (or when you press "Check for updates now"), reads a small `index.json` from GitHub and
   downloads only the packs in use that changed: a few to a few hundred kilobytes. Every file is checked against its
   sha256 before it replaces the old one; any error keeps the previous packs.
-- No connection: it tries again 6 hours later and keeps using the packs built into the app version.
+- It needs the car online (the Store shows `Online`: USB tethering, an LTE stick or Wi-Fi; a phone connected only for
+  CarPlay is not enough). No connection: it tries again 6 hours later and keeps using the packs built into the app version.
 - The car takes the index from the latest `packs-…` release on GitHub, or from the `main` branch when that fails.
   GitHub counts the index's downloads, which tells us roughly how many cars use the app: [STATS.md](STATS.md)
-  (updated monthly). Nothing else is collected.
+  (updated with the databases). Nothing else is collected.
 - Free: GitHub Actions cost nothing for public repositories (a private one uses a few minutes a month of the free
   allowance). In the car: just those kilobytes of data. No position, VIN or other data is sent anywhere.
 - New cameras in Europe and the USA appear when they are added to OpenStreetMap (`highway=speed_camera`). A camera
-  missing or wrong? Fix it in OpenStreetMap; the next monthly build picks it up.
+  missing or wrong? Fix it in OpenStreetMap; the next build picks it up.
 
 ## How the warning works
 
 - **Heading** from the movement: the bearing between two points at least 12 m apart. No new warnings below 8 km/h or
   while the heading is unknown.
-- **Ahead** = within ±30° of the heading (±60° closer than 200 m, for bends).
+- **Ahead** = within ±30° of the heading (±60° closer than 200 m, for bends). A camera on a road that crosses yours stays
+  quiet, where OpenStreetMap shows its road clearly.
 - **Warning distance** = speed × 20 s, 300 m to 1.2 km (France: a zone from 2 / 4 km).
 - **Speed** on the picture: white within the limit, amber over it (+ tolerance), red and blinking where a fine is usual (below).
 - The warning goes once the camera is passed; that camera and any within 200 m (the other carriageway) stay quiet for
@@ -183,6 +187,34 @@ Useful lines: `position source: …`, `packs in use: …`, `update: …`, `clust
 
 **The Store does not install the app** and names an interface (`IFConfigGenerator`, `Interface … not found`)? The GPS
 search at build time is switched off by a file `apps/speedcam_ua/position.disable`; open an issue with the error.
+
+## Entering a country
+
+For 12 seconds after a border: the country, its usual limits in town, on other roads and on the motorway, km/h or mph,
+and whether the app warns of cameras there. The signs beside the road always win.
+
+- The country is that of the nearest camera, so the reminder can come a few kilometres late, and near a border too early.
+- Where the figure depends on the road or the region, the lowest common one is shown: Belgium 70 (Flanders), Ireland 60
+  (local roads), Spain 30 in town (one lane each way). A dash: no general limit, or no motorway.
+- From [Wikipedia](https://en.wikipedia.org/wiki/Speed_limits_by_country); checked at the source for
+  [Spain](https://www.dgt.es/muevete-con-seguridad/viaja-seguro/consejos-extranjeros/normas-basicas-de-circulacion/) and
+  [Ireland](https://www.gov.ie/en/department-of-transport/campaigns/slower-speeds-safer-roads/) only (December 2026).
+  Limits in rain, in winter or at certain hours are not shown.
+
+## Average speed sections
+
+From a section's first camera to its last, the warning shows the average instead of the speed: "Ø 52", the limit and the
+way left. It is amber over the limit and red where a fine is usual, for the average.
+
+- Over the limit, "max 46" is the most to drive from here to end the section within it. None is shown when that would
+  take less than 70 % of the limit: do not crawl or brake hard for an average.
+- The average is the way along the section's road divided by the time since its first camera. The app counts from GPS, the
+  police from its own clocks: keep a margin.
+- A section joined after its first camera is not measured. With more than two cameras the average is from the first one;
+  the police may also measure between any two.
+- Sections come from OpenStreetMap (`type=enforcement`, `enforcement=average_speed`, with its road as `section`). Not
+  every section is there, so no display does not mean no section.
+- France: not shown, only the danger zone. A section's display would give its cameras away.
 
 ## When the speed turns red
 
@@ -223,8 +255,9 @@ row on the page shows what the car says now and whether our HUD sign is hidden.
 - The police list has **no direction**, so a camera for the other carriageway warns too. OpenStreetMap sometimes has
   one (`direction`); it is kept in the packs but not used yet.
 - **Mobile cameras** are not covered: fixed ones only.
-- OpenStreetMap often lacks the limit (`maxspeed`): the sign shows "?", and such cameras always show. In the United
-  Kingdom the road's limit is used where it is clear; it can be out of date, the road sign decides.
+- OpenStreetMap often lacks the limit (`maxspeed`): the sign shows "?", and such cameras always show. In 29
+  European countries the road's limit is used where it is clear (marked "~"). On cameras that carry a limit the two
+  differ in up to 1 of 9; the road sign decides.
 - iDrive 7 (MGU) only; iDrive 8 has other cluster-render targets.
 
 ## For developers
@@ -245,6 +278,7 @@ countries and legal modes: `tools/speedcam_ua/countries.py`.
 - Code: MIT. `kit/`: MGU App Kit, © cauliflowermossgrape, MIT; its fonts extended with European letters from Ubuntu
   (Ubuntu Font Licence 1.0, `tools/bake_fonts_i18n.py`).
 - `apps/speedcam_ua/cluster_render_client.js`: © Robert Nisipeanu, MPL-2.0.
-- Data: the Ukrainian Patrol Police's list of enforcement devices; © OpenStreetMap contributors, ODbL 1.0.
+- Data: the Ukrainian Patrol Police's list of enforcement devices; Ministère de l'Intérieur, "Liste des radars fixes en
+  France" (data.gouv.fr, Licence Ouverte 2.0); © OpenStreetMap contributors, ODbL 1.0.
 - The sound path was shown by leschi/mgu-media-client, loenne007/idrive-enginesound (MIT) and the notes of
   Vizualyse/idrive-apps. No code was copied.

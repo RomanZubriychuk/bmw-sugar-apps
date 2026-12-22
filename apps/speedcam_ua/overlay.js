@@ -172,7 +172,7 @@ class Overlay {
         o.stage = this._stage(a, style);
         const phase = styles.animated(style, a) ? Math.round(this.phase * 20) / 20 : 0;
         const camHud = o.hudStyle === 'camera';
-        const key = a ? [a.id, a.dist, a.speed, a.limit, a.over, a.label, this.blink, camHud && this.camBlink, o.hud, o.cluster, mode, o.mapPlace, o.clusterPlace,
+        const key = a ? [a.id, a.dist, a.speed, a.limit, a.over, a.hold && Math.floor(a.hold), a.label, this.blink, camHud && this.camBlink, o.hud, o.cluster, mode, o.mapPlace, o.clusterPlace,
             o.size, o.hudBright, o.night, a.zone, o.units, o.tr && o.tr.lang, o.hudY, o.hudSpeed, a.noHudLimit, style, o.stage, phase].join('|') : 'off|' + o.hud + '|' + o.cluster;
         if (!force && key === this.lastKey) return;
         this.lastKey = key;

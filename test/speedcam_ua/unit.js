@@ -108,7 +108,7 @@ function quietLogU() { return { info: () => {}, warn: () => {} }; }
 const upd = U.check(false).then((st1) => {
     ok(st1.updated === 1 && fetched.join() === 'index.json,de.json' && !st1.error, 'update: only the changed pack in use is downloaded (de; pl unchanged)');
     ok(P1.meta('de').src === 'update' && P1.cameras(['de']).length === 2 && P1.meta('us-ny').src === 'remote', 'the downloaded pack is used; a pack only on GitHub is listed');
-    ok(!U.due(Date.now() + 1000) && U.due(Date.now() + 31 * 24 * 3600 * 1000), 'next check in a month');
+    ok(!U.due(Date.now() + 1000) && U.due(Date.now() + 15 * 24 * 3600 * 1000), 'next check in two weeks');
     const U2 = new Updater({ packs: P1, base: 'https://example/packs', dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'upd-')), log: quietLogU(), get: () => Promise.reject(new Error('getaddrinfo ENOTFOUND')) });
     return U2.check(true).then((st2) => ok(/ENOTFOUND/.test(st2.error) && U2.due(Date.now() + 1000), 'offline: the error is kept and the check is due again (no month lost)'))
         .then(() => {
@@ -124,7 +124,7 @@ const upd = U.check(false).then((st1) => {
 ok(Object.keys(lang.T).every((k) => lang.T[k].length === 8 && lang.T[k].every((x) => typeof x === 'string' && x)), 'every text in all 8 languages');
 ok(Object.keys(lang.SETTINGS).every((k) => Object.keys(lang.SETTINGS[k]).every((o) => lang.SETTINGS[k][o].length === 8)), 'every setting in all 8 languages');
 const spec = JSON.parse(fs.readFileSync(path.join(A, 'app.json'), 'utf8'));
-ok(spec.settings.every((s) => lang.SETTINGS[s.key] && (s.options || []).every((o) => (s.key === 'lang' && o[0] !== 'auto') || lang.SETTINGS[s.key][o[0]])), 'every setting of app.json (and its choices) has its translations');
+ok(spec.settings.every((s) => lang.SETTINGS[s.key] && (s.options || []).every((o) => (s.key === 'lang' && lang.LANGS.indexOf(o[0]) >= 0) || lang.SETTINGS[s.key][o[0]])), 'every setting of app.json (and its choices) has its translations');
 const sch = JSON.parse(JSON.stringify(spec.settings));
 lang.settings(sch, 'de');
 ok(sch.find((s) => s.key === 'sound').label === 'Warnton' && sch.find((s) => s.key === 'banned').options[0][1] === 'Aus (wie vorgeschrieben)', 'settings in German');
@@ -205,14 +205,68 @@ const roadPacks = new Packs({ bundled: { json: (n) => (n === 'index.json' ? { pa
     : [{}, ['o1', 52.9, -1.5, 64.4, 'x', null, 1], ['o2', 52.8, -1.5, 48.3, 'y', null]]) } });
 ok(roadPacks.cameras(['gb']).map((c) => c.limit + ':' + c.roadLimit).join() === '64.4:true,48.3:false', 'packs: the road\'s limit is marked');
 
-// red from the speed a fixed camera of that country usually fines
-const { isFine } = require(path.join(A, 'fines'));
 const { AlertEngine } = require(path.join(A, 'alerts'));
+// a camera on a road across the car's is not the car's; without a known road it warns as before
+const toCamera = (course) => {
+    const e = new AlertEngine([{ id: 1, lat: 52.9, lon: -1.5, limit: 50, course }], {});
+    return [0, 1, 2, 3].map((i) => e.update({ lat: 52.898 + i * 0.0003, lon: -1.5, t: i * 1000 }, 50)).some(Boolean);
+};
+ok(toCamera(5) && toCamera(175) && toCamera(undefined) && !toCamera(90), 'alerts: a camera on a crossing road stays quiet');
+
+// average speed sections: 4 km east, half at 80 and half at 120 km/h
+const { Sections, hold } = require(path.join(A, 'sections'));
+const secEnd = geo.offset(52, 0, 90, 4000);
+const secOne = (directed) => { const s = new Sections(); s.set([{ id: 's', path: [[52, 0], [52, 0.03], [secEnd.lat, secEnd.lon]], directed, cams: [] }]); return s; };
+const driveSec = (s, from, to, kmh, side) => {
+    const out = [], dir = to > from ? 1 : -1;
+    let x = from, t = 0;
+    while ((to - x) * dir > 0) {
+        const v = kmh(x), q = geo.offset(52, 0, 90, x), p = side ? geo.offset(q.lat, q.lon, 0, side(x)) : q;
+        out.push({ x, r: s.update({ lat: p.lat, lon: p.lon, t }, v, dir > 0 ? 90 : 270) });
+        x += dir * v / 3.6; t += 1000;
+    }
+    return out;
+};
+const slowFast = (x) => (x < 2000 ? 80 : 120);
+let sr = driveSec(secOne(true), -300, 4300, slowFast);
+const lastIn = sr.filter((e) => e.r).pop();
+ok(sr.every((e) => !!e.r === (e.x > 0 && e.x < 3999)), 'section: measured from its start to its end');
+ok(Math.abs(lastIn.r.avg - 96) < 1 && lastIn.r.left < 40, 'section: 80 then 120 km/h is 96 on average, not 100');
+ok(Math.abs(sr.filter((e) => e.x > 1000)[0].r.avg - 80) < 0.5, 'section: 80 while driven at 80');
+ok(driveSec(secOne(true), 4300, -300, slowFast).every((e) => !e.r) && driveSec(secOne(false), 4300, -300, slowFast).some((e) => e.r), 'section: the other way only when it is measured both ways');
+ok(driveSec(secOne(true), 1500, 4300, slowFast).every((e) => !e.r), 'section: joined on the way is not measured');
+ok(driveSec(secOne(true), -300, 4300, slowFast, (x) => (x > 1500 ? Math.min(400, x - 1500) : 0)).filter((e) => e.x > 1800).every((e) => !e.r), 'section: over when the car leaves the road');
+const h1 = hold({ len: 4000, left: 2000, avg: 100 }, 90);
+ok(Math.abs(4000 / (2000 / 100 + 2000 / h1) - 90) < 0.01 && h1 < 90, 'section: the speed to hold ends exactly at the limit (' + Math.round(h1) + ')');
+ok(hold({ len: 4000, left: 2000, avg: 88 }, 90) === null && hold({ len: 4000, left: 200, avg: 120 }, 90) === null && hold({ len: 4000, left: 2000, avg: 100 }, null) === null, 'section: no advice within the limit, or when only crawling would do');
+const tunnel = secOne(true);
+driveSec(tunnel, -300, 1000, () => 100);
+const outOf = geo.offset(52, 0, 90, 3000), before = tunnel.on;
+const after = tunnel.update({ lat: outOf.lat, lon: outOf.lon, t: before.t + (3000 - before.s) / (100 / 3.6) * 1000 }, 100, 90);
+ok(after && Math.abs(after.avg - 100) < 1, 'section: goes on after a tunnel without a position');
+
+ok(['ENGLISCH__UK', 'DEUTSCH', 'SPANISCH__US', 'PORTUGIESISCH', 255].map(lang.forCar).join() === 'en,de,es,en,en', 'language: the BMW\'s own, English for one the app lacks');
+
+// entering a country: told once two looks agree, not the first time ever, not again within the hour
+const { Border, LIMITS } = require(path.join(A, 'borders'));
+const bf = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'speedcam-border-')), 'country.txt');
+const bd = new Border(bf);
+const walk = (list, t0) => list.map((c, i) => bd.at(c, t0 + i * 30000));
+ok(walk(['gb', 'gb', 'gb'], 0).every((x) => x === null), 'border: the first country ever is not told');
+ok(walk(['fr', 'gb', 'fr', 'fr', 'fr'], 1e6).join() === ',,,fr,', 'border: France, once, after two looks in a row');
+ok(walk(['es', 'es', 'fr', 'fr'], 2e6).join() === ',es,,', 'border: back within the hour is not told again');
+ok(new Border(bf).code === 'fr', 'border: the country is kept for the next start');
+ok(Object.keys(P0.index).filter((k) => P0.meta(k).group !== 'us' && !LIMITS[k]).sort().join() === 'cy,li,mc,me,mk,mt,xk', 'border: every country has its limits but those without a confirmed figure');
+
+// red from the speed a fixed camera of that country usually fines
+const { isFine, example } = require(path.join(A, 'fines'));
 const mph = (v) => v * 1.609344;
 ok([[20, 24], [30, 35], [40, 46], [50, 57], [60, 68], [70, 79]].every((r) => isFine(mph(r[1]), mph(r[0]), 'GB') && !isFine(mph(r[1] - 1), mph(r[0]), 'GB')),
     'fines: the UK police table (30 mph: from 35)');
 ok([['UA', 50, 70], ['FR', 50, 55], ['FR', 130, 136], ['ES', 120, 126], ['PT', 50, 55], ['IT', 50, 55], ['NL', 50, 56], ['PL', 50, 60], ['SE', 50, 53], [undefined, 50, 53], ['US-NY', 50, 70]]
     .every((r) => !isFine(r[2], r[1], r[0]) && isFine(r[2] + 1, r[1], r[0])), 'fines: each country its own, the smallest tolerance where unknown');
+const inMph = (iso, units, k) => { const e = example(iso, units); return [e.limit].concat(e.speeds).map((v) => Math.round(v / k)).join(); };
+ok(inMph('GB', 'mph', 1.609344) === '30,25,32,35' && inMph('UA', 'kmh', 1) === '50,45,52,71' && inMph('FR', 'kmh', 1) === '50,45,52,56', 'fines: the test warning shows the country\'s own numbers');
 const redIn = (iso) => new AlertEngine([], {})._over(60, 50, iso);
 ok(redIn('UA') === 1 && redIn('FR') === 2, 'fines: 60 at a limit of 50 is amber in Ukraine, red in France');
 

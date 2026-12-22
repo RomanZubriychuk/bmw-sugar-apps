@@ -11,7 +11,9 @@
        (car_limit.js), for an app that has that file;
     4. for an app with guidance_candidates.js (HUD Turn): the navigation's route box (GuidanceEventList, SOME/IP
        0xFB1B, the next manoeuvres) and its guidance state, listed in apps/<id>/guidance_candidates.js;
-    5. runs the App Kit's build (kit/tools/build.py) as usual.
+    5. runs the App Kit's build (kit/tools/build.py) as usual;
+    6. for an app with "internet": true in app.json, says so in the built package ("mguInternet"): the unit gives apps no
+       internet otherwise.
 
 Off the car (no catalog) step 1 finds nothing and the app is built without position sources.
     python3 tools/store_build.py speedcam_ua            # as the Store calls it
@@ -19,7 +21,7 @@ Off the car (no catalog) step 1 finds nothing and the app is built without posit
     python3 tools/store_build.py --scan-limits [catalog.json]  # only print what step 3 finds
     python3 tools/store_build.py --scan-guidance [catalog.json]  # only print what step 4 finds
 """
-import json, os, re, subprocess, sys, time
+import gzip, io, json, os, re, subprocess, sys, tarfile, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 CATALOG = os.environ.get('MGU_SOMEIP_CATALOG', '/etc/oap/someip/someip-interfaces.json')
@@ -512,6 +514,23 @@ def apply(app_id, cands, note, fname='position_candidates.js',
         f.write('module.exports = %s;\n' % json.dumps(body, indent=1))
 
 
+def spec_of(app_id):
+    with open(os.path.join(ROOT, 'apps', app_id, 'app.json'), encoding='utf-8') as f:
+        return json.load(f)
+
+
+def ask_internet(tgz):
+    """Marks the built package "mguInternet": true; everything else in it stays as it is."""
+    with tarfile.open(tgz) as src:
+        files = [(m, src.extractfile(m).read() if m.isfile() else None) for m in src.getmembers()]
+    with gzip.GzipFile(tgz, 'wb', mtime=0) as gz, tarfile.open(fileobj=gz, mode='w') as out:
+        for m, data in files:
+            if m.name == 'package/package.json':
+                data = json.dumps(dict(json.loads(data.decode('utf-8')), mguInternet=True), indent=2).encode('utf-8')
+                m.size = len(data)
+            out.addfile(m, io.BytesIO(data) if data is not None else None)
+
+
 def load_catalog(path):
     if not os.path.isfile(path):
         return None
@@ -628,7 +647,13 @@ def main():
         except Exception as e:      # never block the build: the app still installs, with its test mode
             print('store_build: guidance scan failed: %s' % e)
     build = os.path.join(ROOT, 'kit', 'tools', 'build.py')
-    sys.exit(subprocess.call([sys.executable, build] + args))
+    code = subprocess.call([sys.executable, build] + args)
+    if code == 0 and '--preview-only' not in args:
+        for app_id in app_ids:
+            spec = spec_of(app_id)
+            if spec.get('internet'):
+                ask_internet(os.path.join(ROOT, 'dist', '%s@%s.tgz' % (app_id, spec['version'])))
+    sys.exit(code)
 
 
 if __name__ == '__main__':

@@ -4,23 +4,23 @@
   "ad": {
    "bbox": [
     42.439502,
-    1.476835,
+    1.476755,
     42.579872,
-    1.697991
+    1.730405
    ],
-   "bytes": 1072,
-   "count": 11,
+   "bytes": 5997,
+   "count": 34,
    "en": "Andorra",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "AD",
    "legal": "ok",
    "name": "Andorra",
-   "sha256": "f8bac2fe89ddd694718220a74b0eb4baf6206f93f4e4a879546d9216cfde8c85",
+   "sha256": "603e13ad6a4dde0da917850f7f61d69c9881a11dca03eedd46ec356859eb1182",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Андорра",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "al": {
    "bbox": [
@@ -29,19 +29,19 @@
     41.572079,
     20.027031
    ],
-   "bytes": 1866,
+   "bytes": 2027,
    "count": 24,
    "en": "Albania",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "AL",
    "legal": "ok",
    "name": "Shqipëria",
-   "sha256": "f7c223e7413f024409b63cb70a8ac2b8bf5fd434892910279c52c7242cee19d5",
+   "sha256": "193b78e29e058fa0a555c739ceadf56558faf5b53cd888d5d34e2f397ea8c876",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Албанія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "at": {
    "bbox": [
@@ -50,19 +50,19 @@
     48.97838,
     17.085744
    ],
-   "bytes": 92063,
-   "count": 1426,
+   "bytes": 103283,
+   "count": 1433,
    "en": "Austria",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "AT",
    "legal": "ok",
    "name": "Österreich",
-   "sha256": "98ba8008e5fe52c34cc900a0307fc69bde9effca2388adf1d013f286c1c5830b",
+   "sha256": "0315f9418b2e3cff509bd2b654dc09450aa349018e2f3725bc1615717a8bbf15",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Австрія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "ba": {
    "bbox": [
@@ -71,19 +71,19 @@
     45.209179,
     19.200366
    ],
-   "bytes": 17864,
-   "count": 244,
+   "bytes": 19348,
+   "count": 245,
    "en": "Bosnia and Herzegovina",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "BA",
    "legal": "ok",
    "name": "Bosna i Hercegovina",
-   "sha256": "58cc6332bde2d3c9834f012101d315db01b55e2e0018ec2c3a0dbd55f73dd764",
+   "sha256": "5ab633d10d1e794ed7daf57a418840e302b19311a2fc5705ed154ba65c6201b0",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Боснія і Герцеговина",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "be": {
    "bbox": [
@@ -92,19 +92,19 @@
     51.457879,
     6.143821
    ],
-   "bytes": 106917,
-   "count": 1520,
+   "bytes": 158051,
+   "count": 1727,
    "en": "Belgium",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "BE",
    "legal": "ok",
    "name": "België / Belgique",
-   "sha256": "b2c3a1a8a8a8fa2baf80b1ba99cb8abb39a336a1d7ff6e37babfaa8f53392dfd",
+   "sha256": "3914f0e86cb580c5cf8aec90d4830b472ab924836b3e511ca1a3b295d91fba3e",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Бельгія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "bg": {
    "bbox": [
@@ -113,19 +113,19 @@
     43.841293,
     27.894348
    ],
-   "bytes": 5932,
-   "count": 80,
+   "bytes": 6541,
+   "count": 81,
    "en": "Bulgaria",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "BG",
    "legal": "ok",
    "name": "България",
-   "sha256": "905eadff1f93334df577e06c26cfb81accd5ab6d4256a47f9caa2449c778c9df",
+   "sha256": "c99d839e53d588d1a85f99d208f3daebc7b35c4c48e45a8e7e180f04a05e94b0",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Болгарія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "ch": {
    "bbox": [
@@ -134,19 +134,19 @@
     47.72352,
     9.532856
    ],
-   "bytes": 41457,
-   "count": 600,
+   "bytes": 46905,
+   "count": 603,
    "en": "Switzerland",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "CH",
    "legal": "banned",
    "name": "Schweiz / Suisse",
-   "sha256": "26040d6223d66e2b18e485c10388923df39d596fd7d71f51d37f090a30a20120",
+   "sha256": "deb8ce472681c74cbfcc5a2042017585c83368179d2fe7576cdf1927457446d6",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Швейцарія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "cy": {
    "bbox": [
@@ -155,19 +155,19 @@
     35.555262,
     34.217941
    ],
-   "bytes": 15731,
+   "bytes": 16768,
    "count": 235,
    "en": "Cyprus",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "CY",
    "legal": "banned",
    "name": "Κύπρος",
-   "sha256": "e6b061dd8af3d9a665ffcab646a690782a006c2386073825635b82ba95ea67a3",
+   "sha256": "7600abb67ddaff2078c24a695a8e96ed81a1770cc8dd562b8de7ace685e614f1",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Кіпр",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "cz": {
    "bbox": [
@@ -176,19 +176,19 @@
     50.980708,
     18.619051
    ],
-   "bytes": 79994,
-   "count": 1343,
+   "bytes": 112606,
+   "count": 1370,
    "en": "Czechia",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "CZ",
    "legal": "ok",
    "name": "Česko",
-   "sha256": "6faf96df0c469654b8bf4c706a1bd3ac258001e82b7493eb805eff9f828210d4",
+   "sha256": "41a9a3d41350f19347d2d1ea30347b38c030be09b4c92e262067648364aa03ad",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Чехія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "de": {
    "bbox": [
@@ -197,19 +197,19 @@
     54.791498,
     14.98408
    ],
-   "bytes": 327205,
-   "count": 5189,
+   "bytes": 353556,
+   "count": 5202,
    "en": "Germany",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "DE",
    "legal": "banned",
    "name": "Deutschland",
-   "sha256": "f75e7290f317694a41469ffb282e1b7d482d1f5aeada78125cf9b12856f9987c",
+   "sha256": "aac4a76a23df9d8352775a1620ca7e3b4476c9fba47c300afcf3100c9e8b7da5",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Німеччина",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "dk": {
    "bbox": [
@@ -218,19 +218,19 @@
     57.433064,
     12.365299
    ],
-   "bytes": 1854,
+   "bytes": 2028,
    "count": 25,
    "en": "Denmark",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "DK",
    "legal": "ok",
    "name": "Danmark",
-   "sha256": "c5878735992e4c037628e41a1a8a9cd66f6cb3347bec7888c3f95f24788bb925",
+   "sha256": "00aef0fe6663a4944f731356512762eff30c8c189690075a66683300c124706f",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Данія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "ee": {
    "bbox": [
@@ -239,19 +239,19 @@
     59.454203,
     28.031846
    ],
-   "bytes": 6589,
+   "bytes": 7160,
    "count": 88,
    "en": "Estonia",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "EE",
    "legal": "ok",
    "name": "Eesti",
-   "sha256": "16906600733efe811ebee2894a5b552d65d1f43ce70d7adb070551c839f9f3a2",
+   "sha256": "5044b6d1120035ab3a007334bd04a45c460b1b74dff3b7b17fa11b70d1a3b1fb",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Естонія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "es": {
    "bbox": [
@@ -260,19 +260,19 @@
     43.729779,
     4.267891
    ],
-   "bytes": 152435,
-   "count": 2573,
+   "bytes": 298252,
+   "count": 2592,
    "en": "Spain",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "ES",
    "legal": "ok",
    "name": "España",
-   "sha256": "23d486111f71faf0287a876b7cd0ea68f10508f182ded04b17232e4bf8a6304f",
+   "sha256": "14cab233024fb4c1438df9e0dea1952104cc0945f8d4fe077bb2854633164af0",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Іспанія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "fi": {
    "bbox": [
@@ -281,19 +281,19 @@
     66.808654,
     30.161376
    ],
-   "bytes": 54310,
-   "count": 930,
+   "bytes": 59708,
+   "count": 929,
    "en": "Finland",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "FI",
    "legal": "ok",
    "name": "Suomi",
-   "sha256": "7939d9876f20cb51f144fd691b4194d71cc7dc9afc0492f856e41916927f4b8f",
+   "sha256": "c6243da18d1231dedbf038da9a113366ce9f75806156879999c80331b7f615c2",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Фінляндія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "fr": {
    "bbox": [
@@ -302,19 +302,19 @@
     51.043826,
     55.719307
    ],
-   "bytes": 232848,
-   "count": 3933,
+   "bytes": 271842,
+   "count": 4113,
    "en": "France",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "FR",
    "legal": "zones",
    "name": "France",
-   "sha256": "2cd3ca638cb663a993730bd2330534ab95fe34f297907bf2cfc6c235555019d8",
-   "source": "OpenStreetMap (Overpass)",
+   "sha256": "f49eb21f257b7d4f3fc984856a33e308a69d91b760eaed4e952e7937a99748c7",
+   "source": "OpenStreetMap (Overpass); Ministère de l'Intérieur, Liste des radars fixes en France (data.gouv.fr)",
    "uk": "Франція",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "gb": {
    "bbox": [
@@ -323,15 +323,15 @@
     57.688387,
     1.728138
    ],
-   "bytes": 243111,
-   "count": 3510,
+   "bytes": 285338,
+   "count": 3523,
    "en": "United Kingdom",
    "fetched": "2026-12-22",
    "group": "eu",
    "iso": "GB",
    "legal": "ok",
    "name": "United Kingdom",
-   "sha256": "27eff0391e56bd92a8891cb6af80f35690c1018987d850bf577e8b2c986c3a52",
+   "sha256": "75a2b974a3ca5383ca894b582cb9891e7981b4dbfacd92f3a65a9b73642dbb35",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Велика Британія",
    "units": "mph",
@@ -344,19 +344,19 @@
     41.651033,
     26.455154
    ],
-   "bytes": 28329,
+   "bytes": 31060,
    "count": 421,
    "en": "Greece",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "GR",
    "legal": "ok",
    "name": "Ελλάδα",
-   "sha256": "29ee54520f33442c472fb63deace6788b00d6b4a0a80d178967554a76aa44322",
+   "sha256": "d05bcda2dadbe5388c176f11db507c3ac939666cf4c1efca55c18c5f89ca26dc",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Греція",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "hr": {
    "bbox": [
@@ -365,40 +365,40 @@
     46.52618,
     19.390961
    ],
-   "bytes": 62000,
-   "count": 1040,
+   "bytes": 68356,
+   "count": 1038,
    "en": "Croatia",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "HR",
    "legal": "ok",
    "name": "Hrvatska",
-   "sha256": "d0bfb0cefcb72220dd7cdf0189139bd5602dc284f51de9d7a4295d56041a068f",
+   "sha256": "29538b518edffe366483f9b67356f8a786b2e437b74076f1339adbb5a95a5e54",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Хорватія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "hu": {
    "bbox": [
     45.93522,
     16.525476,
-    48.299733,
+    48.398852,
     22.315207
    ],
-   "bytes": 33488,
-   "count": 507,
+   "bytes": 39975,
+   "count": 556,
    "en": "Hungary",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "HU",
    "legal": "ok",
    "name": "Magyarország",
-   "sha256": "955cd025c88e8fb932cbe13f561d9938c3780b083f8cdc2290fa195484911b14",
+   "sha256": "4e1b70ba5dd2fa06a3c4586656dc698c6615f1c2ee92c0b2b320e2103d99fe82",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Угорщина",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "ie": {
    "bbox": [
@@ -407,40 +407,40 @@
     54.98775,
     -6.149764
    ],
-   "bytes": 1839,
+   "bytes": 4303,
    "count": 21,
    "en": "Ireland",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "IE",
    "legal": "ok",
    "name": "Éire / Ireland",
-   "sha256": "117a5f61cc2e1a9f81a639ece7bc5fd179c305ab7c77d6491dae445fd5ff7dce",
+   "sha256": "59f4178030bd9e89dd1d85f24fb094929aaf3d7a837e8f24e36250f1ea73cf64",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Ірландія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "is": {
    "bbox": [
-    63.829239,
-    -22.660189,
-    65.011858,
+    63.854772,
+    -23.22993,
+    65.8339,
     -14.172823
    ],
-   "bytes": 1550,
-   "count": 19,
+   "bytes": 3644,
+   "count": 20,
    "en": "Iceland",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "IS",
    "legal": "ok",
    "name": "Ísland",
-   "sha256": "6e91bde0830938b5b3ad02c0fb3fff28d9292735a46b23170aea32f59b5ba79e",
+   "sha256": "da03fe146abb576237220840d5de3a8a67c8a0c533575edd890a44fe8de636cb",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Ісландія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "it": {
    "bbox": [
@@ -449,19 +449,19 @@
     46.921004,
     18.455109
    ],
-   "bytes": 312635,
-   "count": 5221,
+   "bytes": 347059,
+   "count": 5246,
    "en": "Italy",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "IT",
    "legal": "ok",
    "name": "Italia",
-   "sha256": "ec65b4412e9eebd0bca902aefe8fd8e0c17c5237a84a53af794c5baa70138c1a",
+   "sha256": "b5f22f96c34047e3147f036fa7d3e8ab026348b52d2e26dd2fe554f166db711a",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Італія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "li": {
    "bbox": [
@@ -470,19 +470,19 @@
     47.21026,
     9.553875
    ],
-   "bytes": 667,
+   "bytes": 674,
    "count": 4,
    "en": "Liechtenstein",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "LI",
    "legal": "banned",
    "name": "Liechtenstein",
-   "sha256": "67e4364929a6cd68c5afbfd56fb8db9a34e9159c05155caf2b8bb03254a9e1de",
+   "sha256": "0b07eb859dd638ae6d729155f80f17320dc9de11a0624ca4e0bc4fd9700d55fa",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Ліхтенштейн",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "lt": {
    "bbox": [
@@ -491,19 +491,19 @@
     56.354683,
     26.415391
    ],
-   "bytes": 23005,
-   "count": 372,
+   "bytes": 80428,
+   "count": 379,
    "en": "Lithuania",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "LT",
    "legal": "ok",
    "name": "Lietuva",
-   "sha256": "b4512f46d0c49d4a9a1e5c4358ba6b7505962d4e8f6a139968604c92b2dd3939",
+   "sha256": "bd57af32837773723289823b5fe2b3b944fa1dbe4dbeb5778587e8796720934e",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Литва",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "lu": {
    "bbox": [
@@ -512,19 +512,19 @@
     50.08983,
     6.483871
    ],
-   "bytes": 2721,
-   "count": 37,
+   "bytes": 6280,
+   "count": 41,
    "en": "Luxembourg",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "LU",
    "legal": "ok",
    "name": "Lëtzebuerg",
-   "sha256": "a674faa909e83cc860cabc8b1c022f59fb6bf21e154956b8c8b3b592121e21d2",
+   "sha256": "4712ccb033c457cf40be3205dc9399abd3025a5e4f52f493d313ffc9782ce730",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Люксембург",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "lv": {
    "bbox": [
@@ -533,31 +533,31 @@
     57.702517,
     27.450416
    ],
-   "bytes": 10432,
-   "count": 165,
+   "bytes": 24887,
+   "count": 168,
    "en": "Latvia",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "LV",
    "legal": "ok",
    "name": "Latvija",
-   "sha256": "984069e84b5c9fb15b66b09a806fc97c45ead13be4f8d03fd86045c0340be060",
+   "sha256": "28355d5f1bfe26729a54cde12e63c0009b5d166d4d270e081988e75865f1b256",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Латвія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "mc": {
    "bbox": null,
    "bytes": 339,
    "count": 0,
    "en": "Monaco",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "MC",
    "legal": "ok",
    "name": "Monaco",
-   "sha256": "27e13a99488347cabc50ccda866f550d1b4589e1878c3dccdb2304bda5ef0e68",
+   "sha256": "3735f50136ec5ddf76424e0f59ea3f141b166304c61367138ec36131a6527d6f",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Монако",
    "units": "kmh",
@@ -570,19 +570,19 @@
     47.752942,
     29.650822
    ],
-   "bytes": 5342,
-   "count": 81,
+   "bytes": 5839,
+   "count": 82,
    "en": "Moldova",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "MD",
    "legal": "ok",
    "name": "Moldova",
-   "sha256": "0e0f915dc896085e3f394a0404cbd62d58346ab077a708824713027f7ecfbede",
+   "sha256": "77085e9835a1dd9e4fe0dd944a39dbcc7c744415840bacf66026031e8e0b4862",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Молдова",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "me": {
    "bbox": [
@@ -591,40 +591,40 @@
     42.861189,
     20.214665
    ],
-   "bytes": 1219,
+   "bytes": 1271,
    "count": 13,
    "en": "Montenegro",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "ME",
    "legal": "ok",
    "name": "Crna Gora",
-   "sha256": "11effc7649f92048056d6972fac9fcd7ceaea01e30994775c574865ce85abc31",
+   "sha256": "ede5ffd53c19b49dbec22aa4bc7552e5610db2907414536495311b67462d1dfe",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Чорногорія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "mk": {
    "bbox": [
     41.197882,
     20.753288,
     42.155977,
-    22.496255
+    22.652753
    ],
-   "bytes": 19985,
-   "count": 219,
+   "bytes": 21182,
+   "count": 220,
    "en": "North Macedonia",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "MK",
    "legal": "banned",
    "name": "Северна Македонија",
-   "sha256": "53cd0175f4047b8e59ebd200e8b6f4d5666673cdee847846430405054b54b23f",
+   "sha256": "6688a7fc32615ac899c8a908b86551f0a76c2d30f41e5c78fa949361dbf8cc20",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Північна Македонія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "mt": {
    "bbox": [
@@ -633,40 +633,40 @@
     35.952745,
     14.518307
    ],
-   "bytes": 1592,
+   "bytes": 1704,
    "count": 21,
    "en": "Malta",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "MT",
    "legal": "ok",
    "name": "Malta",
-   "sha256": "ff0eaff192dfe8d5ab870b9d5a21ba6a609d753cfbbb4fbb4c759180931a26d5",
+   "sha256": "704822d95c1931d3436152b68a47d1e26c2085105a1da2e98f9759b493fa2574",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Мальта",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "nl": {
    "bbox": [
     50.811625,
-    3.457266,
+    3.36534,
     53.327784,
     7.011166
    ],
-   "bytes": 55899,
-   "count": 894,
+   "bytes": 88307,
+   "count": 909,
    "en": "Netherlands",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "NL",
    "legal": "ok",
    "name": "Nederland",
-   "sha256": "af5bc56163a427958249f538965cff003bfbd73f47af108b99f9a1b333241a84",
+   "sha256": "4309be33c8778080c8c98e7531fa9ff0510b54b4835220ed2fd343b384ab55b5",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Нідерланди",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "no": {
    "bbox": [
@@ -675,40 +675,40 @@
     69.965853,
     23.419702
    ],
-   "bytes": 23772,
-   "count": 402,
+   "bytes": 26454,
+   "count": 406,
    "en": "Norway",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "NO",
    "legal": "ok",
    "name": "Norge",
-   "sha256": "8648b9d3a459b918cd175736b652b92de68b286b4c273560a603bfb0d6fa8715",
+   "sha256": "d00a864c8b7098cc54fb99de9b67fdeb64ef02ec4936d14408c26edc52669278",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Норвегія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "pl": {
    "bbox": [
     49.43687,
-    14.436541,
-    54.604267,
-    23.563417
+    14.24224,
+    54.63308,
+    23.88154
    ],
-   "bytes": 38550,
-   "count": 625,
+   "bytes": 149005,
+   "count": 850,
    "en": "Poland",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "PL",
    "legal": "ok",
    "name": "Polska",
-   "sha256": "6bcf7bbfb5dbdc62600073c22c56cd9279f9d1df9292e238fc5a7734452a3566",
+   "sha256": "d885de103b5029b8a46880c7d2e9fc8c83de1029c7bc7c2d23e460cb39682276",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Польща",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "pt": {
    "bbox": [
@@ -717,19 +717,19 @@
     41.910753,
     -7.174725
    ],
-   "bytes": 19258,
-   "count": 300,
+   "bytes": 31113,
+   "count": 275,
    "en": "Portugal",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "PT",
    "legal": "ok",
    "name": "Portugal",
-   "sha256": "ee457ff0244461b30ff9a60843747c7f81b94d497cde57db8b378f8329fe0e74",
+   "sha256": "8793e67f219b0aef8b2356f99acef9303b4b79aebcf0b4fbaa4350b7b9da04d0",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Португалія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "ro": {
    "bbox": [
@@ -738,40 +738,40 @@
     47.87287,
     28.860548
    ],
-   "bytes": 25133,
+   "bytes": 32654,
    "count": 346,
    "en": "Romania",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "RO",
    "legal": "ok",
    "name": "România",
-   "sha256": "224d6c07608469790879400593fac720096fd64bc81f2759e52288b4f2b8678e",
+   "sha256": "ced360bcf3ddadf1562e2f0573bb6ccf281c5949806f27b752786659ca3959c2",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Румунія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "rs": {
    "bbox": [
     42.551661,
     18.983187,
     46.10936,
-    22.315815
+    22.583976
    ],
-   "bytes": 19296,
-   "count": 305,
+   "bytes": 31395,
+   "count": 467,
    "en": "Serbia",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "RS",
    "legal": "ok",
    "name": "Srbija",
-   "sha256": "beb587c5007c854888ee236e70e6c1711b0edaac4d6bd3f4159cc7adf1120350",
+   "sha256": "564d0bd6370f520f012db9e6a9a917f1424182879a0badb0bba757fa0dcc3ad7",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Сербія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "se": {
    "bbox": [
@@ -780,19 +780,19 @@
     67.843132,
     23.914598
    ],
-   "bytes": 150133,
-   "count": 2475,
+   "bytes": 163360,
+   "count": 2477,
    "en": "Sweden",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "SE",
    "legal": "ok",
    "name": "Sverige",
-   "sha256": "19d05c229e23a41f80ba24220fbb01560a4ae2a3190ac5795d6b6cd33b0fc0ee",
+   "sha256": "a3bede744973234339209c2a3100affed7058834479a233a8c376e45bb57f6e0",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Швеція",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "si": {
    "bbox": [
@@ -801,19 +801,19 @@
     46.821225,
     16.321772
    ],
-   "bytes": 18239,
-   "count": 275,
+   "bytes": 21766,
+   "count": 276,
    "en": "Slovenia",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "SI",
    "legal": "ok",
    "name": "Slovenija",
-   "sha256": "3338fe0575720d86773cb149bde51827dc179a8c71aef2e5b52bd1b3b18a97be",
+   "sha256": "0633ac0df25f83e15d8d6a2966fc169933eb34179453c74d49eda71a79e1dd19",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Словенія",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "sk": {
    "bbox": [
@@ -822,35 +822,40 @@
     49.206953,
     21.521788
    ],
-   "bytes": 4518,
+   "bytes": 4817,
    "count": 65,
    "en": "Slovakia",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "SK",
    "legal": "ok",
    "name": "Slovensko",
-   "sha256": "60d4c9effa73cfbb6f4b75edf57b3e6bf8d53ec8001f70247ce5d7989d308b80",
+   "sha256": "c0b48e3a3aeb3e85bae3d98dbce0f906960366f58349175e1135b49167697b64",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Словаччина",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "sm": {
-   "bbox": null,
-   "bytes": 354,
-   "count": 0,
+   "bbox": [
+    43.945791,
+    12.455452,
+    43.982847,
+    12.491086
+   ],
+   "bytes": 948,
+   "count": 8,
    "en": "San Marino",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "SM",
    "legal": "ok",
    "name": "San Marino",
-   "sha256": "0d6fbf5f58a66d8f4e3bc12a5f739c43a7c398af121a3d78db300d08c4f9c133",
+   "sha256": "f498fd33cbf1ba80d2431c29002d2cf47adba2d47350dc2ea103ffa9a734a7f5",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Сан-Марино",
    "units": "kmh",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "ua": {
    "bbox": [
@@ -1864,12 +1869,12 @@
    "bytes": 339,
    "count": 0,
    "en": "Kosovo",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "XK",
    "legal": "ok",
    "name": "Kosova",
-   "sha256": "2c6ae4896e46d10e424e7063afcf79f47cfcb2d1bec985e0091c8583b3910b3f",
+   "sha256": "55b971e64274d670b3afb997a37d004bf4913d1f94218d2f6dc091f32bb2eae7",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Косово",
    "units": "kmh",

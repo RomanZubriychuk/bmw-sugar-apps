@@ -1,31 +1,32 @@
 {
   "id": "speedcam_ua",
   "title": "SpeedCam",
-  "description": "Offline speed camera warnings on the HUD, the instrument cluster and inside the Waze / Google map: Ukraine (the police's official list), Europe and the USA (OpenStreetMap), 8 languages, monthly database updates.\n\nWhat's new in 0.8.0:\n• the speed turns red where a camera of that country usually fines (UK 30 mph: from 35), no longer at +20 km/h everywhere\n• 0.7.0: UK: a camera with no limit in the database takes it from its road, where that is clear (\"~\" on the app's page)",
+  "description": "Offline speed camera warnings on the HUD, the instrument cluster and inside the Waze / Google map: Ukraine (the police's official list), Europe and the USA (OpenStreetMap), 8 languages, database updates every two weeks.\n\nWhat's new in 0.9.0:\n• average speed sections: your average, the way left and the speed to hold\n• road limits for cameras in most of Europe; France: the official camera list\n• entering a country: its usual limits for 12 s\n• fewer false warnings from crossing roads\n• English by default, or the BMW's own language\n• database updates in the car now work (the app asks the Store for internet)",
   "texts": {
     "uk": {
-      "description": "Офлайн-попередження про камери швидкості на HUD, приладці та в мапі Waze / Google: Україна (офіційний список поліції), Європа та США (OpenStreetMap), 8 мов, оновлення баз раз на місяць.\n\nНове у 0.8.0:\n• швидкість червоніє там, де камера цієї країни зазвичай штрафує (Британія, 30 миль/год: від 35), а не всюди від +20 км/год\n• 0.7.0: Британія: камера без ліміту в базі бере його з дороги, де це однозначно («~» на сторінці додатка)"
+      "description": "Офлайн-попередження про камери швидкості на HUD, приладці та в мапі Waze / Google: Україна (офіційний список поліції), Європа та США (OpenStreetMap), 8 мов, оновлення баз раз на два тижні.\n\nНове у 0.9.0:\n• ділянки середньої швидкості: ваша середня, скільки лишилось і яку швидкість тримати\n• ліміти доріг для камер майже всієї Європи; Франція: офіційний список камер\n• в'їзд у країну: її звичайні ліміти, 12 с\n• менше зайвих попереджень від камер на поперечних дорогах\n• англійська за замовчуванням або мова BMW\n• оновлення баз у машині тепер працює (додаток просить у Store інтернет)"
     },
     "de": {
-      "description": "Offline-Blitzerwarnungen im HUD, im Kombiinstrument und in der Waze- / Google-Karte: Ukraine (offizielle Polizeiliste), Europa und USA (OpenStreetMap), 8 Sprachen, monatliche Datenbank-Updates.\n\nNeu in 0.8.0:\n• Rot ab dem Tempo, ab dem ein Blitzer des jeweiligen Landes üblicherweise ahndet (GB, 30 mph: ab 35), nicht mehr überall ab +20 km/h\n• 0.7.0: Großbritannien: Ein Blitzer ohne Limit in der Datenbank übernimmt das der Straße, wo es eindeutig ist („~“ auf der Seite der App)"
+      "description": "Offline-Blitzerwarnungen im HUD, im Kombiinstrument und in der Waze- / Google-Karte: Ukraine (offizielle Polizeiliste), Europa und USA (OpenStreetMap), 8 Sprachen, Datenbank-Updates alle zwei Wochen.\n\nNeu in 0.9.0:\n• Abschnittskontrollen: dein Schnitt, die Reststrecke und das zu haltende Tempo\n• Straßenlimits für Blitzer in fast ganz Europa; Frankreich: amtliche Liste\n• Einreise: übliche Limits des Landes, 12 s\n• weniger Fehlwarnungen von Querstraßen\n• Englisch als Standard oder die Sprache des BMW\n• Datenbank-Updates im Auto funktionieren (die App bittet den Store um Internet)"
     },
     "pl": {
-      "description": "Ostrzeżenia offline o fotoradarach na HUD, zegarach i w mapie Waze / Google: Ukraina (oficjalna lista policji), Europa i USA (OpenStreetMap), 8 języków, comiesięczna aktualizacja baz.\n\nNowości w 0.8.0:\n• czerwony od prędkości, przy której fotoradar danego kraju zwykle karze (UK, 30 mph: od 35), a nie wszędzie od +20 km/h\n• 0.7.0: Wielka Brytania: fotoradar bez limitu w bazie bierze go z drogi, gdy jest jednoznaczny („~” na stronie aplikacji)"
+      "description": "Ostrzeżenia offline o fotoradarach na HUD, zegarach i w mapie Waze / Google: Ukraina (oficjalna lista policji), Europa i USA (OpenStreetMap), 8 języków, aktualizacja baz co dwa tygodnie.\n\nNowości w 0.9.0:\n• odcinkowy pomiar prędkości: twoja średnia, ile zostało i jaką prędkość trzymać\n• limity dróg dla fotoradarów w większości Europy; Francja: oficjalna lista\n• wjazd do kraju: zwykłe limity przez 12 s\n• mniej fałszywych ostrzeżeń z dróg poprzecznych\n• domyślnie angielski albo język BMW\n• aktualizacja baz w aucie działa (aplikacja prosi Store o internet)"
     },
     "fr": {
-      "description": "Alertes radars hors ligne au HUD, au combiné et dans la carte Waze / Google : Ukraine (liste officielle de la police), Europe et États-Unis (OpenStreetMap), 8 langues, bases mises à jour chaque mois.\n\nNouveautés de la 0.8.0 :\n• rouge à partir de la vitesse où un radar du pays verbalise en général (R.-U., 30 mph : dès 35), et non plus partout à +20 km/h\n• 0.7.0: Royaume-Uni : un radar sans limite dans la base prend celle de sa route, si elle est claire (« ~ » sur la page de l'application)"
+      "description": "Alertes radars hors ligne au HUD, au combiné et dans la carte Waze / Google : Ukraine (liste officielle de la police), Europe et États-Unis (OpenStreetMap), 8 langues, bases mises à jour toutes les 2 semaines.\n\nNouveautés de la 0.9.0 :\n• radars tronçons (hors France) : votre moyenne, la distance restante, la vitesse à tenir\n• limites des routes dans presque toute l'Europe ; France : liste officielle\n• entrée dans un pays : ses limites usuelles, 12 s\n• moins de fausses alertes des routes transversales\n• anglais par défaut, ou la langue de la BMW\n• la mise à jour des bases fonctionne en voiture (l'application demande internet au Store)"
     },
     "it": {
-      "description": "Avvisi autovelox offline sull'HUD, sul quadro e nella mappa Waze / Google: Ucraina (elenco ufficiale della polizia), Europa e USA (OpenStreetMap), 8 lingue, database aggiornati ogni mese.\n\nNovità della 0.8.0:\n• rosso dalla velocità a cui un autovelox di quel Paese di solito multa (UK, 30 mph: da 35), non più ovunque a +20 km/h\n• 0.7.0: Regno Unito: un autovelox senza limite nel database prende quello della strada, se è chiaro («~» nella pagina dell'app)"
+      "description": "Avvisi autovelox offline sull'HUD, sul quadro e nella mappa Waze / Google: Ucraina (elenco ufficiale della polizia), Europa e USA (OpenStreetMap), 8 lingue, database aggiornati ogni due settimane.\n\nNovità della 0.9.0:\n• tratti a velocità media: la tua media, la distanza che resta e la velocità da tenere\n• limiti delle strade in quasi tutta Europa; Francia: elenco ufficiale\n• ingresso in un Paese: i limiti abituali, 12 s\n• meno falsi avvisi dalle strade che incrociano\n• inglese predefinito, o la lingua della BMW\n• l'aggiornamento dei database in auto funziona (l'app chiede internet allo Store)"
     },
     "es": {
-      "description": "Avisos de radares sin conexión en el HUD, el cuadro y dentro del mapa de Waze / Google: Ucrania (lista oficial de la policía), Europa y EE. UU. (OpenStreetMap), 8 idiomas, bases actualizadas cada mes.\n\nNovedades de la 0.8.0:\n• rojo desde la velocidad a la que un radar de ese país suele multar (RU, 30 mph: desde 35), ya no en todas partes a +20 km/h\n• 0.7.0: Reino Unido: un radar sin límite en la base toma el de su vía, si está claro («~» en la página de la app)"
+      "description": "Avisos de radares sin conexión en el HUD, el cuadro y dentro del mapa de Waze / Google: Ucrania (lista oficial de la policía), Europa y EE. UU. (OpenStreetMap), 8 idiomas, bases actualizadas cada dos semanas.\n\nNovedades de la 0.9.0:\n• radares de tramo: tu media, lo que queda y la velocidad que mantener\n• límites de las vías en casi toda Europa; Francia: lista oficial\n• al entrar en un país: sus límites habituales, 12 s\n• menos avisos falsos de vías que cruzan\n• inglés por defecto, o el idioma del BMW\n• la actualización de las bases en el coche funciona (la app pide internet a la Store)"
     },
     "cs": {
-      "description": "Offline varování před radary na HUD, přístrojích a v mapě Waze / Google: Ukrajina (oficiální seznam policie), Evropa a USA (OpenStreetMap), 8 jazyků, měsíční aktualizace databází.\n\nNovinky ve 0.8.0:\n• červená od rychlosti, při které radar dané země obvykle pokutuje (UK, 30 mph: od 35), už ne všude od +20 km/h\n• 0.7.0: Velká Británie: radar bez limitu v databázi převezme limit silnice, je-li jednoznačný („~“ na stránce aplikace)"
+      "description": "Offline varování před radary na HUD, přístrojích a v mapě Waze / Google: Ukrajina (oficiální seznam policie), Evropa a USA (OpenStreetMap), 8 jazyků, aktualizace databází každé dva týdny.\n\nNovinky ve 0.9.0:\n• úsekové měření: váš průměr, zbývající vzdálenost a rychlost, kterou držet\n• limity silnic pro radary ve většině Evropy; Francie: oficiální seznam\n• vjezd do země: její obvyklé limity, 12 s\n• méně falešných varování z křížících silnic\n• výchozí angličtina, nebo jazyk BMW\n• aktualizace databází v autě funguje (aplikace žádá Store o internet)"
     }
   },
-  "version": "0.8.0",
+  "version": "0.9.0",
+  "internet": true,
   "vendor": "custom",
   "loggingId": "OASC",
   "iconGlyph": "CAM",
@@ -39,6 +40,11 @@
   "signals": {
     "de.bmw.infotainment.vehicle.Vehicle2": {
       "statusCarSpeed2": "rs"
+    },
+    "de.bmw.infotainment.hmi.hmicontext.HMIContext": {
+      "_optional": "мова інтерфейсу BMW",
+      "_instances": "HMI_CID",
+      "currentDisplayLanguage": "rs"
     },
     "org.genivi.am.commandinterface.CommandControl": {
       "_optional": "звук попередження і розвідка аудіосистеми",
@@ -135,11 +141,15 @@
       "key": "lang",
       "label": "Мова / Language",
       "type": "choice",
-      "default": "auto",
+      "default": "en",
       "options": [
         [
           "auto",
           "Автоматично (мова країни)"
+        ],
+        [
+          "car",
+          "Як у BMW"
         ],
         [
           "uk",
@@ -535,8 +545,14 @@
       "default": true
     },
     {
+      "key": "border",
+      "label": "Нагадування на в'їзді в країну",
+      "type": "bool",
+      "default": true
+    },
+    {
       "key": "autoUpdate",
-      "label": "Оновлювати бази раз на місяць",
+      "label": "Оновлювати бази раз на два тижні",
       "type": "bool",
       "default": true
     },

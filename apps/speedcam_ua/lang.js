@@ -46,6 +46,13 @@ const T = {
         'brak sygnału GPS (garaż, tunel?) · ostatnia pozycja {age}', 'pas de signal GPS (garage, tunnel ?) · dernière position {age}', 'nessun segnale GPS (garage, galleria?) · ultima posizione {age}',
         'sin señal GPS (garaje, túnel?) · última posición {age}', 'žádný signál GPS (garáž, tunel?) · poslední poloha {age}'],
     test_look: ['тест: дивіться на HUD і приладку', 'test: look at the HUD and the cluster', 'Test: auf HUD und Kombiinstrument schauen', 'test: spójrz na HUD i zegary', 'test : regardez le HUD et le combiné', 'test: guarda HUD e quadro strumenti', 'prueba: mire el HUD y el cuadro', 'test: podívejte se na HUD a přístroje'],
+    town: ['місто', 'town', 'Ort', 'miasto', 'ville', 'città', 'ciudad', 'obec'],
+    road: ['траса', 'road', 'Straße', 'droga', 'route', 'strada', 'carretera', 'silnice'],
+    motorway: ['автострада', 'motorway', 'Autobahn', 'autostrada', 'autoroute', 'autostrada', 'autopista', 'dálnice'],
+    cams_ok: ['камери: попереджаю', 'cameras: warnings on', 'Blitzer: Warnung an', 'fotoradary: ostrzegam', 'radars : alertes actives', 'autovelox: avvisi attivi', 'radares: avisos activos', 'radary: varování zapnuto'],
+    cams_zones: ['камери: лише зони', 'cameras: zones only', 'Blitzer: nur Zonen', 'fotoradary: tylko strefy', 'radars : zones seulement', 'autovelox: solo zone', 'radares: solo zonas', 'radary: jen zóny'],
+    cams_banned: ['камери: вимкнено, закон', 'cameras: off by law', 'Blitzer: aus, Gesetz', 'fotoradary: wył., prawo', 'radars : coupé, loi', 'autovelox: off, legge', 'radares: apagado, ley', 'radary: vypnuto, zákon'],
+    in_section: ['середня {v}, ліміт {l}, лишилося {d}', 'average {v}, limit {l}, {d} left', 'Schnitt {v}, Limit {l}, noch {d}', 'średnia {v}, limit {l}, zostało {d}', 'moyenne {v}, limite {l}, reste {d}', 'media {v}, limite {l}, mancano {d}', 'media {v}, límite {l}, faltan {d}', 'průměr {v}, limit {l}, zbývá {d}'],
     in_dist: ['через {d}, ліміт {l} · {label}', 'in {d}, limit {l} · {label}', 'in {d}, Limit {l} · {label}', 'za {d}, limit {l} · {label}', 'dans {d}, limite {l} · {label}', 'tra {d}, limite {l} · {label}', 'a {d}, límite {l} · {label}', 'za {d}, limit {l} · {label}'],
     in_zone: ['зона контролю · {label}', 'control zone · {label}', 'Kontrollzone · {label}', 'strefa kontroli · {label}', 'zone de danger · {label}', 'zona di controllo · {label}', 'zona de control · {label}', 'zóna kontroly · {label}'],
     none_near: ['немає поруч (за поїздку: {n})', 'none nearby ({n} this drive)', 'keiner in der Nähe ({n} auf dieser Fahrt)', 'brak w pobliżu (w tej jeździe: {n})', 'aucun à proximité ({n} ce trajet)', 'nessuno vicino ({n} in questo viaggio)', 'ninguno cerca ({n} en este viaje)', 'žádný poblíž (za jízdu: {n})'],
@@ -125,6 +132,7 @@ const SETTINGS = {
     lang: {
         label: ['Мова / Language', 'Language / Мова', 'Sprache / Language', 'Język / Language', 'Langue / Language', 'Lingua / Language', 'Idioma / Language', 'Jazyk / Language'],
         auto: ['Автоматично (мова країни)', 'Automatic (the country\'s language)', 'Automatisch (Landessprache)', 'Automatycznie (język kraju)', 'Automatique (langue du pays)', 'Automatico (lingua del paese)', 'Automático (idioma del país)', 'Automaticky (jazyk země)'],
+        car: ['Як у BMW', 'Same as the BMW', 'Wie im BMW', 'Tak jak w BMW', 'Comme la BMW', 'Come la BMW', 'Como el BMW', 'Stejně jako BMW'],
     },
     enabled: { label: ['Попередження про камери', 'Camera warnings', 'Blitzer-Warnungen', 'Ostrzeżenia o fotoradarach', 'Alertes radars', 'Avvisi autovelox', 'Avisos de radares', 'Varování před radary'] },
     showWhen: {
@@ -204,6 +212,7 @@ const SETTINGS = {
     hudY: { label: ['Висота на HUD (+ вище, - нижче)', 'Height on the HUD (+ up, - down)', 'Höhe im HUD (+ höher, - tiefer)', 'Wysokość na HUD (+ wyżej, - niżej)',
         'Hauteur au HUD (+ plus haut, - plus bas)', 'Altezza sull\'HUD (+ su, - giù)', 'Altura en el HUD (+ arriba, - abajo)', 'Výška na HUD (+ výš, - níž)'] },
     hudBright: { label: ['Яскравість на HUD', 'HUD brightness', 'HUD-Helligkeit', 'Jasność HUD', 'Luminosité du HUD', 'Luminosità HUD', 'Brillo del HUD', 'Jas HUD'] },
+    border: { label: ['Нагадування на в\'їзді в країну', 'Reminder when entering a country', 'Hinweis bei der Einreise', 'Przypomnienie po wjeździe do kraju', 'Rappel à l\'entrée d\'un pays', 'Promemoria all\'ingresso in un Paese', 'Recordatorio al entrar en un país', 'Připomenutí při vjezdu do země'] },
     nightDim: { label: ['Вночі тьмяніше (за сонцем)', 'Dimmer at night (by the sun)', 'Nachts dunkler (nach der Sonne)', 'W nocy ciemniej (wg słońca)', 'Plus sombre la nuit (selon le soleil)', 'Più tenue di notte (secondo il sole)', 'Más tenue de noche (según el sol)', 'V noci tlumeněji (podle slunce)'] },
     // the last row of the settings: where the app comes from (a text, not a switch)
     ukraine: {
@@ -213,7 +222,7 @@ const SETTINGS = {
             'La Russie est l\'agresseur. Soutenez l\'Ukraine : u24.gov.ua', 'La Russia è l\'aggressore. Sostieni l\'Ucraina: u24.gov.ua',
             'Rusia es el agresor. Apoya a Ucrania: u24.gov.ua', 'Rusko je agresor. Podpořte Ukrajinu: u24.gov.ua'],
     },
-    autoUpdate: { label: ['Оновлювати бази раз на місяць', 'Update the databases monthly', 'Datenbanken monatlich aktualisieren', 'Aktualizuj bazy co miesiąc', 'Mettre à jour les bases chaque mois', 'Aggiorna i database ogni mese', 'Actualizar las bases cada mes', 'Aktualizovat databáze měsíčně'] },
+    autoUpdate: { label: ['Оновлювати бази раз на два тижні', 'Update the databases every two weeks', 'Datenbanken alle zwei Wochen aktualisieren', 'Aktualizuj bazy co dwa tygodnie', 'Mettre à jour les bases toutes les 2 semaines', 'Aggiorna i database ogni due settimane', 'Actualizar las bases cada dos semanas', 'Aktualizovat databáze každé dva týdny'] },
 };
 
 const idx = (lang) => Math.max(0, LANGS.indexOf(lang));
@@ -221,6 +230,9 @@ const idx = (lang) => Math.max(0, LANGS.indexOf(lang));
 // "automatic": the language of the country the car is in (its pack); English where none of the eight is spoken
 const BY_COUNTRY = { ua: 'uk', de: 'de', at: 'de', ch: 'de', li: 'de', lu: 'de', pl: 'pl', fr: 'fr', mc: 'fr', be: 'fr', it: 'it', sm: 'it',
     es: 'es', ad: 'es', cz: 'cs', sk: 'cs' };
+const BY_CAR = { UKRAINISCH: 'uk', DEUTSCH: 'de', POLNISCH: 'pl', FRANZOESISCH: 'fr', ITALIENISCH: 'it', SPANISCH: 'es', TSCHECHISCH: 'cs' };
+/** The head unit's display language (HMIContext, e.g. "SPANISCH__US"); English for one the app does not speak. */
+function forCar(v) { return BY_CAR[String(v).split('__')[0]] || 'en'; }
 function forCountry(code, fallback) { return code ? BY_COUNTRY[code] || 'en' : fallback || 'uk'; }
 
 function fill(s, v) {
@@ -251,4 +263,4 @@ function settings(schema, lang) {
     return schema;
 }
 
-module.exports = { LANGS, NATIVE, T, SETTINGS, make, settings, fill, forCountry, BY_COUNTRY };
+module.exports = { LANGS, NATIVE, T, SETTINGS, make, settings, fill, forCountry, forCar, BY_COUNTRY };

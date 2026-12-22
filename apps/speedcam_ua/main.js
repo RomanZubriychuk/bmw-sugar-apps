@@ -4,7 +4,7 @@
  * official list), Europe and the USA (OpenStreetMap), in eight languages.
  *
  * Runs in the background from start-up (app.json "autostart"): the car's position from its own navigation
- * (position.js), the camera packs built in and updated once a month (packs.js, updater.js), the warning logic
+ * (position.js), the camera packs built in and updated every two weeks (packs.js, updater.js), the warning logic
  * (alerts.js), the picture on the HUD / cluster through cluster-render (overlay.js) and a chime (chime.js).
  * Where a country does not allow camera warnings while driving, they are off unless the owner switches them on
  * (setting "banned"); in France only a danger zone is shown, never the camera's place.
@@ -16,7 +16,10 @@ const path = require('path');
 const mgu = require('./kit/mgu');
 const { PositionSource, mono } = require('./position');
 const { CarLimit } = require('./car_limit');
+const { isFine, example } = require('./fines');
 const { AlertEngine } = require('./alerts');
+const { Sections, hold } = require('./sections');
+const { Border, LIMITS: USUAL } = require('./borders');
 const { Overlay } = require('./overlay');
 const { Packs } = require('./packs');
 const { Updater } = require('./updater');
@@ -35,17 +38,32 @@ try { LIMITS = require('./limit_candidates'); } catch (e) { LIMITS = { list: [],
 const W = 1600, H = 520;
 const SPEED = { iface: 'de.bmw.infotainment.vehicle.Vehicle2', field: 'statusCarSpeed2', factor: 0.015625, invalid: 65535 };
 const BUTTONS = { BTN_TEST: 'btn_test', BTN_DB: 'btn_db', BTN_SOUND: 'btn_sound', BTN_AUDIO: 'btn_audio', BTN_SETTINGS: 'btn_settings' };
+const BORDER_MS = 12000;
 const GROUPS = ['ua', 'eu', 'us'];
 
-/** A made-up camera run for the test button: 800 m to 0 in 12 s, then 2 s past it. */
+/** A made-up camera run for the test button: 800 m to 0 in 8 s, then an average speed section for 6 s (not where only zones may be told). */
 function testAlert(test, speed, tr) {
     const t = (Date.now() - test.t0) / 1000;
-    const dist = Math.max(0, 800 - t * 800 / 12);
     // parked: every step of a warning in turn (quiet, near, over, far over), for the styles that have them
-    const sp = speed > 5 ? Math.round(speed) : t < 7 ? 45 : t < 10 ? 56 : 72;
-    const a = { id: -1, dist: Math.round(dist / 10) * 10, limit: 50, speed: sp, over: sp > 70 ? 2 : sp > 50 ? 1 : 0, label: tr('test_label'), units: 'kmh', zone: false };
-    if (!(speed > 5)) a.stage = t < 4 ? 'far' : 'near';
+    const ex = example(test.iso, test.units);
+    if (t >= 8 && test.sections) {
+        const s = { len: 3000, left: 3000 - (t - 7) * 280, avg: ex.speeds[t < 10 ? 0 : t < 12 ? 1 : 2] };
+        return { id: -1, section: true, len: s.len, dist: Math.round(s.left / 10) * 10, limit: ex.limit, speed: Math.round(s.avg), over: t < 10 ? 0 : t < 12 ? 1 : 2,
+            hold: hold(s, ex.limit), label: tr('test_label'), zone: false, units: test.units };
+    }
+    const dist = Math.max(0, 800 - t * 100);
+    const sp = speed > 5 ? speed : ex.speeds[t < 4 ? 0 : t < 6 ? 1 : 2];
+    const a = { id: -1, dist: Math.round(dist / 10) * 10, limit: ex.limit, speed: Math.round(sp), over: isFine(sp, ex.limit, test.iso) ? 2 : sp > ex.limit ? 1 : 0,
+        label: tr('test_label'), units: test.units, zone: false };
+    if (!(speed > 5)) a.stage = t < 2 ? 'far' : 'near';
     return a;
+}
+
+/** The warning while an average speed section is driven: the average in the speed's place, the way left as the distance. */
+function sectionAlert(s, eng) {
+    const c = s.section;
+    return { id: c.id, cam: c, section: true, len: s.len, dist: Math.round(s.left / 10) * 10, limit: c.limit, speed: Math.round(s.avg), over: eng._over(s.avg, c.limit, c.iso),
+        hold: hold(s, c.limit), label: c.label, zone: false, units: c.units };
 }
 
 /** Everything that runs with or without the page. */
@@ -57,7 +75,10 @@ function background(bg) {
     // next start, so the page does not come up in another language before the first fix)
     const langFile = bg.dataDir ? path.join(bg.dataDir, 'lang.txt') : null;
     try { st.autoLang = fs.readFileSync(langFile, 'utf8').trim() || null; } catch (e) { st.autoLang = null; }
-    const curLang = () => (settings.get('lang') === 'auto' || !settings.get('lang') ? st.autoLang || 'uk' : settings.get('lang'));
+    const curLang = () => {
+        const l = settings.get('lang');
+        return l === 'car' ? st.carLang || 'en' : l === 'auto' || !l ? st.autoLang || 'uk' : l;
+    };
     const tr = () => lang.make(curLang());
     // the settings in that language; the "Made in Ukraine" row is a text, its value set here (never a choice)
     const applyLang = (l) => {
@@ -84,10 +105,19 @@ function background(bg) {
     };
     if (signals && signals.watch) Promise.resolve(signals.watch(SPEED.iface, '1', handlers, log)).catch((e) => log.warn('speed: ' + e));
 
+    if (signals && signals.watch) {
+        Promise.resolve(signals.watch('de.bmw.infotainment.hmi.hmicontext.HMIContext', 'HMI_CID', {
+            currentDisplayLanguage: (v) => { log.info('car language: ' + v); st.carLang = lang.forCar(v); langCheck(); },
+        }, log)).catch((e) => log.warn('car language: ' + e));
+    }
+
     const pos = new PositionSource(signals, log, CANDS.list).start();
     // the speed limit the car shows itself: our sign leaves the HUD while it says the same ("hudLimit")
     const carLimit = new CarLimit(signals, log, LIMITS.list).start();
     const eng = new AlertEngine([], () => ({ lead: settings.get('lead'), minWarn: settings.get('minWarn'), maxWarn: 1200, tolerance: settings.get('tolerance') }));
+
+    const sections = new Sections();
+    const border = new Border(bg.dataDir ? path.join(bg.dataDir, 'country.txt') : null);
 
     // the packs in use: the chosen ones + (automatic) the ones where the car is; looked at every 30 s and every 2 km
     const refreshPacks = (force) => {
@@ -97,10 +127,18 @@ function background(bg) {
             const al = lang.forCountry(here);
             if (al !== st.autoLang) { st.autoLang = al; try { if (langFile) fs.writeFileSync(langFile, al); } catch (e) { /* read-only */ } langCheck(); }
         }
+        const entered = here ? border.at(here, mono()) : null;
+        if (entered && settings.get('border') !== false) {
+            const m = packs.meta(entered), legal = m.legal === 'banned' && settings.get('banned') === 'on' ? 'ok' : m.legal;
+            st.entered = { t: mono(), id: 'country:' + entered, country: { name: packName(m, tr()), limits: USUAL[entered], units: m.units, legal }, dist: 0, over: 0 };
+            log.info('entered ' + entered);
+        }
         const codes = packs.active(st.fix);
         if (!force && codes.join() === st.codes.join()) return;
         const list = packs.cameras(codes);
         eng.setCameras(list);
+        // where only danger zones may be told (France), a section would give its cameras away
+        sections.set(packs.sections(codes).filter((s) => s.legal !== 'zones'));
         st.codes = codes;
         st.count = list.length;
         log.info('packs in use: ' + (codes.join(', ') || 'none') + ' (' + list.length + ' cameras)');
@@ -168,6 +206,8 @@ function background(bg) {
                     st.lastFixT = fix.t;
                     st.alert = eng.update(fix, speed);
                     st.heading = eng.track.heading;
+                    const sec = sections.update(fix, speed, st.heading);
+                    if (sec && (!st.alert || sec.section.cams.indexOf(st.alert.id) >= 0)) st.alert = sectionAlert(sec, eng);
                     if (st.alert && (!st.prev || st.prev.id !== st.alert.id)) { st.alerts++; log.info('camera ahead: ' + st.alert.id + ' ' + st.alert.label + ', ' + st.alert.dist + ' m'); }
                     st.prev = st.alert;
                 } else if (!settings.get('enabled') || !fix) st.alert = null;
@@ -181,17 +221,18 @@ function background(bg) {
                 // a camera with no known limit is always shown
                 if (alert && settings.get('showWhen') === 'over' && !alert.over && alert.limit > 0) alert = null;
             }
+            if (!alert && st.entered && mono() - st.entered.t < BORDER_MS && settings.get('enabled')) alert = st.entered;
             // the HUD's limit sign: left out where BMW's own HUD panel shows the same limit (or always, by choice)
             const hl = settings.get('hudLimit') || 'auto';
             st.carSame = !!alert && alert.limit > 0 && carLimit.shows(alert.limit);
             if (alert && (hl === 'hide' || (hl === 'auto' && st.carSame))) alert = Object.assign({}, alert, { noHudLimit: true });
-            // the test runs 800 m in 12 s: its bar / ring over those 800 m
-            const warn = alert && alert.id === -1 ? 800 : alert && alert.cam ? eng.warnFor(alert.cam, speed) : eng.warnDistance(speed);
+            // the test runs 800 m in 8 s: its bar / ring over those 800 m
+            const warn = alert && alert.section ? alert.len : alert && alert.id === -1 ? 800 : alert && alert.cam ? eng.warnFor(alert.cam, speed) : eng.warnDistance(speed);
             ov.show(alert, warn);
             st.shown = alert;
             // the chime: when a warning appears, and again when the speed goes over its limit
             const key = alert ? (alert.id === -1 ? 'test' + st.test.t0 : alert.id) : null;
-            if (key !== st.chimed.key) { if (key !== null) st.ding('alert'); st.chimed = { key, over: !!(alert && alert.over) }; }
+            if (key !== st.chimed.key) { if (key !== null && !alert.country) st.ding('alert'); st.chimed = { key, over: !!(alert && alert.over) }; }
             else if (alert && alert.over && !st.chimed.over) { st.chimed.over = true; st.ding('over'); }
         } catch (e) { log.warn('tick: ' + (e && e.stack || e)); }
     };
@@ -325,7 +366,12 @@ mgu.run({
         labels();
         st.onLang = labels;
         const renderDb = dbScreen(ctx, core);
-        ui.onClick('BTN_TEST', () => { st.page = null; st.test = { t0: Date.now() }; ctx.log.info('test warning'); });
+        ui.onClick('BTN_TEST', () => {
+            const m = core.packs.meta((st.fix && core.packs.here(st.fix.lat, st.fix.lon)) || st.codes[0]) || {};
+            st.page = null;
+            st.test = { t0: Date.now(), iso: m.iso, units: m.units || 'kmh', sections: m.legal !== 'zones' };
+            ctx.log.info('test warning: ' + m.iso);
+        });
         ui.onClick('BTN_SOUND', () => { st.page = 'audio'; st.ding('button'); });
         ui.onClick('BTN_AUDIO', () => { st.page = st.page === 'audio' ? null : 'audio'; });
         ui.onClick('BTN_DB', () => { renderDb(); return ui.open('DB'); });
@@ -382,11 +428,12 @@ mgu.run({
                 L(dist(n.d, u) + ' · ' + limitOf(n.cam) + ' · ' + (n.cam.legal === 'zones' ? tr('zone_hint') : n.cam.label), 760, y, 26);
             } else L('–', 760, y, 26);
             y += 46;
-            const a = st.test ? null : st.shown;
+            const a = st.test || (st.shown && st.shown.country) ? null : st.shown;
             L(tr('camera_row'), 40, y, 22, dim);
             const banned = st.banned && Date.now() - st.banned.t < 60000 ? packName(core.packs.meta(st.banned.pack), tr) : null;
             L(st.test ? tr('test_look')
                 : a && a.zone ? tr('in_zone', { label: packName(core.packs.meta(a.cam.pack), tr) })
+                    : a && a.section ? tr('in_section', { v: badge.inUnits(a.speed, unitsFor(a.cam)) + ' ' + tr(unitsFor(a.cam)), d: dist(a.dist, unitsFor(a.cam)), l: limitOf(a.cam) })
                     : a ? tr('in_dist', { d: dist(a.dist, unitsFor(a.cam)), l: limitOf(a.cam), label: a.label })
                         : banned ? tr('banned_here', { country: banned })
                             : settings.get('enabled') ? tr('none_near', { n: st.alerts }) : tr('disabled'), 250, y, 28, st.test || a ? warn : banned ? dim : '#ffffff');

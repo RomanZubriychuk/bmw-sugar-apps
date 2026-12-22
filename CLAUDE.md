@@ -15,7 +15,7 @@ docs/<id>/README.en.md in English); keep both languages in step.
   `tools/bake_fonts_i18n.py` (existing glyphs untouched; Ubuntu fonts from google/fonts `ufl/ubuntu`).
 - SpeedCam: texts in 8 languages in `apps/speedcam_ua/lang.js` (unit test checks every entry); countries and legal
   modes in `tools/speedcam_ua/countries.py`; camera packs built by `tools/speedcam_ua/build_packs.py`.
-- The workflow `.github/workflows/camera-packs.yml` rebuilds the packs monthly and **commits to `main`**; merge
+- The workflow `.github/workflows/camera-packs.yml` rebuilds the packs every two weeks and **commits to `main`**; merge
   `origin/main` into `dev` before working, so pack updates don't conflict. Pushing to branch `actions/packs` runs it
   there (testing the workflow).
 - Work on `dev`; merge to `main` only when asked. Before moving `main` past a version that worked in the car, keep it as

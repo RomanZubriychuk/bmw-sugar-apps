@@ -1,1 +1,9 @@
-[{"bbox": null, "code": "sm", "count": 0, "en": "San Marino", "fetched": "2026-11-21", "group": "eu", "iso": "SM", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "San Marino", "source": "OpenStreetMap (Overpass)", "uk": "Сан-Марино", "units": "kmh", "updated": "2026-11-21"}]
+[{"bbox": [43.945791, 12.455452, 43.982847, 12.491086], "code": "sm", "count": 8, "en": "San Marino", "fetched": "2026-12-22", "group": "eu", "iso": "SM", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "San Marino", "source": "OpenStreetMap (Overpass)", "uk": "Сан-Марино", "units": "kmh", "updated": "2026-12-22"},
+["o14493135933", 43.972155, 12.47478, 50, "San Marino", null, 0, 33],
+["o14497534565", 43.95612, 12.462092, 50, "San Marino", null, 0, 95],
+["o14497534566", 43.966334, 12.473644, 70, "San Marino", null, 0, 51],
+["o14497534567", 43.946232, 12.45579, 70, "San Marino", null, 0, 37],
+["o14497534568", 43.945791, 12.455452, 70, "San Marino", null],
+["o14497534569", 43.982847, 12.491086, 50, "San Marino", null, 0, 37],
+["o14497534570", 43.95537, 12.45848, 50, "San Marino", null, 0, 64],
+["o2354052819", 43.966079, 12.47304, 70, "San Marino", null, 0, 52]]

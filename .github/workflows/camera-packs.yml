@@ -1,13 +1,13 @@
-# Monthly: rebuilds the camera packs (Ukraine from the Patrol Police, Europe and the USA from OpenStreetMap),
+# Every two weeks: rebuilds the camera packs (Ukraine from the Patrol Police, Europe and the USA from OpenStreetMap),
 # commits them to apps/speedcam_ua/packs/, publishes the index as a release asset (its download count ~ cars using
-# the app) and writes docs/speedcam_ua/STATS.md. The app in the car downloads the packs that changed, once a month
+# the app) and writes docs/speedcam_ua/STATS.md. The app in the car downloads the packs that changed, every two weeks
 # (apps/speedcam_ua/updater.js), so no new app version is needed for new cameras.
 # Free for a public repository; a few minutes a month of the free allowance for a private one.
 name: camera packs
 
 on:
   schedule:
-    - cron: '17 3 2-7 * *'        # the 2nd to the 7th of every month, 03:17 UTC: a busy Overpass leaves packs for the next day
+    - cron: '17 3 2-7,16-21 * *'  # from the 2nd and the 16th of every month, six days each, 03:17 UTC: a busy Overpass leaves packs for the next day
   workflow_dispatch: {}
   push:
     branches: ['actions/packs']   # push to this branch to build the packs there (testing the workflow)
@@ -32,7 +32,7 @@ jobs:
         continue-on-error: true
         run: python3 -u tools/speedcam_ua/import_cameras.py --fetch && python3 tools/speedcam_ua/gen_app_data.py
       - name: Packs
-        run: python3 -u tools/speedcam_ua/build_packs.py --minutes 90 --fresh-days 20
+        run: python3 -u tools/speedcam_ua/build_packs.py --minutes 90 --fresh-days 10
       - name: Tests
         run: python3 test/speedcam_ua/packs_test.py && python3 test/speedcam_ua/stats_test.py
       - name: Commit
@@ -59,7 +59,7 @@ jobs:
             if gh release view "$TAG" >/dev/null 2>&1; then TAG="$TAG-$(date -u +%H%M)"; fi
             gh release create "$TAG" apps/speedcam_ua/packs/index.json --target "$(git rev-parse HEAD)" --latest \
               --title "Camera packs $(date -u +%Y-%m-%d)" \
-              --notes "The monthly camera databases of SpeedCam: $(python3 -c "import json;i=json.load(open('apps/speedcam_ua/packs/index.json'));print(len(i['packs']),'packs,',sum(p['count'] or 0 for p in i['packs'].values()),'cameras')"). Cars read index.json from here; its download count is the rough number of cars using the app (docs/speedcam_ua/STATS.md). Data: police of Ukraine; (c) OpenStreetMap contributors, ODbL."
+              --notes "The camera databases of SpeedCam: $(python3 -c "import json;i=json.load(open('apps/speedcam_ua/packs/index.json'));print(len(i['packs']),'packs,',sum(p['count'] or 0 for p in i['packs'].values()),'cameras')"). Cars read index.json from here; its download count is the rough number of cars using the app (docs/speedcam_ua/STATS.md). Data: police of Ukraine; (c) OpenStreetMap contributors, ODbL."
           fi
       - name: Stats
         if: github.ref == 'refs/heads/main'

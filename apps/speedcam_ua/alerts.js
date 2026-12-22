@@ -22,6 +22,7 @@ const HEAD_MIN_M = 12;          // a heading from fixes this far apart (GPS nois
 const AHEAD_DEG = 30;           // within this of the heading: ahead
 const AHEAD_NEAR_DEG = 60;      // ... closer than NEAR_M
 const NEAR_M = 200;
+const CROSS_DEG = 60;           // the camera's road is more than this across the heading: another road
 const PASS_M = 90;              // closer than this, then further again: passed
 const COOL_MS = 120000;         // a passed camera is quiet this long
 const PAIR_M = 200;             // ... and so are the cameras this close to it (the other carriageway's, 70 such pairs)
@@ -43,6 +44,13 @@ class Track {
         if (this.heading !== null && fix.t - this.headingT > 20000) this.heading = null;
         return this.heading;
     }
+}
+
+/** Is the camera on a road that crosses the car's? Only where the pack knows that road's course. */
+function crossing(cam, heading) {
+    if (typeof cam.course !== 'number') return false;
+    const d = Math.abs(geo.angleDiff(heading, cam.course));
+    return d > CROSS_DEG && d < 180 - CROSS_DEG;
 }
 
 class AlertEngine {
@@ -124,6 +132,7 @@ class AlertEngine {
             if (this.cool.has(c.id) || n.d > this.warnFor(c, speed)) continue;
             const diff = Math.abs(geo.angleDiff(heading, geo.bearing(fix.lat, fix.lon, c.lat, c.lon)));
             if (diff > (n.d < NEAR_M ? AHEAD_NEAR_DEG : AHEAD_DEG)) continue;
+            if (crossing(c, heading)) continue;
             this.active = { cam: c, minD: n.d, lastD: n.d, growing: 0 };
             return this._alert(this.active, speed);
         }

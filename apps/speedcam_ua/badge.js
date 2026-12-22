@@ -14,6 +14,8 @@
  * Every kind: the speed-limit sign (red ring, white disc, the limit), the distance (m / km, or ft / mi with mph), the
  * car's speed (white within the limit, amber over it, red and blinking past the fine threshold) and a bar that runs
  * out at the camera. A danger zone (France: alert.zone) shows the zone instead of the distance, and no bar.
+ * Entering a country (alert.country): its usual limits, one look in every style.
+ * An average speed section (alert.section): one look in every style, the average so far as "Ø 52" and the way left.
  * Text in any of the app's languages: the kit picks its "cyrillic" atlas for Cyrillic, the Latin atlases carry the
  * European letters (tools/bake_fonts_i18n.py).
  * Plain Node 8.
@@ -180,6 +182,45 @@ function drawCard(cv, alert, opts) {
     return cv;
 }
 
+/** Entering a country (alert.country: { name, limits, units, legal }): its usual limits as three signs, and what the app does there. */
+function drawCountry(cv, a, kind, opts) {
+    const W = cv.w, H = cv.h, tr = opts.tr || lang.make('uk'), c = a.country, hud = kind === 'hud', wide = kind === 'map';
+    if (!hud) { cv.roundRect(0, 0, W, H, 22, CARD); cv.strokeRoundRect(1, 1, W - 2, H - 2, 21, 2, [60, 64, 72, 255]); }
+    const pad = hud ? 4 : 20, r = wide ? 34 : hud ? 32 : 36, top = wide ? 30 : hud ? 24 : 32, textW = wide ? 280 : W - 2 * pad;
+    cv.text(fit(cv, c.name, hud ? 24 : 28, textW), pad, wide ? 58 : top, hud ? 24 : 28, WHITE, { font: 'bold', literal: true });
+    cv.text(fit(cv, tr(c.units) + ' · ' + tr('cams_' + c.legal), hud ? 17 : 19, textW), pad, wide ? 90 : H - (hud ? 4 : 14), hud ? 17 : 19, GREY, { literal: true });
+    const x0 = wide ? 320 : pad, step = (W - pad - x0) / 3, cy = wide ? 50 : top + r + 8;
+    ['town', 'road', 'motorway'].forEach((k, i) => {
+        const cx = x0 + step * (i + 0.5);
+        if (c.limits[i]) sign(cv, cx, cy, r, c.limits[i]);
+        else cv.text('–', cx, cy + 10, 36, GREY, { font: 'bold', align: 'center', literal: true });
+        cv.text(tr(k), cx, cy + r + 18, 16, GREY, { align: 'center', literal: true });
+    });
+    return cv;
+}
+
+/** An average speed section: the sign, the average ("Ø 52 mph"), the way left, its bar and the most to drive to end within the limit ("max 46"). */
+function drawSection(cv, a, kind, opts) {
+    const W = cv.w, H = cv.h, tr = opts.tr || lang.make('uk'), u = unitsOf(a, opts), hud = kind === 'hud';
+    if (!hud) { cv.roundRect(0, 0, W, H, 22, CARD); cv.strokeRoundRect(1, 1, W - 2, H - 2, 21, 4, a.over ? speedColour(a) : [60, 64, 72, 255]); }
+    const r = kind === 'map' ? 50 : hud ? 56 : 60, left = hud ? 4 : 18;
+    const x0 = opts.noLimit ? left : left + 2 * r + 18, right = W - (hud ? 4 : 20);
+    if (!opts.noLimit) sign(cv, left + r, H / 2 - (hud ? 5 : 0), r, inUnits(a.limit, u));
+    const base = kind === 'map' ? 58 : hud ? 60 : 72, size = kind === 'map' ? 52 : hud ? 56 : 62;
+    let x = x0 + cv.text('Ø', x0, base, Math.round(size * 0.62), GREY, { font: 'bold', literal: true }) + 8;
+    if (!(a.over === 2 && opts.blink)) {
+        x += cv.text(String(inUnits(a.speed, u)), x, base, size, speedColour(a, WHITE), { font: 'num', literal: true }) + 6;
+        cv.text(tr(u), x, base, 20, GREY, { literal: true });
+    }
+    const d = fmtDist(a.dist, u, tr), y2 = base + (kind === 'map' ? 34 : 40);
+    if (a.hold) cv.text('max ' + Math.floor((u === 'mph' ? a.hold / MPH : a.hold) + 0.01), right, y2, 26, AMBER, { font: 'bold', align: 'right', literal: true });
+    const icon = !hud || !a.hold;
+    if (icon) camera(cv, x0, y2 - 22, 24, RED, hud ? [0, 0, 0, 255] : CARD);
+    cv.text(d.v + ' ' + d.u, x0 + (icon ? 44 : 0), y2, 26, WHITE, { literal: true });
+    bar(cv, x0, H - (kind === 'map' ? 22 : 26), right - x0, 8, Math.max(0, Math.min(1, a.dist / (opts.warnDist || a.len))), a, [80, 80, 80, 255]);
+    return cv;
+}
+
 /**
  * opts: { warnDist, blink, tr, units, noSpeed, noLimit (the last two: the HUD only), style ('classic' | 'bmw' |
  * 'minimal', styles.js), phase (0..1, the bmw style's breathing) }.
@@ -188,6 +229,8 @@ function draw(alert, kind, opts) {
     opts = opts || {};
     const sz = SIZE[kind] || SIZE.hud;
     const cv = new Canvas(sz[0], sz[1]).clear([0, 0, 0, 0]);
+    if (alert.country) return drawCountry(cv, alert, kind, opts);
+    if (alert.section) return drawSection(cv, alert, kind, opts);
     if (opts.style === 'camera' && kind === 'hud') return styles.draw(cv, alert, 'hud', Object.assign({}, opts, { tr: opts.tr || lang.make('uk') }), HELP);
     if (opts.style && styles.has(opts.style)) {
         return styles.draw(cv, alert, kind === 'map' || kind === 'cluster' ? kind : 'hud', Object.assign({}, opts, { tr: opts.tr || lang.make('uk') }), HELP);

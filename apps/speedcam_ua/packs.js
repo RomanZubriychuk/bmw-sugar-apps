@@ -3,7 +3,7 @@
  * packs.js - the camera databases: one pack per country (Ukraine, Europe) or US state.
  *
  * Two places: the packs built into this app version (packs/ in the app, read through the kit's data pack) and the
- * ones the monthly update downloaded (<data folder>/packs/). For each pack the newer of the two is used.
+ * ones the update downloaded (<data folder>/packs/). For each pack the newer of the two is used.
  * Which are in use: the ones the owner chose (the "Camera databases" screen) and, with "automatic" on, the ones whose
  * area holds the car. The choice is kept in <data folder>/packs.json.
  *
@@ -12,7 +12,8 @@
  *   p.at(lat, lon)                the packs whose area holds that point
  *   p.here(lat, lon)              the one of them with the nearest camera (the country the car is in)
  *   p.active(fix)                 the codes in use now
- *   p.cameras(codes)              [{ id, lat, lon, limit, roadLimit, label, dir, pack, iso, units, legal }]
+ *   p.cameras(codes)              [{ id, lat, lon, limit, roadLimit, course, label, dir, pack, iso, units, legal }]
+ *   p.sections(codes)             the average speed sections [{ id, path, directed, cams, limit, roadLimit, label, pack, iso, units, legal }]
  *   p.toggle(code) / p.setAuto(b) the owner's choice
  * Plain Node 8.
  */
@@ -72,7 +73,7 @@ class Packs {
 
     meta(code) { return this.index[code] || null; }
 
-    /** The rows of a pack: [[id, lat, lon, limit, label, dir], ...] (the meta element dropped). */
+    /** The rows of a pack: [[id, lat, lon, limit, label, dir, 1 if the limit is the road's, the road's bearing], ...] (the meta element dropped). */
     rows(code) {
         if (this.cache.has(code)) return this.cache.get(code);
         const m = this.index[code];
@@ -102,6 +103,7 @@ class Packs {
         this.at(lat, lon).forEach((code) => {
             if (this.index[code].src === 'remote') return;
             this.rows(code).forEach((r) => {
+                if (typeof r[1] !== 'number') return;
                 const dy = r[1] - lat, dx = (r[2] - lon) * k, d = dy * dy + dx * dx;
                 if (d < bestD) { bestD = d; best = code; }
             });
@@ -131,7 +133,22 @@ class Packs {
             const m = this.index[code] || {};
             this.rows(code).forEach((r) => {
                 if (!Array.isArray(r) || typeof r[1] !== 'number') return;
-                out.push({ id: code + ':' + r[0], lat: r[1], lon: r[2], limit: r[3], roadLimit: r[6] === 1, label: r[4], dir: r[5], pack: code, iso: m.iso, units: m.units || 'kmh', legal: m.legal || 'ok' });
+                out.push({ id: code + ':' + r[0], lat: r[1], lon: r[2], limit: r[3], roadLimit: r[6] === 1, course: typeof r[7] === 'number' ? r[7] : null, label: r[4], dir: r[5], pack: code, iso: m.iso, units: m.units || 'kmh', legal: m.legal || 'ok' });
+            });
+        });
+        return out;
+    }
+
+    sections(codes) {
+        const out = [];
+        codes.forEach((code) => {
+            const m = this.index[code] || {};
+            this.rows(code).forEach((r) => {
+                if (!Array.isArray(r) || !Array.isArray(r[9])) return;
+                const path = [];
+                for (let i = 0; i + 1 < r[9].length; i += 2) path.push([r[9][i], r[9][i + 1]]);
+                out.push({ id: code + ':' + r[0], path, directed: r[7] === 1, cams: r[8].map((id) => code + ':' + id), limit: r[3], roadLimit: r[6] === 1,
+                    label: r[4], pack: code, iso: m.iso, units: m.units || 'kmh', legal: m.legal || 'ok' });
             });
         });
         return out;

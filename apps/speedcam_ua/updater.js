@@ -1,18 +1,18 @@
 'use strict';
 /**
- * updater.js - the monthly update of the camera packs, from the repository on GitHub.
+ * updater.js - the two-weekly update of the camera packs, from the repository on GitHub.
  *
- * The index comes from the latest monthly release on GitHub (releases/latest/download/index.json): GitHub counts its
+ * The index comes from the latest release on GitHub (releases/latest/download/index.json): GitHub counts its
  * downloads, and that count is the only way the authors see roughly how many cars use the app. Nothing else is sent.
  *
- * Once a month at most after a check that reached GitHub, every 6 hours while it cannot (and when the owner asks, or chooses a pack that is not here yet) it reads the index the
- * monthly GitHub workflow publishes (apps/speedcam_ua/packs/index.json on the main branch) and downloads only the
+ * Once in two weeks at most after a check that reached GitHub, every 6 hours while it cannot (and when the owner asks, or chooses a pack that is not here yet) it reads the index the
+ * GitHub workflow publishes (apps/speedcam_ua/packs/index.json on the main branch) and downloads only the
  * packs in use whose checksum changed: a few kilobytes to a few hundred. Each file is checked against its sha256
  * before it replaces the old one; anything that fails leaves the packs as they were. No internet, a private
  * repository (404) or GitHub down: the packs built into the app are used and the page says why.
  *
  *   const u = new Updater({ packs, base, dataDir, log, wanted: () => [codes] });
- *   u.start()                       checks 2 minutes after start-up, then every 6 hours whether a month has passed
+ *   u.start()                       checks 2 minutes after start-up, then every 6 hours whether two weeks have passed
  *   u.check(true)                   now -> Promise of the state
  *   u.state                         { checking, last, ok, error, updated, next }
  * Plain Node 8: https and zlib only.
@@ -23,7 +23,7 @@ const https = require('https');
 const zlib = require('zlib');
 const urlLib = require('url');
 
-const MONTH = 30 * 24 * 3600 * 1000;
+const PERIOD = 14 * 24 * 3600 * 1000;
 const FIRST_MS = 2 * 60 * 1000;
 const EVERY_MS = 6 * 3600 * 1000;
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -79,7 +79,7 @@ class Updater {
         try { fs.writeFileSync(this.file, JSON.stringify({ last: s.last, ok: s.ok, error: s.error, updated: s.updated, checked: s.checked })); } catch (e) { /* read-only */ }
     }
 
-    next() { return (this.state.last || 0) + MONTH; }
+    next() { return (this.state.last || 0) + PERIOD; }
 
     due(now) { return this.enabled() && (now || Date.now()) >= this.next(); }
 
@@ -90,7 +90,7 @@ class Updater {
         return this;
     }
 
-    /** Checks now (force) or when a month has passed; `codes`: packs to get as well (just chosen). */
+    /** Checks now (force) or when two weeks have passed; `codes`: packs to get as well (just chosen). */
     check(force, codes) {
         if (this.busy) return this.busy;
         if (!force && !this.due()) return Promise.resolve(this.state);
@@ -98,7 +98,7 @@ class Updater {
         const st = this.state;
         let reached = false;
         st.checking = true;
-        // the index: the latest monthly release first (its downloads are counted: roughly how many cars use the
+        // the index: the latest release first (its downloads are counted: roughly how many cars use the
         // app, docs/speedcam_ua/STATS.md), the copy on the main branch when that fails
         const urls = (this.indexUrl ? [this.indexUrl] : []).concat([this.base + 'index.json']);
         const getIndex = (i) => this.get(urls[i], 20000).catch((e) => {
@@ -124,7 +124,7 @@ class Updater {
             .catch((e) => { st.error = e.message; this.log.warn('update: ' + e.message); })
             .then(() => {
                 st.checking = false;
-                // a month from a check that reached GitHub; a failed one is tried again 6 hours later
+                // two weeks from a check that reached GitHub; a failed one is tried again 6 hours later
                 if (reached) st.last = Date.now();
                 st.tried = Date.now();
                 this._save();
@@ -137,4 +137,4 @@ class Updater {
     }
 }
 
-module.exports = { Updater, get, MONTH };
+module.exports = { Updater, get, PERIOD };

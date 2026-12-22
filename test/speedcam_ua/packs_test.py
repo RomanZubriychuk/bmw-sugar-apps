@@ -53,6 +53,7 @@ def fake_gb(q):
         cam(38, 52.9, -1.502, maxspeed='Variable'), cam(33, 52.91, -1.5), road(2, 52.91, maxspeed='30 mph'), road(3, 52.91005, maxspeed='50 mph'),
         cam(34, 52.92, -1.5), road(4, 52.92),
         cam(35, 52.93, -1.5), road(5, 52.93, maxspeed='70 mph', **{'maxspeed:variable': 'yes'}),
+        cam(39, 52.96, -1.5), road(9, 52.96, maxspeed='30 mph'), {'type': 'way', 'id': 10, 'tags': {'maxspeed': '30 mph'}, 'geometry': [{'lat': 52.95, 'lon': -1.5}, {'lat': 52.97, 'lon': -1.5}]},
         cam(36, 52.94, -1.5), road(6, 52.9405, maxspeed='30 mph'),
         cam(37, 52.95, -1.5), road(7, 52.95, maxspeed='30 mph'), road(8, 52.9502, maxspeed='60 mph'),
     ]}
@@ -106,10 +107,45 @@ except RuntimeError as e:
 ur.urlopen = orig
 bp.build({'gb'}, fixture=fake_gb, log=logs.append, today='2026-12-22', pause=0)
 gb = {r[0]: r for r in json.load(open(os.path.join(tmp, 'gb.json'), encoding='utf-8'))[1:]}
-ok(gb['o31'][3] == 64.4 and gb['o31'][6] == 1, 'road limit: a camera without one takes its road\'s, and says so')
-ok(gb['o32'][3] == 48.3 and len(gb['o32']) == 6, 'road limit: the camera\'s own limit wins')
-ok(all(gb[k][3] is None and len(gb[k]) == 6 for k in ('o33', 'o34', 'o35', 'o36', 'o38')),
+ok(gb['o31'][3] == 64.4 and gb['o31'][6] == 1 and gb['o31'][7] == 90, 'road limit: a camera without one takes its road\'s, and says so; the road\'s bearing')
+ok(gb['o32'][3] == 48.3 and gb['o32'][6] == 0, 'road limit: the camera\'s own limit wins')
+ok(all(gb[k][3] is None and gb[k][6:7] != [1] for k in ('o33', 'o34', 'o35', 'o36', 'o38')),
    'road limit: none when the camera says "Variable", the roads disagree, the road has none, it varies or it is too far')
 ok(gb['o37'][3] == 48.3, 'road limit: the nearest road wins over one clearly farther')
+ok(gb['o39'][3] == 48.3 and len(gb['o39']) == 7 and len(gb['o36']) == 6, 'road course: none at a junction or away from a road')
+
+# France: the official list adds what the map lacks and the limits it has not
+FR = '''Numéro de radar;Type de radar;Date de mise en service;VMA ;Latitude; Longitude
+1;ETT;x;80;+48.0;+2.0
+2;ETD;x;80;+48.1;+2.0
+3;ETFR;x;50;+48.2;+2.0
+4;ETT;x;NA;+48.3;+2.0
+5;ETT;x;90;-21.1;+55.5
+6;ETT;x;70;+48.401;+2.0'''
+cams = [['o1', 48.0001, 2.0, None, 'A', None], ['o6', 48.4, 2.0, None, 'B', None]]
+ok(bp.add_official(cams, bp.fr_cameras(FR)) == (2, 1) and cams[0][3] == 80, 'France: the camera on the map takes the official limit')
+ok([r[:4] for r in cams[2:]] == [['f2', 48.1, 2.0, None], ['f4', 48.3, 2.0, None]] and cams[1][3] is None, 'France: missing cameras added, not red lights, overseas or one 110 m off; a lorry limit is not used')
+
+# a country left out of ROAD_LIMITS keeps "no limit"; a road segment across half a country is ignored
+cam = {'type': 'node', 'id': 1, 'lat': 45.0, 'lon': 16.0, 'tags': {'highway': 'speed_camera'}}
+road = lambda lon: {'type': 'way', 'id': 2, 'tags': {'highway': 'primary', 'maxspeed': '80'}, 'geometry': [{'lat': 45.0, 'lon': 15.99}, {'lat': 45.0, 'lon': lon}]}
+one = lambda els, limits: bp.osm_rows(els, limits)[None][1][0]
+ok(one([cam, road(16.01)], True)[3] == 80 and one([cam, road(16.01)], False)[3] is None, 'the road limit only where the country is trusted')
+ok(one([cam, road(19.0)], True)[3] is None, 'a road segment of 200 km is not a road')
+
+# average speed sections: between the outer cameras, in the direction driven; its first camera added when not mapped
+line = lambda *lons: [{'lat': 52.0, 'lon': x} for x in lons]
+node = lambda i, role, lon: {'type': 'node', 'ref': i, 'role': role, 'lat': 52.0, 'lon': lon}
+way = lambda i, *lons: {'type': 'way', 'ref': i, 'role': 'section', 'geometry': line(*lons)}
+rel = lambda i, members, **t: {'type': 'relation', 'id': i, 'tags': dict(t, enforcement='average_speed'), 'members': members}
+SEC = [{'type': 'way', 'id': 1, 'tags': {'maxspeed': '50 mph', 'ref': 'A1'}}, {'type': 'way', 'id': 2, 'tags': {'maxspeed': '50 mph', 'ref': 'A1'}},
+       rel(1, [way(1, 0.0, 0.01), way(2, 0.03, 0.02, 0.01), node(5, 'device', 0.025), node(6, 'device', 0.005), node(7, 'from', 0.026), node(8, 'to', 0.004)], maxspeed='50'),
+       rel(2, [way(1, 0.1, 0.12)], maxspeed='4 mph'), rel(3, [way(1, 0.2, 0.202)]), rel(4, [node(9, 'from', 0.3), node(10, 'to', 0.32)])]
+got = {r[0]: r for r in bp.section_rows(SEC, [['o6', 52.0, 0.005]])}
+s1 = got['s1-0']
+ok(s1[3] == 80.5 and s1[4] == 'A1' and s1[6] == 0 and s1[7] == 1 and s1[9] == [52.0, 0.025, 52.0, 0.005], 'section: between its cameras, from "from" to "to", its limit in mph')
+ok(s1[8] == ['o5', 'o6', 'a1-0-0'] and got['a1-0-0'][1:4] == [52.0, 0.025, 80.5] and got['a1-0-0'][7] == 90, 'section: its first camera, which no map has')
+ok(got['s2-0'][3] == 80.5 and got['s2-0'][7] == 0 and 'a2-0-1' in got, 'section: without "from" and "to" both ways, a wrong limit replaced by the road\'s')
+ok('s3-0' not in got and not any(k.startswith(('s4', 'a4')) for k in got), 'section: too short, or without a road: left out')
 shutil.rmtree(tmp)
 print('packs: %d checks passed' % n)

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""How many cars use SpeedCam, roughly: the downloads of the monthly camera index.
+"""How many cars use SpeedCam, roughly: the downloads of the camera index.
 
-Every car with "Update the databases monthly" on reads index.json once a month (and when its owner presses "Check for
-updates now"). The monthly workflow publishes that file as an asset of a GitHub release (tag packs-YYYY-MM-DD), and
+Every car with "Update the databases every two weeks" on reads index.json twice a month (and when its owner presses "Check for
+updates now"). The workflow publishes that file as an asset of a GitHub release (tag packs-YYYY-MM-DD), and
 GitHub counts the asset's downloads. No server, no id, nothing about the car: GitHub only counts a download.
 
     GITHUB_TOKEN=... python3 tools/speedcam_ua/release_stats.py      # writes docs/speedcam_ua/STATS.md and stats.json
@@ -51,18 +51,18 @@ def summarise(rels):
 def write(months, rows, today):
     md = ['# SpeedCam — how many cars (roughly)', '',
           '*Українською нижче.*', '',
-          'Downloads of the monthly camera index (`index.json`, an asset of the `packs-…` releases). Every car with the',
-          'monthly update on reads it once a month, so a month\'s number is about the cars that used SpeedCam that month:',
-          'at least that many (cars with the update off or offline are not counted; a manual check counts again).',
-          'Nothing else is collected. Updated by the monthly workflow; last %s.' % today, '',
-          '| Month | Downloads ≈ cars |', '|---|---|']
+          'Downloads of the camera index (`index.json`, an asset of the `packs-…` releases). Every car with the',
+          'update on reads it about twice a month, so half a month\'s number is roughly the cars that used SpeedCam then',
+          '(cars with the update off or offline are not counted; a manual check counts again).',
+          'Nothing else is collected. Updated by the workflow; last %s.' % today, '',
+          '| Month | Downloads |', '|---|---|']
     md += ['| %s | %d |' % (m, months[m]) for m in sorted(months, reverse=True)] or ['| – | – |']
     md += ['', '<details><summary>Releases</summary>', '', '| Release | Published | Downloads |', '|---|---|---|']
     md += ['| %s | %s | %d |' % (x['tag'], x['published'], x['downloads']) for x in reversed(rows)]
     md += ['', '</details>', '', '---', '',
-           '**Скільки машин (приблизно).** Кількість завантажень щомісячного індексу баз камер. Кожна машина з',
-           'увімкненим щомісячним оновленням читає його раз на місяць, тож число за місяць ≈ машини, що користувались',
-           'SpeedCam того місяця (не менше: машини без оновлення чи без інтернету не враховуються). Більше нічого не',
+           '**Скільки машин (приблизно).** Кількість завантажень індексу баз камер. Кожна машина з',
+           'увімкненим оновленням читає його приблизно двічі на місяць, тож половина числа ≈ машини, що користувались',
+           'SpeedCam того місяця (машини без оновлення чи без інтернету не враховуються). Більше нічого не',
            'збирається.', '']
     os.makedirs(os.path.dirname(OUT_MD), exist_ok=True)
     open(OUT_MD, 'w', encoding='utf-8', newline='\n').write('\n'.join(md))

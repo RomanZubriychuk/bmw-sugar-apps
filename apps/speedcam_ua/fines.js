@@ -3,6 +3,7 @@
  * fines.js - where the speed turns red: the speed from which a fixed camera of that country usually leads to a fine.
  *
  *   isFine(speed, limit, iso) -> boolean      km/h; iso: the camera's country ('GB', 'US-NY', ...)
+ *   example(iso, units) -> { limit, speeds }  for the test warning
  *
  * Sources: docs/speedcam_ua/README.en.md, "When the speed turns red". A country without a confirmed figure gets
  * the smallest measuring tolerance in Europe, so red comes too early rather than too late.
@@ -25,4 +26,12 @@ function isFine(speed, limit, iso) {
     return speed > limit + Math.max(o[0], limit * o[1]);
 }
 
-module.exports = { isFine };
+/** The test warning's example in a country's units: a town's limit and the speeds within it, over it and fined, km/h. */
+function example(iso, units) {
+    const k = units === 'mph' ? MPH : 1, town = units === 'mph' ? 30 : 50;
+    let red = town + 1;
+    while (!isFine(red * k, town * k, iso)) red++;
+    return { limit: town * k, speeds: [town - 5, town + 2, red].map((v) => v * k) };
+}
+
+module.exports = { isFine, example };

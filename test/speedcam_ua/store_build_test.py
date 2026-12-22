@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tools/store_build.py's catalog scans on a made-up catalog: python3 test/speedcam_ua/store_build_test.py"""
-import os, sys
+import io, json, os, sys, tarfile, tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools'))
 import store_build as sb  # noqa: E402
@@ -43,4 +43,15 @@ ok(names[:2] == ['detectedSign', 'speedLimit'] or names[:2] == ['speedLimit', 'd
 ok('speedLimiterSetSpeed' not in names and 'volume' not in names, 'limit scan: not the limiter, not the volume')
 ok(next(c for c in lim if c['name'] == 'speedLimit')['poll'], 'limit scan: a getter-only field is polled')
 ok(all(c['score'] < next(x for x in lim if x['name'] == 'detectedSign')['score'] for c in lim if c['name'] == 'routeSegments'), 'limit scan: route lists rank low')
+with tempfile.TemporaryDirectory() as d:
+    tgz = os.path.join(d, 'a@1.0.0.tgz')
+    with tarfile.open(tgz, 'w:gz') as t:
+        for name, body in (('package/package.json', b'{"name": "a"}'), ('package/x.js', b'1')):
+            i = tarfile.TarInfo(name)
+            i.size = len(body)
+            t.addfile(i, io.BytesIO(body))
+    sb.ask_internet(tgz)
+    with tarfile.open(tgz) as t:
+        pkg = json.loads(t.extractfile('package/package.json').read().decode('utf-8'))
+        ok(pkg == {'name': 'a', 'mguInternet': True} and t.extractfile('package/x.js').read() == b'1', 'the package asks for internet, the rest unchanged')
 print('store_build: %d checks passed' % n)

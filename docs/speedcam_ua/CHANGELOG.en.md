@@ -3,6 +3,19 @@
 A short note on every version. The app's page in the MGU Store shows the same for the current version.
 [Українська](CHANGELOG.md)
 
+## 0.9.0 (2026-12-22)
+- Average speed sections in 19 European countries: the average instead of the speed, the way left and, over the limit,
+  the most to drive to end within it. Not shown in France.
+- A camera with no limit takes its road's in 29 countries, not only the United Kingdom. Left out where the roads
+  disagreed with the cameras too often: Albania, Andorra, Bosnia, Bulgaria, Croatia, Cyprus, Greece, Slovenia; and
+  Liechtenstein and Montenegro, with too few to check.
+- France: cameras and limits from the Ministry of the Interior's official list.
+- Entering a country: its usual limits, units and whether the app warns there, for 12 s. Can be switched off.
+- A camera on a crossing road no longer warns.
+- "Test warning" uses the limit of the country you are in and shows an average speed section.
+- English is the default language; "Same as the BMW" follows the language set in iDrive.
+- The database update reaches the car: the app now asks the Store for internet. Every two weeks instead of monthly.
+
 ## 0.8.0 (2026-12-22)
 - The speed turns red from the speed at which a fixed camera of the camera's country usually leads to a fine, instead of
   +20 km/h everywhere. The countries and sources: "When the speed turns red" in the manual.

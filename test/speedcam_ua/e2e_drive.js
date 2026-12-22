@@ -53,9 +53,13 @@ async function main() {
     const PK = path.join(TMP, 'apps', 'speedcam_ua', 'packs');
     const fake = (code, iso, name, units, legal, rows) => fs.writeFileSync(path.join(PK, code + '.json'), JSON.stringify([Object.assign({
         code, iso, name, en: name, uk: name, group: code.indexOf('us-') === 0 ? 'us' : 'eu', units, legal, source: 'test', license: 'test', updated: '2026-11-01',
-        count: rows.length, bbox: [Math.min.apply(null, rows.map((r) => r[1])), Math.min.apply(null, rows.map((r) => r[2])), Math.max.apply(null, rows.map((r) => r[1])), Math.max.apply(null, rows.map((r) => r[2]))] })].concat(rows)));
+        count: rows.length, bbox: [Math.min, Math.max].reduce((all, f) => all.concat([1, 2].map((i) => f.apply(null, rows.filter((r) => r[1] !== null).map((r) => r[i])))), []) })].concat(rows)));
     fake('de', 'DE', 'Deutschland', 'kmh', 'banned', [['o1', 52.52, 13.40, 50, 'Berlin', null], ['o2', 52.30, 13.20, 80, 'Brandenburg', null]]);
-    fake('fr', 'FR', 'France', 'kmh', 'zones', [['o3', 48.85, 2.35, 50, 'Île-de-France', null]]);
+    // an average speed section of 1 km east in Poland and in France
+    const section = (id, lat, lon, len) => ['s' + id + '-0', null, null, 90, 'A2', null, 0, 1, ['a' + id], [lat, lon, lat, lon + len / (111320 * Math.cos(lat * Math.PI / 180))]];
+    fake('fr', 'FR', 'France', 'kmh', 'zones', [['o3', 48.85, 2.35, 50, 'Île-de-France', null], ['a7', 47.5, 1.5, 90, 'A2', null], section(7, 47.5, 1.5, 1000)]);
+    fake('be', 'BE', 'België', 'kmh', 'ok', [['o5', 50.5, 4.0, 90, 'E40', null], ['o6', 51.0, 4.5, 90, 'E40', null]]);
+    fake('pl', 'PL', 'Polska', 'kmh', 'ok', [['a8', 52.1, 19.5, 90, 'A2', null], section(8, 52.1, 19.5, 1000)]);
     fake('us-ny', 'US-NY', 'New York', 'mph', 'ok', [['o4', 40.75, -73.99, 40.2, 'New York', null]]);
     cp.execSync('python3 -c "import sys; sys.path.insert(0, \'tools/speedcam_ua\'); import build_packs as b; b.OUT = sys.argv[1]; b.write_index(\'2026-11-21\')" "' + PK + '"', { cwd: TMP });
     fs.writeFileSync(path.join(TMP, 'catalog.json'), JSON.stringify(catalog));
@@ -120,6 +124,16 @@ async function main() {
     const feed = (iface, field, v) => (subs[iface] || []).forEach((h) => { if (h[field]) h[field](v); });
     hu.start();
     await sleep(600);
+    check(uiText['BTN_TEST#0'] === require(path.join(js, 'lang')).make('en')('btn_test'), 'a fresh install is in English (' + uiText['BTN_TEST#0'] + ')');
+    const HMI = 'de.bmw.infotainment.hmi.hmicontext.HMIContext', TEST = (l) => require(path.join(js, 'lang')).make(l)('btn_test');
+    hu.ctx.settings.set('lang', 'car');
+    feed(HMI, 'currentDisplayLanguage', 'DEUTSCH');
+    await sleep(100);
+    check(uiText['BTN_TEST#0'] === TEST('de'), 'the language of the BMW: German');
+    feed(HMI, 'currentDisplayLanguage', 'ENGLISCH__UK');
+    await sleep(100);
+    check(uiText['BTN_TEST#0'] === TEST('en'), 'the BMW changed to English: the app follows');
+    hu.ctx.settings.set('lang', 'auto');
 
     // the compact cluster card is 440 wide, the banner in the phone map 640
     const layerOf = (target, w) => Array.from(srv.layers.values()).find((l) => l.target === target && (!w || l.iw === w) && (w || target !== 'panel' || l.iw === 440));
@@ -340,6 +354,7 @@ async function main() {
         }
         return { first };
     };
+    hu.ctx.settings.set('border', false);
     // Germany: warnings are not allowed there, so none by default; the page says why
     let r1 = await drive({ lat: 52.52, lon: 13.40 }, 1500, 90);
     check(r1.first === null, 'Germany (not allowed while driving): no warning by default');
@@ -356,6 +371,29 @@ async function main() {
     const r2 = await drive({ lat: 48.85, lon: 2.35 }, 2600, 90, 200);
     check(r2.first !== null && r2.first >= 1900 && r2.first <= 2100, 'France: a danger zone from about 2 km (' + r2.first + ' m), not the camera\'s place');
     snap('zone_fr');
+    const through = async (lat, lon) => {
+        for (let x = -200; x <= 1100; x += 25) {
+            put(geo.offset(lat, lon, 90, x), 90);
+            await sleep(250);
+            if (x === 600) { snap(lat > 50 ? 'section_pl' : 'section_fr'); page = null; await hu.loopFn(); if (page && lat > 50) fs.writeFileSync(path.join(OUT, 'page_section.png'), page.png()); }
+        }
+        await sleep(400);
+    };
+    await through(47.5, 1.5);
+    check(!logLines.some((l) => /fr:s7/.test(l)), 'France: an average speed section is not told, only its danger zone');
+    await through(52.1, 19.5);
+    check(logLines.some((l) => /camera ahead: pl:a8/.test(l)) && logLines.some((l) => /camera ahead: pl:s8-0/.test(l)), 'Poland: the first camera, then its average speed section');
+    check(!vis('hud'), 'nothing on the HUD after the section');
+    // into Belgium with the reminder on: two looks at the country, 3 km apart
+    hu.ctx.settings.set('border', true);
+    for (const lat of [50.7, 50.73, 50.76, 50.79]) { put({ lat, lon: 4.2 }, 90); await sleep(500); }
+    check(logLines.some((l) => l === 'entered be') && vis('hud') && vis('panel'), 'entering Belgium: its limits on both screens');
+    snap('border_be');
+    page = null; await hu.loopFn();
+    check(!!page, 'the page draws during the reminder');
+    await sleep(12500);
+    check(!vis('hud'), 'the reminder goes after 12 s');
+    hu.ctx.settings.set('border', false);
     await sleep(3000);
     // New York in English: mph
     hu.ctx.settings.set('lang', 'en');
