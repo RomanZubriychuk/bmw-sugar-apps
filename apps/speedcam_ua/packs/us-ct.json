@@ -1,8 +1,8 @@
-[{"bbox": [41.043455, -73.611458, 41.784184, -72.473709], "code": "us-ct", "count": 13, "en": "Connecticut", "fetched": "2026-11-21", "group": "us", "iso": "US-CT", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "Connecticut", "source": "OpenStreetMap (Overpass)", "uk": "Connecticut", "units": "mph", "updated": "2026-11-21"},
+[{"bbox": [41.043455, -73.611458, 41.784184, -72.473709], "code": "us-ct", "count": 14, "en": "Connecticut", "fetched": "2026-12-22", "group": "us", "iso": "US-CT", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "Connecticut", "source": "OpenStreetMap (Overpass)", "uk": "Connecticut", "units": "mph", "updated": "2026-12-22"},
 ["o12907200855", 41.289036, -72.924477, null, "Connecticut", null],
 ["o13100662886", 41.639898, -72.473709, 48.3, "Connecticut", 150],
 ["o13100662887", 41.640311, -72.473846, 48.3, "Connecticut", 340],
-["o13204211149", 41.550278, -72.690654, 56.3, "Connecticut", 240],
+["o13204211149", 41.549962, -72.691579, 56.3, "Connecticut", 240],
 ["o13204211150", 41.550457, -72.689759, 56.3, "Connecticut", 35],
 ["o13204211151", 41.563635, -72.677206, 48.3, "Connecticut", 80],
 ["o13204211152", 41.563754, -72.67702, 48.3, "Connecticut", 260],
@@ -11,4 +11,5 @@
 ["o13329744798", 41.043455, -73.611458, 48.3, "Connecticut", null],
 ["o13747586331", 41.784184, -72.757447, 48.3, "Connecticut", 315],
 ["o13792107428", 41.248573, -73.04504, 48.3, "Connecticut", null],
-["o13975431796", 41.500002, -72.965862, null, "Connecticut", 280]]
+["o13975431796", 41.500002, -72.965862, null, "Connecticut", 280],
+["o14137244420", 41.674521, -72.762395, 40.2, "Connecticut", null]]

@@ -1,4 +1,4 @@
-[{"bbox": [38.815105, -77.110354, 38.971986, -76.958733], "code": "us-dc", "count": 146, "en": "District of Columbia", "fetched": "2026-11-21", "group": "us", "iso": "US-DC", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "District of Columbia", "source": "OpenStreetMap (Overpass)", "uk": "District of Columbia", "units": "mph", "updated": "2026-11-21"},
+[{"bbox": [38.815105, -77.110354, 38.971986, -76.958733], "code": "us-dc", "count": 146, "en": "District of Columbia", "fetched": "2026-12-22", "group": "us", "iso": "US-DC", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "District of Columbia", "source": "OpenStreetMap (Overpass)", "uk": "District of Columbia", "units": "mph", "updated": "2026-11-21"},
 ["o11212939653", 38.953409, -77.068892, 40.2, "District of Columbia", 120],
 ["o11216880705", 38.96074, -77.073149, 40.2, "381 · District of Columbia", 310],
 ["o12541080615", 38.905028, -77.069945, null, "District of Columbia", 260],

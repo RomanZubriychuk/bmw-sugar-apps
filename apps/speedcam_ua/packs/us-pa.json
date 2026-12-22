@@ -1,4 +1,4 @@
-[{"bbox": [39.937096, -80.065927, 41.377615, -75.110327], "code": "us-pa", "count": 13, "en": "Pennsylvania", "fetched": "2026-11-22", "group": "us", "iso": "US-PA", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "Pennsylvania", "source": "OpenStreetMap (Overpass)", "uk": "Pennsylvania", "units": "mph", "updated": "2026-11-22"},
+[{"bbox": [39.937096, -80.065927, 41.377615, -75.110327], "code": "us-pa", "count": 13, "en": "Pennsylvania", "fetched": "2026-12-22", "group": "us", "iso": "US-PA", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "Pennsylvania", "source": "OpenStreetMap (Overpass)", "uk": "Pennsylvania", "units": "mph", "updated": "2026-11-22"},
 ["o12748825103", 39.937415, -77.661017, null, "Pennsylvania", 90],
 ["o12755488433", 39.937096, -77.661471, 40.2, "Pennsylvania", 90],
 ["o5176497672", 41.200934, -80.051483, null, "Known Speed Trap · Pennsylvania", null],

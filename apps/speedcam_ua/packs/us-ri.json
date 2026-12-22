@@ -1,4 +1,4 @@
-[{"bbox": [41.788501, -71.427953, 41.886589, -71.370248], "code": "us-ri", "count": 15, "en": "Rhode Island", "fetched": "2026-11-21", "group": "us", "iso": "US-RI", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "Rhode Island", "source": "OpenStreetMap (Overpass)", "uk": "Rhode Island", "units": "mph", "updated": "2026-11-21"},
+[{"bbox": [41.788501, -71.427953, 41.886589, -71.370248], "code": "us-ri", "count": 15, "en": "Rhode Island", "fetched": "2026-12-22", "group": "us", "iso": "US-RI", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "Rhode Island", "source": "OpenStreetMap (Overpass)", "uk": "Rhode Island", "units": "mph", "updated": "2026-11-21"},
 ["o11464099815", 41.833001, -71.383785, null, "Rhode Island", null],
 ["o11464099816", 41.834874, -71.384376, null, "Rhode Island", null],
 ["o13094871976", 41.87492, -71.370248, 32.2, "Rhode Island", 240],

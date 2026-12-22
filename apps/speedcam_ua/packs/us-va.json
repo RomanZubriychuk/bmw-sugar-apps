@@ -1,4 +1,4 @@
-[{"bbox": [36.811876, -82.575615, 38.902951, -76.200455], "code": "us-va", "count": 99, "en": "Virginia", "fetched": "2026-11-21", "group": "us", "iso": "US-VA", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "Virginia", "source": "OpenStreetMap (Overpass)", "uk": "Virginia", "units": "mph", "updated": "2026-11-21"},
+[{"bbox": [36.811876, -82.575615, 38.902951, -76.200455], "code": "us-va", "count": 99, "en": "Virginia", "fetched": "2026-12-22", "group": "us", "iso": "US-VA", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "Virginia", "source": "OpenStreetMap (Overpass)", "uk": "Virginia", "units": "mph", "updated": "2026-11-21"},
 ["o11828313868", 38.843437, -77.636023, null, "Virginia", null],
 ["o11828328869", 38.843968, -77.636343, null, "Virginia", null],
 ["o12095879721", 36.811876, -76.408443, 40.2, "Virginia", 350],

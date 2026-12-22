@@ -1,3 +1,3 @@
-[{"bbox": [33.642141, -86.683762, 33.660558, -86.681429], "code": "us-al", "count": 2, "en": "Alabama", "fetched": "2026-11-21", "group": "us", "iso": "US-AL", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "Alabama", "source": "OpenStreetMap (Overpass)", "uk": "Alabama", "units": "mph", "updated": "2026-11-21"},
+[{"bbox": [33.642141, -86.683762, 33.660558, -86.681429], "code": "us-al", "count": 2, "en": "Alabama", "fetched": "2026-12-22", "group": "us", "iso": "US-AL", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "Alabama", "source": "OpenStreetMap (Overpass)", "uk": "Alabama", "units": "mph", "updated": "2026-11-21"},
 ["o12922301994", 33.642141, -86.683762, null, "Alabama", null],
 ["o12922327709", 33.660558, -86.681429, null, "Alabama", null]]

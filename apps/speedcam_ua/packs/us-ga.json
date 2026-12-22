@@ -1,4 +1,4 @@
-[{"bbox": [31.936831, -85.154007, 34.289004, -81.103344], "code": "us-ga", "count": 51, "en": "Georgia", "fetched": "2026-11-21", "group": "us", "iso": "US-GA", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "Georgia", "source": "OpenStreetMap (Overpass)", "uk": "Georgia", "units": "mph", "updated": "2026-11-21"},
+[{"bbox": [31.936831, -85.154007, 34.289004, -81.103344], "code": "us-ga", "count": 51, "en": "Georgia", "fetched": "2026-12-22", "group": "us", "iso": "US-GA", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "Georgia", "source": "OpenStreetMap (Overpass)", "uk": "Georgia", "units": "mph", "updated": "2026-11-21"},
 ["o10251728701", 33.925781, -84.001839, null, "Georgia", null],
 ["o10251728702", 33.927009, -84.001233, null, "Georgia", null],
 ["o10740203645", 31.9992, -81.126816, null, "Georgia", null],

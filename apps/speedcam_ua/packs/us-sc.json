@@ -1,2 +1,3 @@
-[{"bbox": [34.176527, -82.025863, 34.176527, -82.025863], "code": "us-sc", "count": 1, "en": "South Carolina", "fetched": "2026-11-22", "group": "us", "iso": "US-SC", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "South Carolina", "source": "OpenStreetMap (Overpass)", "uk": "South Carolina", "units": "mph", "updated": "2026-11-22"},
-["o12876464548", 34.176527, -82.025863, null, "South Carolina", null]]
+[{"bbox": [34.176527, -82.52964, 34.811209, -82.025863], "code": "us-sc", "count": 2, "en": "South Carolina", "fetched": "2026-12-22", "group": "us", "iso": "US-SC", "legal": "ok", "license": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)", "name": "South Carolina", "source": "OpenStreetMap (Overpass)", "uk": "South Carolina", "units": "mph", "updated": "2026-12-22"},
+["o12876464548", 34.176527, -82.025863, null, "South Carolina", null],
+["o14086417627", 34.811209, -82.52964, 56.3, "South Carolina", null]]
