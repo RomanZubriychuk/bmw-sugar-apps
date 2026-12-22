@@ -1,31 +1,31 @@
 {
   "id": "speedcam_ua",
   "title": "SpeedCam",
-  "description": "Offline speed camera warnings on the HUD, the instrument cluster and inside the Waze / Google map: Ukraine (the police's official list), Europe and the USA (OpenStreetMap), 8 languages, monthly database updates.\n\nWhat's new in 0.6.2:\n• \"Diagnostics\" also shows every GPS source and what it sends (keys only, never the position), for cars where the position is not found\n• 0.6.1: HUD style \"Camera and distance only\"; 0.6.0: warning styles Classic / BMW / Minimal",
+  "description": "Offline speed camera warnings on the HUD, the instrument cluster and inside the Waze / Google map: Ukraine (the police's official list), Europe and the USA (OpenStreetMap), 8 languages, monthly database updates.\n\nWhat's new in 0.7.0:\n• UK: a camera with no limit in the database takes it from its road, where that is clear (\"~\" on the app's page)\n• 0.6.2: \"Diagnostics\" also shows every GPS source and what it sends (keys only, never the position), for cars where the position is not found",
   "texts": {
     "uk": {
-      "description": "Офлайн-попередження про камери швидкості на HUD, приладці та в мапі Waze / Google: Україна (офіційний список поліції), Європа та США (OpenStreetMap), 8 мов, оновлення баз раз на місяць.\n\nНове у 0.6.2:\n• «Діагностика» показує також усі джерела GPS і що вони надсилають (лише назви полів, без координат) — для машин, де позиція не знаходиться\n• 0.6.1: стиль на HUD «Лише камера і відстань»; 0.6.0: стилі попередження Класичний / BMW / Мінімальний"
+      "description": "Офлайн-попередження про камери швидкості на HUD, приладці та в мапі Waze / Google: Україна (офіційний список поліції), Європа та США (OpenStreetMap), 8 мов, оновлення баз раз на місяць.\n\nНове у 0.7.0:\n• Британія: камера без ліміту в базі бере його з дороги, де це однозначно («~» на сторінці додатка)\n• 0.6.2: «Діагностика» показує також усі джерела GPS і що вони надсилають (лише назви полів, без координат) — для машин, де позиція не знаходиться"
     },
     "de": {
-      "description": "Offline-Blitzerwarnungen im HUD, im Kombiinstrument und in der Waze- / Google-Karte: Ukraine (offizielle Polizeiliste), Europa und USA (OpenStreetMap), 8 Sprachen, monatliche Datenbank-Updates.\n\nNeu in 0.6.2:\n• „Diagnose“ zeigt auch alle GPS-Quellen und was sie senden (nur Feldnamen, nie die Position) – für Autos, in denen die Position nicht gefunden wird\n• 0.6.1: HUD-Stil „Nur Blitzer und Entfernung“; 0.6.0: Warnungsstile Klassisch / BMW / Minimal"
+      "description": "Offline-Blitzerwarnungen im HUD, im Kombiinstrument und in der Waze- / Google-Karte: Ukraine (offizielle Polizeiliste), Europa und USA (OpenStreetMap), 8 Sprachen, monatliche Datenbank-Updates.\n\nNeu in 0.7.0:\n• Großbritannien: Ein Blitzer ohne Limit in der Datenbank übernimmt das der Straße, wo es eindeutig ist („~“ auf der Seite der App)\n• 0.6.2: „Diagnose“ zeigt auch alle GPS-Quellen und was sie senden (nur Feldnamen, nie die Position) – für Autos, in denen die Position nicht gefunden wird"
     },
     "pl": {
-      "description": "Ostrzeżenia offline o fotoradarach na HUD, zegarach i w mapie Waze / Google: Ukraina (oficjalna lista policji), Europa i USA (OpenStreetMap), 8 języków, comiesięczna aktualizacja baz.\n\nNowości w 0.6.2:\n• „Diagnostyka” pokazuje też wszystkie źródła GPS i co wysyłają (tylko nazwy pól, bez pozycji) – dla aut, w których pozycja nie jest znajdowana\n• 0.6.1: styl na HUD „Tylko fotoradar i odległość”; 0.6.0: style ostrzeżeń Klasyczny / BMW / Minimalny"
+      "description": "Ostrzeżenia offline o fotoradarach na HUD, zegarach i w mapie Waze / Google: Ukraina (oficjalna lista policji), Europa i USA (OpenStreetMap), 8 języków, comiesięczna aktualizacja baz.\n\nNowości w 0.7.0:\n• Wielka Brytania: fotoradar bez limitu w bazie bierze go z drogi, gdy jest jednoznaczny („~” na stronie aplikacji)\n• 0.6.2: „Diagnostyka” pokazuje też wszystkie źródła GPS i co wysyłają (tylko nazwy pól, bez pozycji) – dla aut, w których pozycja nie jest znajdowana"
     },
     "fr": {
-      "description": "Alertes radars hors ligne au HUD, au combiné et dans la carte Waze / Google : Ukraine (liste officielle de la police), Europe et États-Unis (OpenStreetMap), 8 langues, bases mises à jour chaque mois.\n\nNouveautés de la 0.6.2 :\n• « Diagnostic » montre aussi toutes les sources GPS et ce qu'elles envoient (noms des champs seulement, jamais la position), pour les voitures où la position n'est pas trouvée\n• 0.6.1 : style HUD « Radar et distance seulement » ; 0.6.0 : styles Classique / BMW / Minimal"
+      "description": "Alertes radars hors ligne au HUD, au combiné et dans la carte Waze / Google : Ukraine (liste officielle de la police), Europe et États-Unis (OpenStreetMap), 8 langues, bases mises à jour chaque mois.\n\nNouveautés de la 0.7.0 :\n• Royaume-Uni : un radar sans limite dans la base prend celle de sa route, si elle est claire (« ~ » sur la page de l'application)\n• 0.6.2: « Diagnostic » montre aussi toutes les sources GPS et ce qu'elles envoient (noms des champs seulement, jamais la position), pour les voitures où la position n'est pas trouvée"
     },
     "it": {
-      "description": "Avvisi autovelox offline sull'HUD, sul quadro e nella mappa Waze / Google: Ucraina (elenco ufficiale della polizia), Europa e USA (OpenStreetMap), 8 lingue, database aggiornati ogni mese.\n\nNovità della 0.6.2:\n• «Diagnostica» mostra anche tutte le fonti GPS e cosa inviano (solo i nomi dei campi, mai la posizione), per le auto in cui la posizione non si trova\n• 0.6.1: stile HUD «Solo autovelox e distanza»; 0.6.0: stili Classico / BMW / Minimale"
+      "description": "Avvisi autovelox offline sull'HUD, sul quadro e nella mappa Waze / Google: Ucraina (elenco ufficiale della polizia), Europa e USA (OpenStreetMap), 8 lingue, database aggiornati ogni mese.\n\nNovità della 0.7.0:\n• Regno Unito: un autovelox senza limite nel database prende quello della strada, se è chiaro («~» nella pagina dell'app)\n• 0.6.2: «Diagnostica» mostra anche tutte le fonti GPS e cosa inviano (solo i nomi dei campi, mai la posizione), per le auto in cui la posizione non si trova"
     },
     "es": {
-      "description": "Avisos de radares sin conexión en el HUD, el cuadro y dentro del mapa de Waze / Google: Ucrania (lista oficial de la policía), Europa y EE. UU. (OpenStreetMap), 8 idiomas, bases actualizadas cada mes.\n\nNovedades de la 0.6.2:\n• «Diagnóstico» muestra también todas las fuentes GPS y lo que envían (solo nombres de campos, nunca la posición), para coches donde no se encuentra la posición\n• 0.6.1: estilo HUD «Solo radar y distancia»; 0.6.0: estilos Clásico / BMW / Mínimo"
+      "description": "Avisos de radares sin conexión en el HUD, el cuadro y dentro del mapa de Waze / Google: Ucrania (lista oficial de la policía), Europa y EE. UU. (OpenStreetMap), 8 idiomas, bases actualizadas cada mes.\n\nNovedades de la 0.7.0:\n• Reino Unido: un radar sin límite en la base toma el de su vía, si está claro («~» en la página de la app)\n• 0.6.2: «Diagnóstico» muestra también todas las fuentes GPS y lo que envían (solo nombres de campos, nunca la posición), para coches donde no se encuentra la posición"
     },
     "cs": {
-      "description": "Offline varování před radary na HUD, přístrojích a v mapě Waze / Google: Ukrajina (oficiální seznam policie), Evropa a USA (OpenStreetMap), 8 jazyků, měsíční aktualizace databází.\n\nNovinky ve 0.6.2:\n• „Diagnostika“ ukazuje i všechny zdroje GPS a co posílají (jen názvy polí, nikdy polohu) – pro auta, kde se poloha nenajde\n• 0.6.1: styl na HUD „Jen radar a vzdálenost“; 0.6.0: styly Klasický / BMW / Minimální"
+      "description": "Offline varování před radary na HUD, přístrojích a v mapě Waze / Google: Ukrajina (oficiální seznam policie), Evropa a USA (OpenStreetMap), 8 jazyků, měsíční aktualizace databází.\n\nNovinky ve 0.7.0:\n• Velká Británie: radar bez limitu v databázi převezme limit silnice, je-li jednoznačný („~“ na stránce aplikace)\n• 0.6.2: „Diagnostika“ ukazuje i všechny zdroje GPS a co posílají (jen názvy polí, nikdy polohu) – pro auta, kde se poloha nenajde"
     }
   },
-  "version": "0.6.2",
+  "version": "0.7.0",
   "vendor": "custom",
   "loggingId": "OASC",
   "iconGlyph": "CAM",
@@ -549,7 +549,7 @@
   ],
   "config": {
     "socketPath": "/dev/shm/cluster-render/render.sock",
-    "packsUrl": "https://raw.githubusercontent.com/Zakh294/bmw-sugar-apps/main/apps/speedcam_ua/packs/",
-    "indexUrl": "https://github.com/Zakh294/bmw-sugar-apps/releases/latest/download/index.json"
+    "packsUrl": "https://raw.githubusercontent.com/RomanZubriychuk/bmw-sugar-apps/main/apps/speedcam_ua/packs/",
+    "indexUrl": "https://github.com/RomanZubriychuk/bmw-sugar-apps/releases/latest/download/index.json"
   }
 }

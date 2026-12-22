@@ -3,6 +3,11 @@
 A short note on every version. The app's page in the MGU Store shows the same for the current version.
 [Українська](CHANGELOG.md)
 
+## 0.7.0 (2026-12-22)
+- United Kingdom: a camera with no limit in OpenStreetMap takes the limit of the road it stands at, so the sign shows a
+  number instead of "?". Only where it is clear: not when the roads beside it disagree or the limit varies. The app's
+  page marks such a limit with "~".
+
 ## 0.6.2 (2026-12-01)
 - "Diagnostics" lists every GPS source (up to 6) and what each sends: field names only, never coordinates; 0, 0 (no
   GPS fix) is told apart. For cars where "waiting for the navigation" does not go away.

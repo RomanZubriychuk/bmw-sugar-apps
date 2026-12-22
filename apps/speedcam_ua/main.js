@@ -351,6 +351,7 @@ mgu.run({
             if (st.page === 'audio') { audioPage(st, L, { dim, ok, warn, bad }, tr, core.pos); await ui.image('MAIN_GFX', cv); return; }
             const unitsFor = (cam) => (settings.get('units') === 'kmh' || settings.get('units') === 'mph' ? settings.get('units') : cam && cam.units === 'mph' ? 'mph' : 'kmh');
             const dist = (d, u) => { const f = badge.fmtDist(d, u, tr); return f.v + ' ' + f.u; };
+            const limitOf = (cam) => (cam.limit ? (cam.roadLimit ? '~' : '') + badge.inUnits(cam.limit, unitsFor(cam)) : '?');
             L('SpeedCam', 40, 56, 44);
             const names = st.codes.map((c) => packName(core.packs.meta(c), tr)).join(', ');
             L(tr('cams_info', { n: st.count, packs: names.length > 70 ? st.codes.map((c) => c.toUpperCase()).join(', ') : names }).slice(0, 110), 300, 54, 24, dim);
@@ -378,7 +379,7 @@ mgu.run({
             L(tr('nearest'), 560, y, 22, dim);
             if (n) {
                 const u = unitsFor(n.cam);
-                L(dist(n.d, u) + ' · ' + (n.cam.limit ? badge.inUnits(n.cam.limit, u) : '?') + ' · ' + (n.cam.legal === 'zones' ? tr('zone_hint') : n.cam.label), 760, y, 26);
+                L(dist(n.d, u) + ' · ' + limitOf(n.cam) + ' · ' + (n.cam.legal === 'zones' ? tr('zone_hint') : n.cam.label), 760, y, 26);
             } else L('–', 760, y, 26);
             y += 46;
             const a = st.test ? null : st.shown;
@@ -386,7 +387,7 @@ mgu.run({
             const banned = st.banned && Date.now() - st.banned.t < 60000 ? packName(core.packs.meta(st.banned.pack), tr) : null;
             L(st.test ? tr('test_look')
                 : a && a.zone ? tr('in_zone', { label: packName(core.packs.meta(a.cam.pack), tr) })
-                    : a ? tr('in_dist', { d: dist(a.dist, unitsFor(a.cam)), l: a.limit ? badge.inUnits(a.limit, unitsFor(a.cam)) : '?', label: a.label })
+                    : a ? tr('in_dist', { d: dist(a.dist, unitsFor(a.cam)), l: limitOf(a.cam), label: a.label })
                         : banned ? tr('banned_here', { country: banned })
                             : settings.get('enabled') ? tr('none_near', { n: st.alerts }) : tr('disabled'), 250, y, 28, st.test || a ? warn : banned ? dim : '#ffffff');
             y += 46;

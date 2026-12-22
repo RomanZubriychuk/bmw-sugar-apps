@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-07",
+ "checked": "2026-12-22",
  "packs": {
   "ad": {
    "bbox": [
@@ -323,19 +323,19 @@
     57.688387,
     1.728138
    ],
-   "bytes": 238428,
-   "count": 3495,
+   "bytes": 243111,
+   "count": 3510,
    "en": "United Kingdom",
-   "fetched": "2026-11-21",
+   "fetched": "2026-12-22",
    "group": "eu",
    "iso": "GB",
    "legal": "ok",
    "name": "United Kingdom",
-   "sha256": "1a40eea355d9bbeae7e282954b68ff5794a1887895cc8f18b97cdb669141d302",
+   "sha256": "27eff0391e56bd92a8891cb6af80f35690c1018987d850bf577e8b2c986c3a52",
    "source": "OpenStreetMap (Overpass)",
    "uk": "Велика Британія",
    "units": "mph",
-   "updated": "2026-11-21"
+   "updated": "2026-12-22"
   },
   "gr": {
    "bbox": [

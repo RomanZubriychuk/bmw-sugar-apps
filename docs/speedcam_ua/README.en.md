@@ -203,7 +203,8 @@ row on the page shows what the car says now and whether our HUD sign is hidden.
 - The police list has **no direction**, so a camera for the other carriageway warns too. OpenStreetMap sometimes has
   one (`direction`); it is kept in the packs but not used yet.
 - **Mobile cameras** are not covered: fixed ones only.
-- OpenStreetMap often lacks the limit (`maxspeed`): the sign shows "?", and such cameras always show.
+- OpenStreetMap often lacks the limit (`maxspeed`): the sign shows "?", and such cameras always show. In the United
+  Kingdom the road's limit is used where it is clear; it can be out of date, the road sign decides.
 - iDrive 7 (MGU) only; iDrive 8 has other cluster-render targets.
 
 ## For developers

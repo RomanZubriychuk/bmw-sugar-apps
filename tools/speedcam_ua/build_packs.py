@@ -14,13 +14,15 @@ Overpass is often busy: a run reads the packs read longest ago first and stops s
 OpenStreetMap data (c) OpenStreetMap contributors, ODbL 1.0: the packs built from it are under the ODbL too.
 
 A pack is a JSON array: [meta, row, row, ...], row = [id, lat, lon, limit km/h or null, label, direction deg or null].
+Many cameras carry no limit. For the countries in ROAD_LIMITS the roads beside them are read too, and such a camera
+takes its road's limit when that is clear (road_limit()); the row then ends with a 7th element, 1.
 index.json lists every pack with its count, bounding box, date and sha256, for the app's monthly update. A pack whose
 rows did not change keeps its date (no churn in git); "checked" is always today's. A failed query leaves the pack
 as it was; a query that suddenly finds nothing where there were more than 20 cameras is not trusted either.
 
 Runs monthly on GitHub (.github/workflows/camera-packs.yml); needs only Python 3 (no packages).
 """
-import argparse, datetime, hashlib, json, os, re, sys, time, urllib.parse, urllib.request
+import argparse, datetime, hashlib, json, math, os, re, sys, time, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from countries import all_packs  # noqa: E402
@@ -30,7 +32,7 @@ OUT = os.path.join(ROOT, 'apps', 'speedcam_ua', 'packs')
 UA_JSON = os.path.join(ROOT, 'data', 'speedcam_ua', 'cameras.json')
 OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
             'https://overpass.kumi.systems/api/interpreter']
-UA_AGENT = 'speedcam-packs/1.0 (+https://github.com/Zakh294/bmw-sugar-apps)'
+UA_AGENT = 'speedcam-packs/1.0'
 OSM_NOTE = 'OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)'
 MPH = 1.609344
 
@@ -40,6 +42,20 @@ def query_country(iso):
     return ('[out:json][timeout:240];'
             'area["ISO3166-1"="%s"][admin_level=2][boundary=administrative]->.c;'
             'node(area.c)[highway=speed_camera];out qt;' % iso)
+
+
+ROAD_LIMITS = {'gb'}
+ROAD_M = 30             # a road this near can be the camera's
+SAME_M = 12             # roads this much farther than the nearest one can be the camera's as well
+
+
+def query_country_roads(iso):
+    """query_country() and the roads beside its cameras."""
+    return ('[out:json][timeout:240];'
+            'area["ISO3166-1"="%s"][admin_level=2][boundary=administrative]->.c;'
+            'node(area.c)[highway=speed_camera]->.s;.s out qt;'
+            'way(around.s:%d)[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"];'
+            'out tags geom qt;' % (iso, ROAD_M))
 
 
 def query_state(iso2):
@@ -83,6 +99,43 @@ def limit_kmh(tags):
     return round(v, 1) if m.group(2) else int(round(v))
 
 
+def segment_m(lat, lon, a, b):
+    """Metres from a point to the segment a-b."""
+    kx, ky = 111320 * math.cos(math.radians(lat)), 111320
+    ax, ay, bx, by = (a['lon'] - lon) * kx, (a['lat'] - lat) * ky, (b['lon'] - lon) * kx, (b['lat'] - lat) * ky
+    dx, dy = bx - ax, by - ay
+    t = max(0, min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy))) if dx or dy else 0
+    return math.hypot(ax + t * dx, ay + t * dy)
+
+
+def road_grid(elements):
+    """The roads' segments by 0.001 degree cell: {(cell, cell): [(a, b, tags)]}."""
+    grid = {}
+    for e in elements:
+        if e.get('type') != 'way':
+            continue
+        pts = [p for p in e.get('geometry', []) if p]
+        for a, b in zip(pts, pts[1:]):
+            for i in range(int(min(a['lat'], b['lat']) * 1000) - 1, int(max(a['lat'], b['lat']) * 1000) + 2):
+                for j in range(math.floor(min(a['lon'], b['lon']) * 1000) - 1, math.floor(max(a['lon'], b['lon']) * 1000) + 2):
+                    grid.setdefault((i, j), []).append((a, b, e.get('tags', {})))
+    return grid
+
+
+def road_limit(grid, lat, lon):
+    """The limit of the road a camera stands at; None when the roads there disagree, one has no limit or it varies."""
+    near = [(segment_m(lat, lon, a, b), t) for a, b, t in grid.get((int(lat * 1000), math.floor(lon * 1000)), [])]
+    near = [(d, t) for d, t in near if d <= ROAD_M]
+    if not near:
+        return None
+    first = min(d for d, t in near)
+    roads = [t for d, t in near if d <= first + SAME_M]
+    if any(t.get('maxspeed:variable', 'no') != 'no' for t in roads):
+        return None
+    limits = {limit_kmh(t) for t in roads}
+    return limits.pop() if len(limits) == 1 else None
+
+
 def direction(tags):
     m = re.match(r'^\s*(\d{1,3})\s*$', tags.get('direction', ''))
     return int(m.group(1)) % 360 if m else None
@@ -91,6 +144,7 @@ def direction(tags):
 def osm_rows(elements):
     """Overpass output (nodes, then area + ids per region) -> {region key: (region tags, [rows])}; key None: no region."""
     nodes, region_of, regions, cur = {}, {}, {}, None
+    roads = road_grid(elements)
     for e in elements:
         if e.get('type') == 'area':
             cur = e.get('id')
@@ -116,7 +170,12 @@ def osm_rows(elements):
         rname = rt.get('name:en') if rt.get('ISO3166-2', '').startswith('US-') else rt.get('name') or rt.get('name:en')
         what = t.get('name') or t.get('ref') or ''
         label = ' · '.join(x for x in (what, rname) if x)[:48] or 'OSM %d' % nid
-        out.setdefault(rid, (rt, []))[1].append(['o%d' % nid, round(e['lat'], 6), round(e['lon'], 6), limit_kmh(t), label, direction(t)])
+        row = ['o%d' % nid, round(e['lat'], 6), round(e['lon'], 6), limit_kmh(t), label, direction(t)]
+        if 'maxspeed' not in t and roads:
+            row[3] = road_limit(roads, e['lat'], e['lon'])
+            if row[3] is not None:
+                row.append(1)
+        out.setdefault(rid, (rt, []))[1].append(row)
     return out
 
 
@@ -209,7 +268,7 @@ def build(only=None, offline=False, fixture=None, log=print, today=None, pause=5
         if limit and fetched_on(p['code']) > limit:
             continue
         try:
-            q = query_state(p['iso']) if p['group'] == 'us' else query_country(p['iso'])
+            q = query_state(p['iso']) if p['group'] == 'us' else query_country_roads(p['iso']) if p['code'] in ROAD_LIMITS else query_country(p['iso'])
             got = osm_rows(overpass(q, log, fixture).get('elements', []))
             rows = [r for k in got for r in got[k][1]]
             if not rows and p['code'] not in SMALL and p['group'] == 'eu':

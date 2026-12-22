@@ -200,6 +200,11 @@ ok(cl.shows(48.3) && !cl.shows(50), 'car limit: 30 mph = a 48 km/h camera');
 clHandlers.speedLimit({ value: 0 });
 ok(!cl.shows(50) && cl.values().length === 0, 'car limit: 0 = no limit known');
 
+// a limit taken from the road (the 7th element of a row) is told apart from the camera's own
+const roadPacks = new Packs({ bundled: { json: (n) => (n === 'index.json' ? { packs: { gb: { iso: 'GB', units: 'mph' } } }
+    : [{}, ['o1', 52.9, -1.5, 64.4, 'x', null, 1], ['o2', 52.8, -1.5, 48.3, 'y', null]]) } });
+ok(roadPacks.cameras(['gb']).map((c) => c.limit + ':' + c.roadLimit).join() === '64.4:true,48.3:false', 'packs: the road\'s limit is marked');
+
 // the Store's page: what is new in this version, in English and the other 7 languages
 const newIn = (s) => typeof s === 'string' && s.indexOf(spec.version) > 0 && s.length <= 1000;
 ok(newIn(spec.description) && ['uk', 'de', 'pl', 'fr', 'it', 'es', 'cs'].every((c) => spec.texts && spec.texts[c] && newIn(spec.texts[c].description)),

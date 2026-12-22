@@ -12,7 +12,7 @@
  *   p.at(lat, lon)                the packs whose area holds that point
  *   p.here(lat, lon)              the one of them with the nearest camera (the country the car is in)
  *   p.active(fix)                 the codes in use now
- *   p.cameras(codes)              [{ id, lat, lon, limit, label, dir, pack, iso, units, legal }]
+ *   p.cameras(codes)              [{ id, lat, lon, limit, roadLimit, label, dir, pack, iso, units, legal }]
  *   p.toggle(code) / p.setAuto(b) the owner's choice
  * Plain Node 8.
  */
@@ -131,7 +131,7 @@ class Packs {
             const m = this.index[code] || {};
             this.rows(code).forEach((r) => {
                 if (!Array.isArray(r) || typeof r[1] !== 'number') return;
-                out.push({ id: code + ':' + r[0], lat: r[1], lon: r[2], limit: r[3], label: r[4], dir: r[5], pack: code, iso: m.iso, units: m.units || 'kmh', legal: m.legal || 'ok' });
+                out.push({ id: code + ':' + r[0], lat: r[1], lon: r[2], limit: r[3], roadLimit: r[6] === 1, label: r[4], dir: r[5], pack: code, iso: m.iso, units: m.units || 'kmh', legal: m.legal || 'ok' });
             });
         });
         return out;

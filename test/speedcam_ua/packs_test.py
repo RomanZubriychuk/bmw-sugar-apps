@@ -37,6 +37,27 @@ def fake(q):
     return {'elements': []}
 
 
+def cam(i, lat, lon, **tags):
+    return {'type': 'node', 'id': i, 'lat': lat, 'lon': lon, 'tags': dict(tags, highway='speed_camera')}
+
+
+def road(i, lat, **tags):
+    # an east-west road along this latitude; 0.0001 degrees of latitude = 11 m
+    return {'type': 'way', 'id': i, 'tags': tags, 'geometry': [{'lat': lat, 'lon': -1.51}, {'lat': lat, 'lon': -1.49}]}
+
+
+def fake_gb(q):
+    ok('way(around.s:30)' in q, 'gb: the roads beside the cameras are asked for')
+    return {'elements': [
+        cam(31, 52.9, -1.5), cam(32, 52.9, -1.501, maxspeed='30 mph'), road(1, 52.9, maxspeed='40 mph'),
+        cam(38, 52.9, -1.502, maxspeed='Variable'), cam(33, 52.91, -1.5), road(2, 52.91, maxspeed='30 mph'), road(3, 52.91005, maxspeed='50 mph'),
+        cam(34, 52.92, -1.5), road(4, 52.92),
+        cam(35, 52.93, -1.5), road(5, 52.93, maxspeed='70 mph', **{'maxspeed:variable': 'yes'}),
+        cam(36, 52.94, -1.5), road(6, 52.9405, maxspeed='30 mph'),
+        cam(37, 52.95, -1.5), road(7, 52.95, maxspeed='30 mph'), road(8, 52.9502, maxspeed='60 mph'),
+    ]}
+
+
 tmp = tempfile.mkdtemp()
 bp.OUT = tmp
 logs = []
@@ -83,5 +104,12 @@ try:
 except RuntimeError as e:
     ok('Overpass failed' in str(e), 'an Overpass "timed out" remark counts as a failure')
 ur.urlopen = orig
+bp.build({'gb'}, fixture=fake_gb, log=logs.append, today='2026-12-22', pause=0)
+gb = {r[0]: r for r in json.load(open(os.path.join(tmp, 'gb.json'), encoding='utf-8'))[1:]}
+ok(gb['o31'][3] == 64.4 and gb['o31'][6] == 1, 'road limit: a camera without one takes its road\'s, and says so')
+ok(gb['o32'][3] == 48.3 and len(gb['o32']) == 6, 'road limit: the camera\'s own limit wins')
+ok(all(gb[k][3] is None and len(gb[k]) == 6 for k in ('o33', 'o34', 'o35', 'o36', 'o38')),
+   'road limit: none when the camera says "Variable", the roads disagree, the road has none, it varies or it is too far')
+ok(gb['o37'][3] == 48.3, 'road limit: the nearest road wins over one clearly farther')
 shutil.rmtree(tmp)
 print('packs: %d checks passed' % n)
