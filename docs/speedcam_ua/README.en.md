@@ -44,11 +44,11 @@ The app starts by itself with the head unit and runs in the background; you don'
 1. **Apps menu → SpeedCam.** The status page opens.
    - **SCREENS** — green "cluster-render connected".
    - **GPS SOURCES ON THE UNIT** — at least one line. "No GPS source found": see "No position" below.
-2. **"Test warning"** (parked is fine): a 14-second test warning on the HUD and the cluster — the limit in a
+2. **"Test"** (parked is fine): a 14-second test warning on the HUD and the cluster — the limit in a
    town of the country you are in (UK: "30"), 800 m counting down to 0, the speed white, amber, then red where that
    country usually fines (UK: 35); then an average speed section (not in France).
 3. **Drive a few hundred metres:** POSITION turns green with a heading, NEAREST shows the nearest camera.
-4. **With Waze or Google Maps on the cluster** (Maps on cluster) press "Test warning" again: a banner at the top of
+4. **With Waze or Google Maps on the cluster** (Maps on cluster) press "Test" again: a banner at the top of
    the map.
 5. **Drive past a camera:** the warning comes about 20 s before it (300 m at least) and goes once you passed it.
 
@@ -56,15 +56,15 @@ The app starts by itself with the head unit and runs in the background; you don'
 
 | Button | What it does |
 |---|---|
-| Test warning | a 14 s test warning on every screen (and the chime when sound is on) |
-| Camera databases | choose the databases (below) |
-| Sound test | plays the chime and opens "Diagnostics" with every step |
+| Test | a 14 s test warning on every screen (and the chime when sound is on) |
+| Databases | choose the databases (below) |
+| Sound | plays the chime and opens "Diagnostics" with every step |
 | Diagnostics | the audio system's sources and sinks, the last chime; press again to go back |
 | Settings | every setting (below) |
 
 ## Camera databases
 
-An iDrive list screen ("Camera databases" button):
+An iDrive list screen ("Databases" button):
 
 - **Active** — the packs in use now and their number of cameras.
 - **Automatic: the country the car is in** (on by default) — the pack of the country or US state you are driving in
@@ -77,6 +77,9 @@ An iDrive list screen ("Camera databases" button):
   downloaded right away.
 
 ## Settings
+
+A change shows itself at once: the look, size and place for 6 seconds on the HUD and the cluster, the sound and its volume
+by playing. A real camera always comes first.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -132,7 +135,7 @@ sources for apps to the front speakers, hands BMW's built-in media player a shor
 | Interrupts the music | `OAPGenericInterrupt` (1047) | a call, the music stops briefly |
 | Through the media player | `OAPGenericMedia` (1046) | instead of the music, then the source before comes back |
 
-No chime? Play some music, press **"Sound test"** and look at the steps on "Diagnostics": connect, `playFile`, the
+No chime? Play some music, press **"Sound"** and look at the steps on "Diagnostics": connect, `playFile`, the
 player's answer, disconnect. Try another route in Settings. "not on this unit: MediaPlayer: instance …" in red means
 that player does not exist on your unit. The app notes its connection, so after a crash the next start removes it
 and the music is not left ducked.

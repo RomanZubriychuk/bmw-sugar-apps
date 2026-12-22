@@ -39,6 +39,10 @@ const W = 1600, H = 520;
 const SPEED = { iface: 'de.bmw.infotainment.vehicle.Vehicle2', field: 'statusCarSpeed2', factor: 0.015625, invalid: 65535 };
 const BUTTONS = { BTN_TEST: 'btn_test', BTN_DB: 'btn_db', BTN_SOUND: 'btn_sound', BTN_AUDIO: 'btn_audio', BTN_SETTINGS: 'btn_settings' };
 const BORDER_MS = 12000;
+// a changed setting shows (6 s of the test, from its "near" step) or plays what it does
+const LOOKS = ['style', 'units', 'showHud', 'showCluster', 'inMap', 'mapPlace', 'clusterPlace', 'size', 'hudStyle', 'hudSpeed', 'hudLimit', 'hudY', 'hudBright', 'nightDim'];
+const SOUNDS = ['sound', 'soundStyle', 'soundVol'];
+const PREVIEW_FROM = 2000, PREVIEW_TO = 8000;
 const AWAKE_MS = 10 * 60 * 1000;
 const GROUPS = ['eu', 'ua', 'us'];
 
@@ -97,7 +101,15 @@ function background(bg) {
         log.info('language: ' + l);
         if (st.onLang) st.onLang();
     };
-    settings.onChange((k) => { if (k === 'lang') langCheck(); });
+    settings.onChange((k) => {
+        if (k === 'lang') langCheck();
+        if (LOOKS.indexOf(k) >= 0) st.preview = st.makeTest(PREVIEW_FROM);
+        if (SOUNDS.indexOf(k) >= 0) st.playSoon = settings.get('sound') !== 'off';
+    });
+    st.makeTest = (from) => {
+        const m = packs.meta((st.fix && packs.here(st.fix.lat, st.fix.lon)) || st.codes[0]) || {};
+        return { t0: Date.now() - from, iso: m.iso, units: m.units || 'kmh', sections: m.legal !== 'zones' };
+    };
 
     const handlers = {};
     handlers[SPEED.field] = (v) => {
@@ -231,6 +243,9 @@ function background(bg) {
                 if (alert && settings.get('showWhen') === 'over' && !alert.over && alert.limit > 0) alert = null;
             }
             if (!alert && st.entered && mono() - st.entered.t < BORDER_MS && settings.get('enabled')) alert = st.entered;
+            if (st.preview && (st.test || Date.now() - st.preview.t0 >= PREVIEW_TO)) st.preview = null;
+            // a real warning already shows the new setting
+            if (!alert && st.preview) alert = Object.assign(testAlert(st.preview, speed, tr()), { preview: true });
             // the HUD's limit sign: left out where BMW's own HUD panel shows the same limit (or always, by choice)
             const hl = settings.get('hudLimit') || 'auto';
             st.carSame = !!alert && alert.limit > 0 && carLimit.shows(alert.limit, alert.units);
@@ -240,9 +255,10 @@ function background(bg) {
             ov.show(alert, warn);
             st.shown = alert;
             // the chime: when a warning appears, and again when the speed goes over its limit
-            const key = alert ? (alert.id === -1 ? 'test' + st.test.t0 : alert.id) : null;
-            if (key !== st.chimed.key) { if (key !== null && !alert.country) st.ding('alert'); st.chimed = { key, over: !!(alert && alert.over) }; }
-            else if (alert && alert.over && !st.chimed.over && !chime.busy) { st.chimed.over = true; st.ding('over'); }
+            const key = !alert || alert.preview ? null : alert.id === -1 ? 'test' + st.test.t0 : alert.id;
+            if (key !== st.chimed.key && (key === null || !chime.busy)) { if (key !== null && !alert.country) st.ding('alert'); st.chimed = { key, over: !!(alert && alert.over) }; }
+            else if (key !== null && key === st.chimed.key && alert.over && !st.chimed.over && !chime.busy) { st.chimed.over = true; st.ding('over'); }
+            if (st.playSoon && !chime.busy) { st.playSoon = false; st.ding('button'); }
         } catch (e) { log.warn('tick: ' + (e && e.stack || e)); }
     };
     setInterval(tick, 250);
@@ -379,12 +395,12 @@ mgu.run({
         st.onLang = labels;
         const renderDb = dbScreen(ctx, core);
         ui.onClick('BTN_TEST', () => {
-            const m = core.packs.meta((st.fix && core.packs.here(st.fix.lat, st.fix.lon)) || st.codes[0]) || {};
             st.page = null;
-            st.test = { t0: Date.now(), iso: m.iso, units: m.units || 'kmh', sections: m.legal !== 'zones' };
-            ctx.log.info('test warning: ' + m.iso);
+            st.test = st.makeTest(0);
+            st.playSoon = false;
+            ctx.log.info('test warning: ' + st.test.iso);
         });
-        ui.onClick('BTN_SOUND', () => { st.page = 'audio'; st.ding('button'); });
+        ui.onClick('BTN_SOUND', () => { st.page = 'audio'; st.playSoon = false; st.ding('button'); });
         ui.onClick('BTN_AUDIO', () => { st.page = st.page === 'audio' ? null : 'audio'; });
         ui.onClick('BTN_DB', () => { renderDb(); return ui.open('DB'); });
         // the databases list opens over the drawn main page; the kit's renderer gives way only to its own settings and to
@@ -440,15 +456,16 @@ mgu.run({
                 L(dist(n.d, u) + ' · ' + limitOf(n.cam) + ' · ' + (n.cam.legal === 'zones' ? tr('zone_hint') : camLabel(n.cam, core.packs.meta(n.cam.pack), tr)), 760, y, 26);
             } else L('–', 760, y, 26);
             y += 44;
-            const a = st.test || (st.shown && st.shown.country) ? null : st.shown;
+            const testing = st.test || (st.shown && st.shown.preview);
+            const a = testing || (st.shown && st.shown.country) ? null : st.shown;
             L(tr('camera_row'), 40, y, 22, dim);
             const banned = st.banned && Date.now() - st.banned.t < 60000 ? packName(core.packs.meta(st.banned.pack), tr) : null;
-            L(st.test ? tr('test_look')
+            L(testing ? tr('test_look')
                 : a && a.zone ? tr('in_zone', { label: packName(core.packs.meta(a.cam.pack), tr) })
                     : a && a.section ? tr('in_section', { v: badge.inUnits(a.speed, unitsFor(a.cam)) + ' ' + tr(unitsFor(a.cam)), d: dist(a.dist, unitsFor(a.cam)), l: limitOf(a.cam) })
                     : a ? tr('in_dist', { d: dist(a.dist, unitsFor(a.cam)), l: limitOf(a.cam), label: a.label })
                         : banned ? tr('banned_here', { country: banned })
-                            : settings.get('enabled') ? tr('none_near', { n: st.alerts }) : tr('disabled'), 250, y, 28, st.test || a ? warn : banned ? dim : '#ffffff');
+                            : settings.get('enabled') ? tr('none_near', { n: st.alerts }) : tr('disabled'), 250, y, 28, testing || a ? warn : banned ? dim : '#ffffff');
             y += 44;
             const ov = core.ov.status();
             L(tr('screens'), 40, y, 22, dim);

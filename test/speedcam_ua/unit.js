@@ -359,6 +359,14 @@ ok(slip('s', 100, 250).some((id) => id === 's'), 'alerts: a slip road\'s camera 
 const passed = driven([camAt('p', [[0, 1000]])], [[0, 1600, 60]]);
 ok(passed('p', 30, 290).filter((id) => id === 'p').length >= 15 && driven([camAt('p', [[0, 1000]])], [[0, 1100, 60], [180, 400, 60]])('p', 100, 300).slice(-10).every((id) => id === null), 'alerts: a passed camera is quiet, also when the car turns back');
 
+// the button bar as the head unit lays it out (Settings is a tab in the header)
+const { HMI7 } = require(path.join(A, '..', '..', 'kit', 'runtime', 'display'));
+const { Recorder } = require(path.join(A, '..', '..', 'kit', 'runtime', 'record'));
+const barLang = require(path.join(A, 'lang')), ruler = new Recorder(1, 1);
+const wide = barLang.LANGS.filter((l) => ['btn_test', 'btn_db', 'btn_sound', 'btn_audio'].reduce((x, k) =>
+    x + HMI7.btn.pad + ruler.textWidth(barLang.make(l)(k), HMI7.btn.size, { font: 'label' }) * HMI7.btn.k, HMI7.btn.x) > HMI7.screen.w);
+ok(!wide.length, 'the buttons fit the screen in every language ' + wide.join());
+
 // the speed between GPS fixes, for a car that sends none
 const { FixSpeed } = require(path.join(A, 'position'));
 const fs1 = new FixSpeed();

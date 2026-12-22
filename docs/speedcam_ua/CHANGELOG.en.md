@@ -13,6 +13,9 @@ A short note on every version. The app's page in the MGU Store shows the same fo
 - No speed from the car: taken from the GPS. The HUD sign is hidden only when the car shows that very limit. The alarm over
   the limit is not lost while the first chime plays.
 - The update starts as soon as the car is online.
+- A changed setting shows itself: a new look, size or place appears on the HUD and the cluster for 6 seconds, a new sound
+  or volume plays at once. No need to press a test button. A real camera always comes first.
+- The buttons at the bottom fit the screen: short names (Test, Databases, Sound, Diagnostics).
 - The warnings redrawn: a photo camera as on the icon, numbers in the middle of their signs, a brighter red over the limit,
   nothing cut off in any language, one baseline for distance and speed. A tidier status page.
 - A new icon: a limit sign with a small camera, without "UA".

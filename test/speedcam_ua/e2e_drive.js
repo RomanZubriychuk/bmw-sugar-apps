@@ -212,6 +212,24 @@ async function main() {
     await sleep(13500);
     check(!vis('hud') && !vis('panel'), 'the test warning goes after 14 s');
 
+    // a changed setting shows and plays itself: no test button
+    busCalls.length = 0;
+    hu.ctx.settings.set('style', 'minimal');
+    await sleep(1500);
+    check(vis('hud') && vis('panel'), 'a changed style shows itself at once');
+    check(!busCalls.some((c) => /^playFile/.test(c)), '... without a chime');
+    await sleep(6000);
+    check(!vis('hud') && !vis('panel'), '... and goes after 6 s');
+    hu.ctx.settings.set('style', 'classic');
+    hu.ctx.settings.set('soundStyle', 'gong');
+    await sleep(700);
+    hu.ctx.settings.set('soundStyle', 'soft');
+    hu.ctx.settings.set('soundStyle', 'radar');
+    await sleep(8000);
+    check(busCalls.filter((c) => /^playFile/.test(c)).map((c) => c.replace(/.*chime-(\w+)-.*/, '$1')).join() === 'gong,radar', 'a changed sound plays itself; chosen while one plays: the last one follows (' + busCalls.filter((c) => /^playFile/.test(c)).join() + ')');
+    hu.ctx.settings.set('soundStyle', 'ding');
+    await sleep(4000);
+
     // Maps on cluster shows Waze / Google on the cluster's map target: the warning becomes a banner inside it
     srv.emit({ ev: 'target', target: 'map', state: 'shown', holder: 'none', reason: '', retry_in_ms: -1, rendering: 'verified' });
     await sleep(300);
@@ -413,7 +431,7 @@ async function main() {
         page = null; await hu.loopFn(); if (page) fs.writeFileSync(path.join(OUT, 'page_' + lg + '.png'), page.png());
         await sleep(13000);
     }
-    check(uiText['BTN_TEST#0'] === 'Тест попередження', 'the bar buttons follow the language');
+    check(uiText['BTN_TEST#0'] === 'Тест', 'the bar buttons follow the language');
 
     // the databases screen: groups, packs with check boxes, choosing one
     hu.handlers.BTN_DB();

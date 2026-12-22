@@ -90,16 +90,17 @@ const T = {
     sources: ['ДЖЕРЕЛА', 'SOURCES', 'QUELLEN', 'ŹRÓDŁA', 'SOURCES', 'SORGENTI', 'FUENTES', 'ZDROJE'],
     more_in_log: ['+ ще {n} (у лозі)', '+ {n} more (in the log)', '+ {n} weitere (im Log)', '+ {n} więcej (w logu)', '+ {n} de plus (dans le journal)', '+ altri {n} (nel log)', '+ {n} más (en el registro)', '+ dalších {n} (v logu)'],
     sound_test: ['ТЕСТ ЗВУКУ', 'SOUND TEST', 'TONTEST', 'TEST DŹWIĘKU', 'TEST DU SON', 'TEST AUDIO', 'PRUEBA DE SONIDO', 'TEST ZVUKU'],
-    sound_test_none: ['ще не було · кнопка «Тест звуку» внизу', 'not yet · the "Sound test" button below', 'noch keiner · Taste „Tontest“ unten', 'jeszcze nie · przycisk „Test dźwięku” poniżej', 'pas encore · bouton « Test du son » en bas', 'non ancora · pulsante «Test audio» in basso', 'aún no · botón «Prueba de sonido» abajo', 'zatím ne · tlačítko „Test zvuku“ dole'],
+    sound_test_none: ['ще не було · кнопка «Звук» внизу', 'not yet · the "Sound" button below', 'noch keiner · Taste „Ton“ unten', 'jeszcze nie · przycisk „Dźwięk” poniżej', 'pas encore · bouton « Son » en bas', 'non ancora · pulsante «Audio» in basso', 'aún no · botón «Sonido» abajo', 'zatím ne · tlačítko „Zvuk“ dole'],
     unit_lacks: ['немає на блоці: {x}', 'not on this unit: {x}', 'nicht in diesem Gerät: {x}', 'brak w jednostce: {x}', 'absent de l\'unité : {x}', 'assente nell\'unità: {x}', 'no está en la unidad: {x}', 'v jednotce chybí: {x}'],
     route_overlay: ['поверх музики', 'over the music', 'über der Musik', 'nad muzyką', 'par-dessus la musique', 'sopra la musica', 'sobre la música', 'přes hudbu'],
     route_interrupt: ['перериває музику', 'interrupts the music', 'unterbricht die Musik', 'przerywa muzykę', 'interrompt la musique', 'interrompe la musica', 'interrumpe la música', 'přeruší hudbu'],
     route_media: ['через медіаплеєр', 'through the media player', 'über den Mediaplayer', 'przez odtwarzacz', 'via le lecteur', 'tramite il lettore', 'por el reproductor', 'přes přehrávač'],
     // bar buttons
-    btn_test: ['Тест попередження', 'Test warning', 'Testwarnung', 'Test ostrzeżenia', 'Tester l\'alerte', 'Prova avviso', 'Probar aviso', 'Test varování'],
-    btn_sound: ['Тест звуку', 'Sound test', 'Tontest', 'Test dźwięku', 'Test du son', 'Test audio', 'Prueba de sonido', 'Test zvuku'],
+    // the button bar: four of these must fit the screen's width (checked in unit.js)
+    btn_test: ['Тест', 'Test', 'Test', 'Test', 'Test', 'Test', 'Prueba', 'Test'],
+    btn_sound: ['Звук', 'Sound', 'Ton', 'Dźwięk', 'Son', 'Audio', 'Sonido', 'Zvuk'],
     btn_audio: ['Діагностика', 'Diagnostics', 'Diagnose', 'Diagnostyka', 'Diagnostic', 'Diagnostica', 'Diagnóstico', 'Diagnostika'],
-    btn_db: ['Бази камер', 'Camera databases', 'Blitzer-Datenbanken', 'Bazy fotoradarów', 'Bases de radars', 'Database autovelox', 'Bases de radares', 'Databáze radarů'],
+    btn_db: ['Бази', 'Databases', 'Datenbanken', 'Bazy', 'Bases', 'Database', 'Bases', 'Databáze'],
     btn_settings: ['Налаштування', 'Settings', 'Einstellungen', 'Ustawienia', 'Réglages', 'Impostazioni', 'Ajustes', 'Nastavení'],
     // the databases screen
     db_title: ['Бази камер', 'Camera databases', 'Blitzer-Datenbanken', 'Bazy fotoradarów', 'Bases de radars', 'Database autovelox', 'Bases de radares', 'Databáze radarů'],
