@@ -22,7 +22,7 @@
 
 | Додаток | Папка | Версія | Що робить | Інструкція |
 |---|---|---|---|---|
-| SpeedCam | `apps/speedcam_ua` | 0.9.3 | Офлайн-попередження про камери швидкості на HUD, приладці та всередині мапи Waze / Google на приладці. Україна (офіційний список поліції), Європа і США (OpenStreetMap), 8 мов, звуковий сигнал, оновлення баз раз на місяць | [Українська](docs/speedcam_ua/README.md) · [English](docs/speedcam_ua/README.en.md) |
+| SpeedCam | `apps/speedcam_ua` | 0.9.4 | Офлайн-попередження про камери швидкості на HUD, приладці та всередині мапи Waze / Google на приладці. Україна (офіційний список поліції), Європа і США (OpenStreetMap), 8 мов, звуковий сигнал, оновлення баз раз на місяць | [Українська](docs/speedcam_ua/README.md) · [English](docs/speedcam_ua/README.en.md) |
 | DeX Drive | `apps/dex_drive` | 0.2.4 (тест) | Samsung DeX (One UI 8) на центральному екрані: телефон по USB або Wi‑Fi, його робочий стіл на сенсорному екрані авто, H.264 декодує GPU головного блока; типово лише на стоянці. Потрібен сервіс DeX Drive (`native/dex_drive`, ставиться разом) і mgu-render | [Українська](docs/dex_drive/README.md) · [English](docs/dex_drive/README.en.md) |
 | HUD Turn | `apps/hud_turn` | 0.12.1 (тест) | Наступний поворот навігації на HUD стрілкою в перспективі, ніби на дорозі: йде вигинами справжньої дороги з мапи, вигинається на 15 / 25 / 35 / 45° ближче до перехрестя і на кут повороту на ньому; між поворотами показує вигини дороги попереду. З навігації BMW і CarPlay / Android Auto (через route box машини), 5 стилів, зокрема вулиця в 3D, точні кути з OpenStreetMap (Західна Україна вбудована), малювання на GPU, тестовий режим. Потрібен cluster-render | [Українська](docs/hud_turn/README.md) · [English](docs/hud_turn/README.en.md) |
 
@@ -49,7 +49,7 @@
 Потрібні блок з root-доступом і встановлений MGU Store ([інструкція Store](https://github.com/robertnisipeanu/mgu-store)),
 а також його сервіс **cluster-render** (є в Store).
 
-1. Store → Settings → **Add source** → `Zakh294/bmw-sugar-apps`, гілка **`main`** (не «Releases»: релізи тут лише для індексу баз камер, Store їх не встановить) → **Check now**. Якщо джерело вже додане і Store пише `no catalog release and no <id>@<x.y.z>.tgz`, відкрий його в Settings → Sources → **Channel** → `main`.
+1. Store → Settings → **Add source** → `RomanZubriychuk/bmw-sugar-apps`, гілка **`main`** (не «Releases»: релізи тут лише для індексу баз камер, Store їх не встановить) → **Check now**. Якщо джерело вже додане і Store пише `no catalog release and no <id>@<x.y.z>.tgz`, відкрий його в Settings → Sources → **Channel** → `main`.
 2. Вибери додаток → **Install**. Блок збере його сам (хвилина-дві).
 3. Оновлення: Installed → **Update all** (нова версія додатка; що в ній нового, пише сторінка додатка в Store і [CHANGELOG](docs/speedcam_ua/CHANGELOG.md)). Бази камер SpeedCam оновлюються самі раз на місяць. Скільки машин приблизно ним користується — [STATS.md](docs/speedcam_ua/STATS.md).
 

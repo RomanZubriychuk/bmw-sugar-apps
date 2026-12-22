@@ -422,7 +422,7 @@ async function main() {
     await sleep(100);
     const euRows = uiRows.DB_LIST;
     let deRow = -1;
-    for (let i = 0; i < euRows; i++) if (/^Deutschland/.test(uiText['DB_LIST#' + i] || '')) deRow = i;
+    for (let i = 0; i < euRows; i++) if (/^Німеччина/.test(uiText['DB_LIST#' + i] || '')) deRow = i;
     check(euRows >= 3 && deRow > 0 && /заборонено/.test(uiText['DB_LIST#' + deRow]), 'databases: Europe lists its packs, Germany marked "not allowed" (' + uiText['DB_LIST#' + deRow] + ')');
     hu.handlers.DB_LIST({ row: deRow });
     await sleep(100);

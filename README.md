@@ -21,7 +21,7 @@ Ukraine. SpeedCam says the same in the last row of its settings.
 
 | App | Folder | Version | What it does | Manual |
 |---|---|---|---|---|
-| SpeedCam | `apps/speedcam_ua` | 0.9.3 | Offline speed camera warnings on the head-up display, the instrument cluster and inside the Waze / Google map on the cluster. Ukraine (official police list), Europe and the USA (OpenStreetMap), 8 languages, a chime, monthly database updates | [English](docs/speedcam_ua/README.en.md) · [Українська](docs/speedcam_ua/README.md) |
+| SpeedCam | `apps/speedcam_ua` | 0.9.4 | Offline speed camera warnings on the head-up display, the instrument cluster and inside the Waze / Google map on the cluster. Ukraine (official police list), Europe and the USA (OpenStreetMap), 8 languages, a chime, monthly database updates | [English](docs/speedcam_ua/README.en.md) · [Українська](docs/speedcam_ua/README.md) |
 | DeX Drive | `apps/dex_drive` | 0.2.4 (test) | Samsung DeX (One UI 8) on the centre screen: the phone by USB or Wi‑Fi, its desktop on the car's touchscreen, H.264 decoded on the head unit's GPU; parked only by default. Needs the DeX Drive service (`native/dex_drive`, installed with it) and mgu-render | [English](docs/dex_drive/README.en.md) · [Українська](docs/dex_drive/README.md) |
 | HUD Turn | `apps/hud_turn` | 0.12.1 (test) | The navigation's next turn on the head-up display as an arrow in perspective, as if on the road ahead: along the real road's bends from the map, bending 15 / 25 / 35 / 45° as the junction nears and to the turn's angle at it; the road ahead's bends between turns. From BMW's navigation and CarPlay / Android Auto (through the car's route box), 5 styles incl. a 3D street, exact angles from OpenStreetMap (Western Ukraine built in), drawn by the GPU, test mode. Needs cluster-render | [English](docs/hud_turn/README.en.md) · [Українська](docs/hud_turn/README.md) |
 
@@ -54,7 +54,7 @@ Ukraine. SpeedCam says the same in the last row of its settings.
 You need a head unit with root access and the MGU Store installed (see the
 [MGU Store's guide](https://github.com/robertnisipeanu/mgu-store)), plus its **cluster-render** service (in the Store).
 
-1. Store → Settings → **Add source** → `Zakh294/bmw-sugar-apps`, branch **`main`** (not "Releases": the releases here only carry the camera database index, the Store cannot install them) → **Check now**. If the source is already there and the Store says `no catalog release and no <id>@<x.y.z>.tgz`, open it in Settings → Sources → **Channel** → `main`.
+1. Store → Settings → **Add source** → `RomanZubriychuk/bmw-sugar-apps`, branch **`main`** (not "Releases": the releases here only carry the camera database index, the Store cannot install them) → **Check now**. If the source is already there and the Store says `no catalog release and no <id>@<x.y.z>.tgz`, open it in Settings → Sources → **Channel** → `main`.
 2. Pick the app → **Install**. The head unit builds it (a minute or two).
 3. Updates: Installed → **Update all** (a new app version; the app's page in the Store and the
    [CHANGELOG](docs/speedcam_ua/CHANGELOG.en.md) say what is new), and SpeedCam's camera databases update themselves once a

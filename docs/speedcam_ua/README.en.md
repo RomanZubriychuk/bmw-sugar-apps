@@ -32,7 +32,7 @@ every two weeks.
 You need a head unit with root access, the [MGU Store](https://github.com/robertnisipeanu/mgu-store) and its
 **cluster-render** service 0.5.1 or newer (in the Store; it comes with Cluster Themes or HUD Widgets).
 
-1. Store → Settings → **Add source** → `Zakh294/bmw-sugar-apps`, branch **`main`** (not "Releases": the releases here only carry the camera database index, the Store cannot install them) → **Check now**. If the source is already there and the Store says `no catalog release and no <id>@<x.y.z>.tgz`, open it in Settings → Sources → **Channel** → `main`.
+1. Store → Settings → **Add source** → `RomanZubriychuk/bmw-sugar-apps`, branch **`main`** (not "Releases": the releases here only carry the camera database index, the Store cannot install them) → **Check now**. If the source is already there and the Store says `no catalog release and no <id>@<x.y.z>.tgz`, open it in Settings → Sources → **Channel** → `main`.
 2. Store → **SpeedCam** → **Install**. While it builds (1–2 min) the head unit finds where its firmware publishes the
    car's position.
 3. If *Restart pending* shows: Settings → **Restart head unit**.
@@ -147,8 +147,8 @@ and the music is not left ducked.
   downloads only the packs in use that changed: a few to a few hundred kilobytes. Every file is checked against its
   sha256 before it replaces the old one; any error keeps the previous packs.
 - It needs the car online (the Store shows `Online`: USB tethering, an LTE stick or Wi-Fi; a phone connected only for
-  CarPlay is not enough). No connection or a failed pack: one more try 2 minutes after the next start, or
-  every 6 hours while the car stays on. Until then it uses the packs it has. No download takes longer than 3 minutes.
+  CarPlay is not enough). The check starts once the car is online, from 2 minutes after the start.
+  A failed one is repeated 6 hours later or after the next start. Until then it uses the packs it has. No download takes longer than 3 minutes.
 - The car takes the index from the latest `packs-…` release on GitHub, or from the `main` branch when that fails.
   GitHub counts the index's downloads, which tells us roughly how many cars use the app: [STATS.md](STATS.md)
   (updated with the databases). Nothing else is collected.
@@ -166,7 +166,9 @@ and the music is not left ducked.
 - **Warning distance** = speed × 20 s, 300 m to 1.2 km (France: a zone from 2 / 4 km).
 - **Speed** on the picture: white within the limit, amber over it (+ tolerance), red and blinking where a fine is usual (below).
 - The warning goes once the camera is passed; that camera and any within 200 m (the other carriageway) stay quiet for
-  2 minutes.
+  2 minutes. One you turn away from before reaching it (a hairpin, a roundabout) warns again when it is ahead again; a
+  nearer camera straighter ahead (on a slip road) takes over.
+- **No speed from the car:** the app takes it from the GPS; the page then says "GPS" beside it.
 - **Layers** of class `alert`: above Cluster Themes, HUD Widgets and the Maps on cluster map; hidden when there is no
   warning.
 - **The phone map** reaches the cluster as video only, without coordinates, so the warning is a banner in the map

@@ -8,6 +8,8 @@
  *
  * A missing text falls back to English, then to the key. {name} is replaced from the values. Plain Node 8.
  */
+const COUNTRIES = require('./countries');
+
 const LANGS = ['uk', 'en', 'de', 'pl', 'fr', 'it', 'es', 'cs'];
 const NATIVE = { uk: 'Українська', en: 'English', de: 'Deutsch', pl: 'Polski', fr: 'Français', it: 'Italiano', es: 'Español', cs: 'Čeština' };
 
@@ -109,7 +111,7 @@ const T = {
     db_never: ['Ще не перевірялось · бази з версії додатка', 'Not checked yet · databases of the app version', 'Noch nicht geprüft · Daten der App-Version', 'Jeszcze nie sprawdzano · bazy z wersji aplikacji', 'Pas encore vérifié · bases de la version', 'Non ancora controllato · dati della versione', 'Aún no comprobado · bases de la versión', 'Zatím nekontrolováno · data z verze aplikace'],
     db_checking: ['Перевіряю…', 'Checking…', 'Prüfe…', 'Sprawdzam…', 'Vérification…', 'Controllo…', 'Comprobando…', 'Kontroluji…'],
     db_result: ['Оновлено баз: {n}', 'Databases updated: {n}', 'Aktualisiert: {n}', 'Zaktualizowano: {n}', 'Mises à jour : {n}', 'Aggiornati: {n}', 'Actualizadas: {n}', 'Aktualizováno: {n}'],
-    db_offline: ['Немає зв\'язку з GitHub: {e}', 'No connection to GitHub: {e}', 'Keine Verbindung zu GitHub: {e}', 'Brak połączenia z GitHub: {e}', 'Pas de connexion à GitHub : {e}', 'Nessuna connessione a GitHub: {e}', 'Sin conexión con GitHub: {e}', 'Žádné spojení s GitHub: {e}'],
+    db_offline: ['Не оновлено: {e}', 'Not updated: {e}', 'Nicht aktualisiert: {e}', 'Nie zaktualizowano: {e}', 'Pas de mise à jour : {e}', 'Non aggiornato: {e}', 'Sin actualizar: {e}', 'Neaktualizováno: {e}'],
     group_ua: ['Україна', 'Ukraine', 'Ukraine', 'Ukraina', 'Ukraine', 'Ucraina', 'Ucrania', 'Ukrajina'],
     group_eu: ['Європа', 'Europe', 'Europa', 'Europa', 'Europe', 'Europa', 'Europa', 'Evropa'],
     group_us: ['США (штати)', 'USA (states)', 'USA (Bundesstaaten)', 'USA (stany)', 'États-Unis (États)', 'USA (stati)', 'EE. UU. (estados)', 'USA (státy)'],
@@ -247,6 +249,7 @@ function make(lang) {
         return fill(row ? (row[i] !== undefined ? row[i] : row[1]) : key, v);
     };
     tr.lang = LANGS[i];
+    tr.country = (code) => (COUNTRIES[code] || [])[i];
     return tr;
 }
 

@@ -71,6 +71,7 @@ ok(row['o11'][3] == 50 and row['o11'][4] == 'Polska' and row['o12'][4] == 'A4' a
    'pl rows: limit, label (the name or ref, else the country), direction; the date it was read')
 ca = json.load(open(os.path.join(tmp, 'us-ca.json'), encoding='utf-8'))
 ok(ca[0]['units'] == 'mph' and ca[1][3] == 56.3 and ca[1][4] == 'California', 'us-ca: 35 mph kept as 56.3 km/h, state as label')
+ok(bp.no_mph_sign(50) and bp.no_mph_sign(30) and not any(bp.no_mph_sign(round(k * 1.609344, 1)) for k in range(5, 85, 5)) and not bp.no_mph_sign(None), 'a limit no mph sign shows is told apart')
 ok(failed == ['de'] and not os.path.exists(os.path.join(tmp, 'de.json')), 'a failed country is reported and no pack is written')
 ua = json.load(open(os.path.join(tmp, 'ua.json'), encoding='utf-8'))
 ok(ua[0]['count'] > 400 and ua[1][0].startswith('u'), 'ua pack from the police list (%d)' % ua[0]['count'])

@@ -106,6 +106,11 @@ def limit_kmh(tags):
     return round(v, 1) if m.group(2) else int(round(v))
 
 
+def no_mph_sign(kmh):
+    """A limit no mph sign shows (a bare "50" in OpenStreetMap, read as km/h): better none than a wrong one."""
+    return kmh is not None and abs(kmh / MPH - 5 * round(kmh / MPH / 5)) > 0.3
+
+
 def segment_m(lat, lon, a, b):
     """Metres from a point to the segment a-b."""
     kx, ky = 111320 * math.cos(math.radians(lat)), 111320
@@ -397,6 +402,8 @@ def write_pack(p, rows, source, license_, today, log, fetched=None):
     except (OSError, ValueError):
         pass
     old_rows = old[1:] if old else None
+    if p['units'] == 'mph':
+        rows = [r[:3] + [None] + r[4:] if no_mph_sign(r[3]) else r for r in rows]
     rows = sorted(rows, key=lambda r: r[0])
     cameras = [r for r in rows if r[1] is not None]
     had = len([r for r in old_rows or [] if r[1] is not None])

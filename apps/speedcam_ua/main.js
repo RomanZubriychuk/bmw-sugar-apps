@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const mgu = require('./kit/mgu');
-const { PositionSource, mono } = require('./position');
+const { PositionSource, FixSpeed, mono } = require('./position');
 const { CarLimit } = require('./car_limit');
 const { isFine, example } = require('./fines');
 const { AlertEngine } = require('./alerts');
@@ -194,11 +194,16 @@ function background(bg) {
         st.mpMissing = Object.keys(miss).filter((k) => /mediaplayer|commandcontrol/i.test(k)).map((k) => k.replace(/^.*\.(\w+:?)/, '$1')).join('; ') || null;
     } catch (e) { st.mpMissing = null; }
 
+    const fixSpeed = new FixSpeed();
     const tick = () => {
         try {
-            const speed = st.speed !== null && mono() - st.speedT < 5000 ? st.speed : 0;
             const fix = pos.fix();
             st.fix = fix;
+            if (fix) fixSpeed.feed(fix);
+            // no speed from the car for 5 s: the one between the GPS fixes
+            const byGps = st.speed === null || mono() - st.speedT >= 5000;
+            const speed = byGps ? fixSpeed.now(mono()) : st.speed;
+            st.now = { speed, byGps };
             // moved 2 km since the packs were last looked at (or crossed into another country): look again
             if (fix && (!st.packFix || geo.distance(fix.lat, fix.lon, st.packFix.lat, st.packFix.lon) > 2000)) { st.packFix = fix; refreshPacks(false); }
             let alert = null;
@@ -211,6 +216,7 @@ function background(bg) {
                     st.heading = eng.track.heading;
                     const sec = sections.update(fix, speed, st.heading);
                     if (sec && (!st.alert || sec.section.cams.indexOf(st.alert.id) >= 0)) st.alert = sectionAlert(sec, eng);
+                    if (st.alert) st.alert.label = camLabel(st.alert.cam, packs.meta(st.alert.cam.pack), tr());
                     if (st.alert && (!st.prev || st.prev.id !== st.alert.id)) { st.alerts++; log.info('camera ahead: ' + st.alert.id + ' ' + st.alert.label + ', ' + st.alert.dist + ' m'); }
                     st.prev = st.alert;
                 } else if (!settings.get('enabled') || !fix) st.alert = null;
@@ -227,7 +233,7 @@ function background(bg) {
             if (!alert && st.entered && mono() - st.entered.t < BORDER_MS && settings.get('enabled')) alert = st.entered;
             // the HUD's limit sign: left out where BMW's own HUD panel shows the same limit (or always, by choice)
             const hl = settings.get('hudLimit') || 'auto';
-            st.carSame = !!alert && alert.limit > 0 && carLimit.shows(alert.limit);
+            st.carSame = !!alert && alert.limit > 0 && carLimit.shows(alert.limit, alert.units);
             if (alert && (hl === 'hide' || (hl === 'auto' && st.carSame))) alert = Object.assign({}, alert, { noHudLimit: true });
             // the test runs 800 m in 8 s: its bar / ring over those 800 m
             const warn = alert && alert.section ? alert.len : alert && alert.id === -1 ? 800 : alert && alert.cam ? eng.warnFor(alert.cam, speed) : eng.warnDistance(speed);
@@ -236,7 +242,7 @@ function background(bg) {
             // the chime: when a warning appears, and again when the speed goes over its limit
             const key = alert ? (alert.id === -1 ? 'test' + st.test.t0 : alert.id) : null;
             if (key !== st.chimed.key) { if (key !== null && !alert.country) st.ding('alert'); st.chimed = { key, over: !!(alert && alert.over) }; }
-            else if (alert && alert.over && !st.chimed.over) { st.chimed.over = true; st.ding('over'); }
+            else if (alert && alert.over && !st.chimed.over && !chime.busy) { st.chimed.over = true; st.ding('over'); }
         } catch (e) { log.warn('tick: ' + (e && e.stack || e)); }
     };
     setInterval(tick, 250);
@@ -246,13 +252,16 @@ function background(bg) {
 
 function fmtAge(s, tr) { return s === null ? '–' : s < 2 ? tr('now') : s < 120 ? tr('s_ago', { n: s }) : tr('min_ago', { n: Math.round(s / 60) }); }
 
-function packName(m, tr) { return !m ? '' : m.group === 'eu' ? m.name : m.group === 'us' ? m.en : tr('group_ua'); }
+function packName(m, tr) { return m ? tr.country(m.code) || m.en : ''; }
+
+/** A camera without a road of its own carries its country's name as its label: that in the app's language. */
+function camLabel(cam, m, tr) { return m && cam.label === m.name ? packName(m, tr) : cam.label; }
 
 /** The diagnostics page: every source and sink of the audio manager, likely chime carriers in yellow, the last chime. */
 function audioPage(st, L, c, tr, pos) {
     const au = st.audio || {};
-    L(tr('diag'), 40, 50, 36);
-    L(tr('diag_hint'), 520, 48, 22, c.dim);
+    const tw = L(tr('diag'), 40, 50, 36);
+    L(tr('diag_hint'), Math.max(520, 40 + tw + 24), 50, 22, c.dim);
     if (!au.done) L(au.tries ? tr('audio_try', { n: au.tries }) : tr('audio_wait'), 40, 110, 28, c.warn);
     else if (!au.sources.length) L(tr('audio_none', { e: String(au.error || '').slice(0, 90) }), 40, 110, 26, c.bad);
     const sinks = (au.sinks || []).map((s) => s.id + ' ' + s.name).join(' · ');
@@ -300,7 +309,7 @@ function dbScreen(ctx, core) {
         ui.text('DB_AUTO', tr('db_auto'));
         ui.checked('DB_AUTO', !!packs.choice.auto);
         ui.text('DB_UPDATE', ust.checking ? tr('db_checking') : tr('db_update'));
-        ui.text('DB_STATUS', ust.error && !ust.ok ? tr('db_offline', { e: String(ust.error).slice(0, 40) })
+        ui.text('DB_STATUS', ust.error && !ust.last ? tr('db_offline', { e: String(ust.error).slice(0, 40) })
             : ust.last ? tr('db_checked', { d: date(ust.last), n: date(updater.next()) }) + (ust.updated ? ' · ' + tr('db_result', { n: ust.updated }) : '')
                 + (ust.error ? ' · ' + tr('db_offline', { e: String(ust.error).slice(0, 30) }) : '')
                 : tr('db_never'));
@@ -309,7 +318,7 @@ function dbScreen(ctx, core) {
             const inG = all.filter((m) => m.group === g), on = inG.filter((m) => packs.chosen(m.code)).length;
             ui.text('DB_GROUPS', (g === group ? '▸ ' : '') + tr('group_' + g) + ' · ' + tr('db_none_sel', { k: on, n: inG.length }), i);
         });
-        const inGroup = all.filter((m) => m.group === group);
+        const inGroup = all.filter((m) => m.group === group).sort((a, b) => packName(a, tr).localeCompare(packName(b, tr)));
         rows = (inGroup.length > 1 ? [{ all: true }] : []).concat(inGroup.map((m) => ({ code: m.code })));
         ui.rows('DB_LIST', rows.length);
         rows.forEach((r, i) => {
@@ -395,18 +404,18 @@ mgu.run({
         const render = async () => {
             const tr = core.tr();
             const t = ctx.theme(), cv = ctx.canvas(W, H).clear(t.bg);
-            const L = (s, x, y, size, c) => cv.text(String(s), x, y, size, c || '#ffffff', { literal: true });
+            const L = (s, x, y, size, c) => cv.text(badge.fit(cv, s, size, W - 40 - x), x, y, size, c || '#ffffff', { literal: true });
             const dim = '#8a93a0', ok = '#2fd27a', warn = '#ffb31a', bad = '#ff4040';
             if (st.page === 'audio') { audioPage(st, L, { dim, ok, warn, bad }, tr, core.pos); await ui.image('MAIN_GFX', cv); return; }
             const unitsFor = (cam) => (settings.get('units') === 'kmh' || settings.get('units') === 'mph' ? settings.get('units') : cam && cam.units === 'mph' ? 'mph' : 'kmh');
             const dist = (d, u) => { const f = badge.fmtDist(d, u, tr); return f.v + ' ' + f.u; };
             const limitOf = (cam) => (cam.limit ? (cam.roadLimit ? '~' : '') + badge.inUnits(cam.limit, unitsFor(cam)) : '?');
-            L('SpeedCam', 40, 56, 44);
+            L('SpeedCam', 40, 70, 40);
             const names = st.codes.map((c) => packName(core.packs.meta(c), tr)).join(', ');
-            L(tr('cams_info', { n: st.count, packs: names.length > 70 ? st.codes.map((c) => c.toUpperCase()).join(', ') : names }).slice(0, 110), 300, 54, 24, dim);
+            L(tr('cams_info', { n: st.count, packs: names.length > 70 ? st.codes.map((c) => c.toUpperCase()).join(', ') : names }).slice(0, 110), 250, 70, 24, dim);
 
             const fix = st.fix, ps = core.pos.status();
-            let y = 112;
+            let y = 122;
             L(tr('position'), 40, y, 22, dim);
             if (fix) {
                 L(fix.lat.toFixed(5) + ', ' + fix.lon.toFixed(5), 250, y, 30, ok);
@@ -420,17 +429,17 @@ mgu.run({
                 if (seen.length) L(tr('no_signal', { age: fmtAge(Math.min.apply(null, seen), tr) }), 250, y, 28, warn);
                 else L(tr('waiting_nav', { n: CANDS.list.length }), 250, y, 30, warn);
             }
-            y += 46;
+            y += 44;
             const n = core.eng.nearest(fix);
             const nu = unitsFor(n && n.cam);
             L(tr('speed'), 40, y, 22, dim);
-            L(st.speed === null ? '–' : badge.inUnits(st.speed, nu) + ' ' + tr(nu), 250, y, 30);
+            L(!st.now || (st.now.byGps && !fix) ? '–' : badge.inUnits(st.now.speed, nu) + ' ' + tr(nu) + (st.now.byGps ? ' · GPS' : ''), 250, y, 30);
             L(tr('nearest'), 560, y, 22, dim);
             if (n) {
                 const u = unitsFor(n.cam);
-                L(dist(n.d, u) + ' · ' + limitOf(n.cam) + ' · ' + (n.cam.legal === 'zones' ? tr('zone_hint') : n.cam.label), 760, y, 26);
+                L(dist(n.d, u) + ' · ' + limitOf(n.cam) + ' · ' + (n.cam.legal === 'zones' ? tr('zone_hint') : camLabel(n.cam, core.packs.meta(n.cam.pack), tr)), 760, y, 26);
             } else L('–', 760, y, 26);
-            y += 46;
+            y += 44;
             const a = st.test || (st.shown && st.shown.country) ? null : st.shown;
             L(tr('camera_row'), 40, y, 22, dim);
             const banned = st.banned && Date.now() - st.banned.t < 60000 ? packName(core.packs.meta(st.banned.pack), tr) : null;
@@ -440,34 +449,34 @@ mgu.run({
                     : a ? tr('in_dist', { d: dist(a.dist, unitsFor(a.cam)), l: limitOf(a.cam), label: a.label })
                         : banned ? tr('banned_here', { country: banned })
                             : settings.get('enabled') ? tr('none_near', { n: st.alerts }) : tr('disabled'), 250, y, 28, st.test || a ? warn : banned ? dim : '#ffffff');
-            y += 46;
+            y += 44;
             const ov = core.ov.status();
             L(tr('screens'), 40, y, 22, dim);
             L(ov.connected ? tr('cr_ok') : tr('cr_missing'), 250, y, 26, ov.connected ? ok : bad);
             L(ov.phoneMap ? tr('phone_map') + (settings.get('inMap') ? tr('banner_in_map') : '') : tr('no_phone_map'), 820, y, 22, ov.phoneMap ? ok : dim);
-            y += 46;
+            y += 44;
             const ust = core.updater.state;
             L(tr('databases'), 40, y, 22, dim);
             L((st.codes.map((c) => c.toUpperCase()).join(', ') || '–') + ' · ' + (ust.checking ? tr('db_checking')
-                : ust.last ? tr('db_checked', { d: new Date(ust.last).toISOString().slice(0, 10), n: new Date(core.updater.next()).toISOString().slice(0, 10) }) : tr('db_never')), 250, y, 24);
-            y += 52;
+                : ust.last ? tr('db_checked', { d: new Date(ust.last).toISOString().slice(0, 10), n: new Date(core.updater.next()).toISOString().slice(0, 10) }) : ust.error ? tr('db_offline', { e: ust.error }) : tr('db_never')), 250, y, 24);
+            y += 48;
             L(tr('gps_sources') + (CANDS.built ? ' (' + tr('found_on', { d: CANDS.built }) + ')' : ''), 40, y, 22, dim);
             ps.slice(0, 2).forEach((c, i) => {
                 const yy = y + 34 + i * 30;
                 const col = c.inUse ? ok : c.count ? '#ffffff' : c.error ? bad : dim;
                 L((c.inUse ? '> ' : '  ') + c.name, 40, yy, 22, col);
                 L(c.error ? tr('error', { e: c.error.slice(0, 50) }) : c.count ? tr('fixes', { n: c.count, scale: c.scale || '?', age: fmtAge(c.age, tr) })
-                    : c.misses ? (c.zero === c.misses ? tr('zero_coords', { n: c.misses }) : tr('no_coords', { n: c.misses })) + ' → ' + tr('btn_audio') : tr('nothing_yet'), 900, yy, 22, col);
+                    : c.misses ? (c.zero === c.misses ? tr('zero_coords', { n: c.misses }) : tr('no_coords', { n: c.misses })) + ' · ' + tr('btn_audio') : tr('nothing_yet'), 900, yy, 22, col);
             });
             const au = st.audio || {};
             const ch = st.chime && st.chime.last;
-            const auLine = !ch ? null : (ch.done ? (ch.ok ? tr('chime_sent') : tr('chime_failed')) : tr('chime_playing')) + ': ' + ch.steps.slice(-1).join('').slice(0, 70) + ' · ' + tr('details_audio');
+            const auLine = !ch ? null : (ch.done ? (ch.ok ? tr('chime_sent') : tr('chime_failed')) : tr('chime_playing')) + (ch.done && !ch.ok ? ': ' + ch.steps.slice(-1).join('') + ' · ' + tr('details_audio') : '');
             // the car's own speed limit (car_limit.js)
-            const ly = y + 34 + 2 * 30 + 8, cl = core.carLimit.status(), clNow = cl.filter((c) => c.value !== null);
+            const ly = y + 34 + 2 * 30 + 10, cl = core.carLimit.status(), clNow = cl.filter((c) => c.value !== null);
             L(tr('car_sign'), 40, ly, 22, dim);
             if (!cl.length) L(tr('sign_none'), 250, ly, 22, dim);
-            else if (!clNow.length) L((tr('sign_wait', { n: cl.length }) + (cl.some((c) => c.count) ? ' · ' + cl.filter((c) => c.count).map((c) => c.name + ': ' + (c.raw || '-')).join(' · ') : '')).slice(0, 110), 250, ly, 22, dim);
-            else L(clNow.map((c) => c.value + ' · ' + c.name + ' · ' + fmtAge(c.age, tr)).join('; ').slice(0, 90) + (st.shown && st.shown.noHudLimit ? tr('sign_hidden') : ''), 250, ly, 22, ok);
+            else if (!clNow.length) L(tr('sign_wait', { n: cl.length }), 250, ly, 22, dim);
+            else L(clNow[0].value + ' · ' + fmtAge(clNow[0].age, tr) + (st.shown && st.shown.noHudLimit ? tr('sign_hidden') : ''), 250, ly, 22, ok);
             const sy = ly + 36;
             L(tr('sound'), 40, sy, 22, dim);
             L(auLine ? auLine : !au.done ? (au.tries ? tr('audio_try', { n: au.tries }) : tr('audio_wait')) : au.error && !au.sources.length ? tr('audio_none', { e: String(au.error).slice(0, 60) })

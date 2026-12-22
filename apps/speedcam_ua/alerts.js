@@ -9,8 +9,10 @@
  *
  * Heading comes from the track: the bearing between fixes at least HEAD_MIN_M apart. A camera is "ahead" when the
  * bearing to it is within AHEAD_DEG of the heading (wider when close, for bends). The warning starts at
- * lead seconds x speed (at least minWarn, at most maxWarn metres) and stays until the camera is passed: the distance
- * grows again after it was under PASS_M, or the camera falls behind. A passed camera stays quiet for COOL_MS.
+ * lead seconds x speed (at least minWarn, at most maxWarn metres) and stays until the camera is passed: it was under
+ * PASS_M and then falls behind or gets further again. A passed camera stays quiet for COOL_MS. One the car turns away
+ * from before that is only dropped: it warns again when it is ahead again (a hairpin, a roundabout). A camera nearer
+ * and straighter ahead (a slip road's) takes over from the one being warned about.
  * The official list has no travel direction per camera, so a camera for the other carriageway warns too.
  *
  * Plain Node 8.
@@ -26,6 +28,8 @@ const CROSS_DEG = 60;           // the camera's road is more than this across th
 const PASS_M = 90;              // closer than this, then further again: passed
 const COOL_MS = 120000;         // a passed camera is quiet this long
 const PAIR_M = 200;             // ... and so are the cameras this close to it (the other carriageway's, 70 such pairs)
+const AWAY_FIXES = 3;           // behind for this many fixes in a row: turned away from it
+const LEAVE_M = 400;            // this much further than where its warning started: left it
 const MIN_KMH = 8;              // no new alerts slower than this
 const ZONE_M = 2000;            // a danger zone (France) starts this far before the camera ...
 const ZONE_FAST_M = 4000;       // ... at motorway speed (110 km/h and over)
@@ -46,6 +50,11 @@ class Track {
     }
 }
 
+/** Does a camera take over from the one being warned about: nearer and straighter ahead, or about as near and much straighter? */
+function better(n, d, off) {
+    return (n.d < d - 30 && n.off < off - 5) || (d > PASS_M && n.d < d + 50 && n.off < off - 10);
+}
+
 /** Is the camera on a road that crosses the car's? Only where the pack knows that road's course. */
 function crossing(cam, heading) {
     if (typeof cam.course !== 'number') return false;
@@ -62,7 +71,7 @@ class AlertEngine {
         this.setCameras(cameras);
         this.opts = typeof opts === 'function' ? opts : () => (opts || {});
         this.track = new Track();
-        this.active = null;        // { cam, minD, lastD, growing }
+        this.active = null;        // { cam, reach, minD, lastD, growing, away }
         this.cool = new Map();     // id -> t until quiet
         this.lastFix = null;
     }
@@ -113,28 +122,47 @@ class AlertEngine {
         if (this.active) {
             const a = this.active, c = a.cam;
             const d = geo.distance(fix.lat, fix.lon, c.lat, c.lon);
-            const behind = heading !== null && d > 30 && Math.abs(geo.angleDiff(heading, geo.bearing(fix.lat, fix.lon, c.lat, c.lon))) > 100;
+            const off = heading === null ? 0 : Math.abs(geo.angleDiff(heading, geo.bearing(fix.lat, fix.lon, c.lat, c.lon)));
+            const behind = d > 30 && off > 100;
+            a.away = behind ? a.away + 1 : 0;
             a.growing = d > a.lastD + 3 ? a.growing + 1 : d < a.lastD - 3 ? 0 : a.growing;
             a.minD = Math.min(a.minD, d);
             a.lastD = d;
-            const passed = behind || (a.minD < PASS_M && a.growing >= 2) || d > this.warnFor(c, speed) + 400;
-            if (!passed) return this._alert(a, speed);
-            this.cool.set(c.id, fix.t + COOL_MS);
-            this.index.near(c.lat, c.lon, PAIR_M).forEach((n) => this.cool.set(n.item.id, fix.t + COOL_MS));
+            const passed = a.minD < PASS_M && (behind || a.growing >= 2);
+            if (!passed && a.away < AWAY_FIXES && d <= a.reach + LEAVE_M) {
+                const n = this._ahead(fix, heading, speed);
+                if (n && better(n, d, off)) this._start(n, speed);
+                return this._alert(this.active, speed);
+            }
+            if (passed) {
+                this.cool.set(c.id, fix.t + COOL_MS);
+                this.index.near(c.lat, c.lon, PAIR_M).forEach((n) => this.cool.set(n.item.id, fix.t + COOL_MS));
+            }
             this.active = null;
         }
 
+        const n = this._ahead(fix, heading, speed);
+        if (!n) return null;
+        this._start(n, speed);
+        return this._alert(this.active, speed);
+    }
+
+    _start(n, speed) {
+        this.active = { cam: n.item, reach: this.warnFor(n.item, speed), minD: n.d, lastD: n.d, growing: 0, away: 0 };
+    }
+
+    /** The nearest camera to warn about now: { item, d, off (degrees from straight ahead) } or null. */
+    _ahead(fix, heading, speed) {
         if (heading === null || speed < MIN_KMH) return null;
         const reach = this.hasZones ? this.warnFor({ legal: 'zones' }, speed) : this.warnDistance(speed);
         const near = this.index.near(fix.lat, fix.lon, reach);
         for (const n of near) {
             const c = n.item;
             if (this.cool.has(c.id) || n.d > this.warnFor(c, speed)) continue;
-            const diff = Math.abs(geo.angleDiff(heading, geo.bearing(fix.lat, fix.lon, c.lat, c.lon)));
-            if (diff > (n.d < NEAR_M ? AHEAD_NEAR_DEG : AHEAD_DEG)) continue;
+            const off = Math.abs(geo.angleDiff(heading, geo.bearing(fix.lat, fix.lon, c.lat, c.lon)));
+            if (off > (n.d < NEAR_M ? AHEAD_NEAR_DEG : AHEAD_DEG)) continue;
             if (crossing(c, heading)) continue;
-            this.active = { cam: c, minD: n.d, lastD: n.d, growing: 0 };
-            return this._alert(this.active, speed);
+            return { item: c, d: n.d, off };
         }
         return null;
     }

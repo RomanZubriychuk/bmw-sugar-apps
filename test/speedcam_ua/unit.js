@@ -215,8 +215,34 @@ const upNet = new Promise((res) => bad.listen(0, '127.0.0.1', res)).then(() => {
     });
 });
 
+// names come from the uplink's DNS server, not from the unit's resolver
+const upDns = upNet.then(() => new Promise((res) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dns-')), lease = path.join(dir, 'uplink.json'), asked = [];
+    const site = http.createServer((q, r) => { asked.push(q.headers.host.split(':')[0] + q.url); r.end('{}'); });
+    const names = require('dgram').createSocket('udp4');
+    names.on('message', (m, from) => {
+        const end = m.indexOf(0, 12) + 5, head = Buffer.from(m.slice(0, 12));
+        head.writeUInt16BE(0x8180, 2); head.writeUInt16BE(1, 6); head.writeUInt16BE(0, 8); head.writeUInt16BE(0, 10);
+        names.send(Buffer.concat([head, m.slice(12, end), Buffer.from([0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 127, 0, 0, 1])]), from.port, from.address);
+    });
+    site.listen(0, '127.0.0.1', () => names.bind(0, '127.0.0.1', () => {
+        const u = new Updater({ packs: P1, base: 'https://packs.invalid:' + site.address().port, dataDir: dir, log: quietLogU() });
+        https.get = (o, cb) => http.get(o, cb);
+        u.check(true).then((st) => {
+            const offline = st.error;
+            fs.writeFileSync(lease, JSON.stringify({ dns: ['127.0.0.1:' + names.address().port] }));
+            return u.check(true).then((st2) => {
+                https.get = realGet;
+                site.close(); names.close();
+                ok(offline === 'no internet in the car' && asked.join() === 'packs.invalid/index.json' && st2.error === 'no index', 'GitHub is found through the DNS of the Store\'s internet; offline says so');
+            });
+        }).then(res);
+    }));
+}));
+
 // languages: every text in all eight, the settings translated in place
 ok(Object.keys(lang.T).every((k) => lang.T[k].length === 8 && lang.T[k].every((x) => typeof x === 'string' && x)), 'every text in all 8 languages');
+ok(P0.list().every((m) => m.group === 'us' || lang.LANGS.every((l) => lang.make(l).country(m.code))) && lang.make('en').country('se') === 'Sweden' && lang.make('de').country('es') === 'Spanien', 'every country named in all 8 languages');
 ok(Object.keys(lang.SETTINGS).every((k) => Object.keys(lang.SETTINGS[k]).every((o) => lang.SETTINGS[k][o].length === 8)), 'every setting in all 8 languages');
 const spec = JSON.parse(fs.readFileSync(path.join(A, 'app.json'), 'utf8'));
 ok(spec.settings.every((s) => lang.SETTINGS[s.key] && (s.options || []).every((o) => (s.key === 'lang' && lang.LANGS.indexOf(o[0]) >= 0) || lang.SETTINGS[s.key][o[0]])), 'every setting of app.json (and its choices) has its translations');
@@ -238,7 +264,18 @@ const lit = (cv, x0, y0, x1, y1) => { let k = 0; for (let y = y0; y < y1; y++) f
 const hFull = badge.draw(hudA, 'hud', {}), hNoSpeed = badge.draw(hudA, 'hud', { noSpeed: true }), hNoSign = badge.draw(hudA, 'hud', { noLimit: true });
 ok(lit(hFull, 198, 88, 296, 116) > 50 && lit(hNoSpeed, 198, 112, 296, 116) === 0, 'HUD: the speed is left out with noSpeed');
 ok(lit(hNoSpeed, 194, 92, 296, 104) > 200 && lit(hNoSpeed, 146, 126, 296, 150) === 0, 'HUD without the speed: the bar beside the camera, nothing below');
-ok(lit(hFull, 60, 4, 76, 12) > 0 && lit(hNoSign, 60, 4, 76, 12) === 0, 'HUD: no sign with noLimit');
+ok(lit(hFull, 54, 14, 70, 22) > 0 && lit(hNoSign, 54, 14, 70, 22) === 0, 'HUD: no sign with noLimit');
+
+// the number in the middle of its sign: the dark pixels inside the white disc
+const offCentre = (limit, style, cx, cy, r) => {
+    const cv = badge.draw(Object.assign({}, hudA, { limit }), 'hud', { style });
+    let l = 1e9, t = 1e9, right = -1, b = -1;
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+        if (Math.hypot(x - cx, y - cy) < r && cv.d[(y * cv.w + x) * 4] < 128) { l = Math.min(l, x); right = Math.max(right, x + 1); t = Math.min(t, y); b = Math.max(b, y + 1); }
+    }
+    return Math.max(Math.abs((l + right) / 2 - cx), Math.abs((t + b) / 2 - cy));
+};
+ok([5, 30, 50, 70, 90, 100, 130].every((k) => offCentre(k, 'classic', 62, 70, 42) <= 1 && offCentre(k, 'bmw', 67, 72, 36) <= 1), 'the number is in the middle of its sign, within a pixel');
 
 // the styles (styles.js): every kind and case draws, in each language; the classic one is the default
 const stCases = [hudA, Object.assign({}, hudA, { over: 0, speed: 40 }), Object.assign({}, hudA, { zone: true, over: 1 }),
@@ -291,7 +328,9 @@ ok(!cl.shows(50), 'car limit: nothing before the car says anything');
 clHandlers.speedLimit({ value: 50 });
 ok(cl.shows(50) && !cl.shows(70) && cl.status()[0].value === 50, 'car limit: the same limit is seen');
 clHandlers.speedLimit({ value: 30 });
-ok(cl.shows(48.3) && !cl.shows(50), 'car limit: 30 mph = a 48 km/h camera');
+ok(cl.shows(48.3, 'mph') && !cl.shows(48.3, 'kmh') && !cl.shows(50, 'kmh'), 'car limit: 30 mph = a 48 km/h camera, in mph countries only');
+clHandlers.speedLimit({ value: 50 });
+ok(!cl.shows(48.3, 'mph') && !cl.shows(80, 'kmh') && cl.shows(80.5, 'mph'), 'car limit: 50 is not a 30 mph camera nor an 80 km/h one');
 clHandlers.speedLimit({ value: 0 });
 ok(!cl.shows(50) && cl.values().length === 0, 'car limit: 0 = no limit known');
 
@@ -301,6 +340,32 @@ const roadPacks = new Packs({ bundled: { json: (n) => (n === 'index.json' ? { pa
 ok(roadPacks.cameras(['gb']).map((c) => c.limit + ':' + c.roadLimit).join() === '64.4:true,48.3:false', 'packs: the road\'s limit is marked');
 
 const { AlertEngine } = require(path.join(A, 'alerts'));
+// drives of [bearing, metres, km/h] legs, a fix a second: what is shown at each
+const driven = (cams, legs) => {
+    const e = new AlertEngine(cams, { lead: 20, minWarn: 300, maxWarn: 1200 }), out = [];
+    let p = { lat: 47, lon: 2 }, t = 0;
+    legs.forEach((l) => { for (let left = l[1]; left > 0; left -= l[2] / 3.6) { p = geo.offset(p.lat, p.lon, l[0], l[2] / 3.6); t += 1000; const a = e.update({ lat: p.lat, lon: p.lon, t }, l[2]); out.push({ p, id: a && a.id }); } });
+    return (id, from, to) => { const c = cams.find((k) => k.id === id); return out.filter((o) => { const d = geo.distance(o.p.lat, o.p.lon, c.lat, c.lon); return d >= from && d < to; }).map((o) => o.id); };
+};
+const camAt = (id, legs, more) => Object.assign({ id, limit: 50 }, more, legs.reduce((q, l) => geo.offset(q.lat, q.lon, l[0], l[1]), { lat: 47, lon: 2 }));
+const slowing = driven([camAt('f', [[0, 5000]], { limit: 110, legal: 'zones' })], [[0, 1600, 112], [0, 3300, 108]]);
+ok(slowing('f', 100, 3900).every((id) => id === 'f'), 'alerts: a danger zone stays when the car slows under 110 km/h');
+const round = driven([camAt('r', [[0, 520], [90, 150]])], [[0, 500, 48], [280, 12, 25], [320, 14, 25], [0, 16, 25], [45, 16, 25], [90, 14, 25], [100, 14, 25], [90, 250, 48]]);
+ok(round('r', 0, 90).some((id) => id === 'r'), 'alerts: a camera just past a roundabout is not lost while the car turns away from it');
+const hairpin = driven([camAt('h', [[0, 400], [90, 30], [180, 150], [90, 30], [0, 330]])], [[0, 400, 40], [90, 30, 20], [180, 150, 40], [90, 30, 20], [0, 600, 40]]);
+ok(hairpin('h', 0, 90).some((id) => id === 'h'), 'alerts: after a hairpin the camera warns again');
+const slip = driven([camAt('m', [[0, 1920]], { limit: 112.7 }), camAt('s', [[0, 1500], [15, 450]], { limit: 48.3 })], [[0, 1500, 110], [15, 250, 80], [15, 400, 50]]);
+ok(slip('s', 100, 250).some((id) => id === 's'), 'alerts: a slip road\'s camera takes over from the motorway\'s');
+const passed = driven([camAt('p', [[0, 1000]])], [[0, 1600, 60]]);
+ok(passed('p', 30, 290).filter((id) => id === 'p').length >= 15 && driven([camAt('p', [[0, 1000]])], [[0, 1100, 60], [180, 400, 60]])('p', 100, 300).slice(-10).every((id) => id === null), 'alerts: a passed camera is quiet, also when the car turns back');
+
+// the speed between GPS fixes, for a car that sends none
+const { FixSpeed } = require(path.join(A, 'position'));
+const fs1 = new FixSpeed();
+let at = { lat: 52.9, lon: -1.5 };
+for (let i = 0; i <= 10; i++) { fs1.feed({ lat: at.lat, lon: at.lon, t: i * 1000 }); at = geo.offset(at.lat, at.lon, 90, 14); }
+ok(Math.abs(fs1.now(10500) - 50.4) < 1 && fs1.now(20000) === 0, 'speed from GPS: 50 km/h; none when the fixes stop');
+
 // a camera on a road across the car's is not the car's; without a known road it warns as before
 const toCamera = (course) => {
     const e = new AlertEngine([{ id: 1, lat: 52.9, lon: -1.5, limit: 50, course }], {});
@@ -428,5 +493,5 @@ const chimeDone = chimeRuns.map((r) => {
 setTimeout(() => {
     ok(pr.done && pr.sources.length === 1 && pr.sources[0].name === 'MediaPlayer' && pr.sinks[0].id === 1024 && pr.tries === 3 && !pr.error,
         'audio probe retries until the audio manager answers (' + pr.tries + ' tries)');
-    Promise.all(chimeDone.concat([upd, upFail, upSame, upChosen, upCut, upCommit, upNet])).then(() => console.log('unit: ' + n + ' checks passed'));
+    Promise.all(chimeDone.concat([upd, upFail, upSame, upChosen, upCut, upCommit, upDns])).then(() => console.log('unit: ' + n + ' checks passed'));
 }, 400);

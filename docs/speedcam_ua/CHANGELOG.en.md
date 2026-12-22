@@ -3,6 +3,20 @@
 A short note on every version. The app's page in the MGU Store shows the same for the current version.
 [Українська](CHANGELOG.md)
 
+## 0.9.4 (2026-12-22)
+- Camera updates work in the car: the app finds GitHub through the DNS servers of the Store's internet. The head unit's
+  own do not reach the internet ("getaddrinfo ENOTFOUND").
+- Countries are named in the app's language (Spain, not España), in the list and in the warnings; the databases screen's
+  title is in English.
+- Warnings no longer lost: in France when slowing under 110 km/h, after a hairpin or a roundabout, on a slip road beside a
+  motorway camera.
+- No speed from the car: taken from the GPS. The HUD sign is hidden only when the car shows that very limit. The alarm over
+  the limit is not lost while the first chime plays.
+- The update starts as soon as the car is online.
+- The warnings redrawn: a photo camera as on the icon, numbers in the middle of their signs, a brighter red over the limit,
+  nothing cut off in any language, one baseline for distance and speed. A tidier status page.
+- A new icon: a limit sign with a small camera, without "UA".
+
 ## 0.9.3 (2026-12-22)
 - No country is switched on by default (it was Ukraine): the one you are in comes in by itself, others with a tick. A
   choice already saved in the car stays as it is. Europe comes first in the list.

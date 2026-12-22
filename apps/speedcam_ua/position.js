@@ -15,6 +15,7 @@
  * Plain Node 8 (the car's 8.16.2).
  */
 const EventEmitter = require('events');
+const { distance } = require('./geo');
 
 const STALE_MS = 3000;
 // Ukraine with a margin: a unit that puts the car here is the right one
@@ -95,6 +96,19 @@ function shape(v) {
 }
 
 const mono = () => { const h = process.hrtime(); return h[0] * 1000 + h[1] / 1e6; };
+
+/** The speed (km/h) between fixes at least 2 s apart, for a car that sends none; 0 when they stop coming. */
+class FixSpeed {
+    constructor() { this.from = null; this.kmh = 0; }
+    feed(fix) {
+        const dt = this.from ? (fix.t - this.from.t) / 1000 : Infinity;
+        if (dt < 2) return;
+        const d = dt < 10 ? distance(this.from.lat, this.from.lon, fix.lat, fix.lon) : 0;
+        this.kmh = d < 6 ? 0 : d / dt * 3.6;
+        this.from = fix;
+    }
+    now(t) { return this.from && t - this.from.t < 5000 ? this.kmh : 0; }
+}
 
 class PositionSource extends EventEmitter {
     /**
@@ -196,4 +210,4 @@ class PositionSource extends EventEmitter {
     }
 }
 
-module.exports = { PositionSource, findPair, scaleOf, shape, isLatKey, isLonKey, mono };
+module.exports = { PositionSource, FixSpeed, findPair, scaleOf, shape, isLatKey, isLonKey, mono };

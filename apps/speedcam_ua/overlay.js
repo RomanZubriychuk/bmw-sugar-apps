@@ -123,14 +123,14 @@ class Overlay {
 
     /**
      * Where layer k goes and how big: the image keeps its size (badge.SIZE), the layer is shown at size % of it
-     * (the service scales). Anchors: HUD top left, cluster card bottom centre, map banner top centre.
+     * (the service scales). Anchors: HUD top left (the far step in the middle of its height), cluster card bottom centre, map banner top centre.
      */
     _rect(k, o) {
         const kind = k === 'hosted' ? 'map' : k, iw = badge.SIZE[kind][0], ih = badge.SIZE[kind][1];
-        const f = Math.max(0.5, Math.min(1, (o.size || 100) / 100)) * (o.stage === 'far' ? FAR.size : 1);
+        const s = Math.max(0.5, Math.min(1, (o.size || 100) / 100)), f = s * (o.stage === 'far' ? FAR.size : 1);
         const w = Math.round(iw * f), h = Math.round(ih * f);
         let x, y;
-        if (k === 'hud') { x = PLACE.hud.x; y = Math.max(0, Math.min(HUD.h - h, PLACE.hud.y - (Number(o.hudY) || 0))); }
+        if (k === 'hud') { x = PLACE.hud.x; y = Math.max(0, Math.min(HUD.h - h, PLACE.hud.y - (Number(o.hudY) || 0) + Math.round((ih * s - h) / 2))); }
         else if (k === 'cluster') { const p = PLACE.cluster[o.clusterPlace] || PLACE.cluster.center; x = p.x + Math.round((iw - w) / 2); y = p.y + ih - h; }
         else if (k === 'map') { const p = PLACE.map[o.mapPlace] || PLACE.map.center; x = p.x + Math.round((iw - w) / 2); y = p.y; }
         else { const p = this._hostedPlace(o.mapPlace); x = p.x + Math.round((iw - w) / 2); y = p.y; }

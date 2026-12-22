@@ -100,10 +100,10 @@ class CarLimit {
         return this.cands.filter((c) => c.value !== null && (c.kind !== 'event' || now - c.t <= EVENT_MS)).map((c) => c.value);
     }
 
-    /** Whether the car says this limit (km/h) now: the same number, or the same in mph. */
-    shows(limitKmh) {
+    /** Whether the car says this limit (km/h) now. A mph camera: the car may send either unit, no mph sign is near another's km/h. */
+    shows(limitKmh, units) {
         if (!(limitKmh > 0)) return false;
-        return this.values().some((v) => Math.abs(v - limitKmh) <= 2 || Math.abs(v - limitKmh / MPH) <= 1);
+        return this.values().some((v) => Math.abs(v - limitKmh) <= 1 || (units === 'mph' && Math.abs(v - limitKmh / MPH) <= 1));
     }
 
     /** For the page: one line per candidate. */
